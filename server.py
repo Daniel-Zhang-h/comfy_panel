@@ -3751,7 +3751,8 @@ class Handler(BaseHTTPRequestHandler):
                     items = hd.get("items") if isinstance(hd, dict) else (hd if isinstance(hd, list) else [])
                 except Exception:
                     items = []
-                self.send_json({"items": items if isinstance(items, list) else []}); return
+                self.send_json({"items": items if isinstance(items, list) else [],
+                                "cleared": bool(load_settings().get("history_cleared"))}); return
             if path == "/api/history/rebuild":
                 limit = 150
                 try: limit = int(qs.get("limit", ["150"])[0])
@@ -3811,6 +3812,17 @@ class Handler(BaseHTTPRequestHandler):
         path = u.path
         try:
             body = self.read_json()
+            if path == "/api/history/clear":
+                # 一键清空生成记录（只清记录，不删除磁盘输出文件）；标记已清空，
+                # 防止刷新后被「从输出目录自动恢复」又填回来
+                tmp = HISTORY_FILE + ".tmp"
+                json.dump({"items": []}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                os.replace(tmp, HISTORY_FILE)
+                try:
+                    st = load_settings(); st["history_cleared"] = True; save_settings(st)
+                except Exception:
+                    pass
+                self.send_json({"ok": True, "count": 0}); return
             if path == "/api/history":
                 items = body.get("items")
                 if not isinstance(items, list):
@@ -3818,6 +3830,14 @@ class Handler(BaseHTTPRequestHandler):
                 tmp = HISTORY_FILE + ".tmp"
                 json.dump({"items": items[:300]}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                 os.replace(tmp, HISTORY_FILE)
+                # 重新有了非空记录（新增生成/手动恢复）：取消「已清空」标记
+                if items:
+                    try:
+                        st = load_settings()
+                        if st.get("history_cleared"):
+                            st["history_cleared"] = False; save_settings(st)
+                    except Exception:
+                        pass
                 self.send_json({"ok": True, "count": min(len(items), 300)}); return
             if path == "/api/groups/save":
                 name = str(body.get("name") or "").strip()[:40] or "自定义模型组"

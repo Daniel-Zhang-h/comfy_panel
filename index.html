@@ -2651,6 +2651,17 @@ async function syncHistoryFromServer(){
     const r = await (await fetch('/api/history')).json();
     const srv = Array.isArray(r.items) ? r.items : [];
     const local = getHistory();
+    if(!srv.length && r.cleared){
+      // 用户已手动「清空历史记录」：同步清掉本地缓存，并阻止从输出目录自动恢复
+      if(local.length){
+        histQuiet = true; try{ saveHistory([]); }finally{ histQuiet = false; }
+        try{ localStorage.removeItem('comfy_panel_hist'); }catch(e){}
+        histSel.clear();
+        const at = document.getElementById('atab-history');
+        if(at && at.classList.contains('on')) renderAsset();
+      }
+      return;
+    }
     if(!srv.length && !local.length){
       // 本地和服务端都没有：尝试从 ComfyUI 输出目录恢复
       await recoverHistoryFromOutput(true);
@@ -2746,6 +2757,22 @@ function delHistSelected(){
   saveHistory(getHistory().filter(x=>!histSel.has(x.id)));
   histSel.clear(); renderAsset(); toast('已删除 '+n+' 条生成记录');
 }
+async function clearAllHistory(){
+  // 一键清空页面全部生成记录（只清记录，不删除磁盘上的图片/输出文件）
+  const h = getHistory();
+  if(!h.length){ toast('当前没有生成记录'); return; }
+  const ok = confirm('清空全部生成记录？\n\n会删除本页保存的 ' + h.length + ' 条历史记录（不会删除磁盘上的输出文件）。\n清空后不会再自动从输出目录恢复，不可撤销。');
+  if(!ok) return;
+  try{
+    const r = await (await fetch('/api/history/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+    if(r.error){ toast('清空失败：' + r.error); return; }
+    clearTimeout(histPushTimer);
+    try{ localStorage.removeItem('comfy_panel_hist'); }catch(e){}
+    histSel.clear(); histSheet = 'ALL'; histQuery = '';
+    renderAsset();
+    toast('已清空全部生成记录（共 ' + h.length + ' 条）');
+  }catch(e){ toast('清空失败：' + e.message); }
+}
 function moveHistOrder(srcId, tgtId, after){
   const h=getHistory(), si=h.findIndex(x=>x.id===srcId);
   if(si<0 || !h.some(x=>x.id===tgtId) || si===h.findIndex(x=>x.id===tgtId)) return;
@@ -2768,6 +2795,7 @@ function viewHistory(){
       <div class="fld grow"><label>搜索提示词 / 文件名</label><input type="text" id="histQuery" value="${esc(histQuery)}" placeholder="输入关键词筛选…" oninput="onHistQuery(this.value)"></div>
       <button class="ghost" onclick="clearHistSel()">取消多选</button>
       <button class="ghost" onclick="recoverHistoryFromOutput()" title="扫描 ComfyUI 输出目录里的图片元数据，把历史记录补回来">从输出目录恢复记录</button>
+      <button class="ghost" style="color:var(--err)" onclick="clearAllHistory()" title="一键清空页面上的全部生成记录（不删除磁盘输出文件）">🗑 清空历史记录</button>
     </div>
     <div class="hbulk ${histSel.size?'on':''}" id="hbulk"><span>已选 <b>${histSel.size}</b> 项</span>
       <button class="ghost" onclick="clearHistSel()">取消选择</button>

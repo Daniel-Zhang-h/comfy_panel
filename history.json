@@ -1,6 +1,32 @@
 {
   "items": [
     {
+      "time": "2026/12/22 15:31:29",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3874342348,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00147_.png",
+          "url": "/file/output/ComfyUI_00147_.png"
+        }
+      ],
+      "prompt_id": "773e2673-cca0-4600-8d29-c03ed6745136",
+      "id": "h_mxydxszu_9r6ae"
+    },
+    {
       "time": "2026/12/22 15:30:54",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -3699,31 +3725,6 @@
           "kind": "image",
           "name": "ComfyUI_00043_.png",
           "url": "/file/output/ComfyUI_00043_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_b96475707b7b",
-      "time": "2026-11-27 22:50",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 370806915265226,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00042_.png",
-          "url": "/file/output/ComfyUI_00042_.png"
         }
       ],
       "prompt_id": "",
