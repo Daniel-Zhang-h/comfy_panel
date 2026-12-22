@@ -1,6 +1,32 @@
 {
   "items": [
     {
+      "time": "2026/12/22 15:30:54",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1769256455,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00146_.png",
+          "url": "/file/output/ComfyUI_00146_.png"
+        }
+      ],
+      "prompt_id": "7981479c-59dd-4c1e-88e9-10529f60e99d",
+      "id": "h_mxydx1wb_rk9ru"
+    },
+    {
       "time": "2026/12/22 15:30:23",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -3698,31 +3724,6 @@
           "kind": "image",
           "name": "ComfyUI_00042_.png",
           "url": "/file/output/ComfyUI_00042_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_cc0ae10df796",
-      "time": "2026-11-27 22:40",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A slender and elegant and young woman with platinum white hair styled into two long braids and straight bangs poses with both arms raised, hands gracefully extended. She wears a soft flower hair accessory and a delicate white lace choker. Her makeup features pale skin, rosy cheeks, and pink lips, giving a doll-like appearance. She is dressed in an elaborate Lolita-style gown and cream, adorned with abundant ruffles, lace trim, satin ribbons, and floral appliqués across the bodice and tiered skirt. Sheer, flowing white sleeves drape from her shoulders like wings, adding an ethereal, fairy-tale quality. The background is simple, showing a closed wooden door and a plain light-colored wall, which keeps the focus on her ornate outfit and whimsical pose. The overall mood is dreamy and romantic, evoking cosplay or fantasy fashion photography.",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face\n",
-        "seed": 792258962040369,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00036_.png",
-          "url": "/file/output/ComfyUI_00036_.png"
         }
       ],
       "prompt_id": "",
