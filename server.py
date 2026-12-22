@@ -1,0 +1,4007 @@
+# -*- coding: utf-8 -*-
+"""
+ComfyUI 配置台 · 本地服务
+只读本机模型目录 + 工作流模板，生成 API 工作流并提交到 127.0.0.1:8188 执行。
+启动：python server.py  （默认端口 8189）
+"""
+import os, sys, json, base64, urllib.request, urllib.error, urllib.parse, uuid, time, mimetypes, shutil, random, hashlib
+import socket, struct, threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+# 跨平台默认目录：Windows 沿用本机 ComfyUI 路径；Linux/macOS 默认 ~/ComfyUI
+# 可用环境变量覆盖：COMFYUI_ROOT（ComfyUI 安装目录）、COMFY_PANEL_WORKSPACE（样例工作区）
+_DEF_ROOT = r"C:\soft\ComfyUI-aki-v3\ComfyUI" if os.name == "nt" else os.path.join(os.path.expanduser("~"), "ComfyUI")
+ROOT      = os.environ.get("COMFYUI_ROOT") or _DEF_ROOT
+_DEF_WS   = r"C:\Users\daniel\WorkBuddy\2026-11-16-16-24-31" if os.name == "nt" else ROOT
+WORKSPACE = os.environ.get("COMFY_PANEL_WORKSPACE") or _DEF_WS
+MODELS    = os.path.join(ROOT, "models")
+WF_DIR    = os.path.join(ROOT, "user", "default", "workflows")
+INPUT_DIR = os.path.join(ROOT, "input")
+OUTPUT_DIR= os.path.join(ROOT, "output")
+COMFY     = "http://127.0.0.1:8188"
+COMFY_HOST = "127.0.0.1"
+COMFY_PORT = 8188
+HERE      = os.path.dirname(os.path.abspath(__file__))
+HOST      = os.environ.get("COMFY_PANEL_HOST") or "127.0.0.1"
+try:
+    PORT  = int(os.environ.get("COMFY_PANEL_PORT") or 8189)
+except Exception:
+    PORT  = 8189
+PROMPT_FILE = os.path.join(HERE, "prompts.json")
+HISTORY_FILE = os.path.join(HERE, "history.json")
+CUSTOM_GROUPS_FILE = os.path.join(HERE, "custom_groups.json")
+GROUP_ALIAS_FILE = os.path.join(HERE, "group_names.json")
+CLIENT_ID = str(uuid.uuid4())
+
+MODEL_DIRS = ["checkpoints", "loras", "unet", "diffusion_models", "text_encoders",
+              "vae", "clip_vision", "controlnet", "ipadapter", "ultralytics", "style_models"]
+
+# ---------------------------------------------------------------------------
+# 节点 widget 顺序（与 ComfyUI 前端 widgets_values 一一对应）
+# None 表示前端额外的 seed control_after_generate 控件，API 不需要
+# ---------------------------------------------------------------------------
+WIDGET_MAP = {
+    "CheckpointLoaderSimple":   ["ckpt_name"],
+    "UNETLoader":               ["unet_name", "weight_dtype"],
+    "UnetLoaderGGUF":           ["unet_name"],
+    "UnetLoaderGGUFAdvanced":   ["unet_name", "dequant_dtype", "patch_dtype", "patch_on_device"],
+    "CLIPLoader":               ["clip_name", "type", "device"],
+    "CLIPLoaderGGUF":           ["clip_name", "type"],
+    "VAELoader":                ["vae_name"],
+    "CLIPVisionLoader":         ["clip_name"],
+    "LoraLoader":               ["lora_name", "strength_model", "strength_clip"],
+    "LoraLoaderModelOnly":      ["lora_name", "strength_model"],
+    "CLIPTextEncode":           ["text"],
+    "ConditioningZeroOut":      [],
+    "CLIPSetLastLayer":         ["stop_at_clip_layer"],
+    "ModelSamplingAuraFlow":    ["shift"],
+    "ModelSamplingSD3":         ["shift"],
+    "KSampler":                 ["seed", None, "steps", "cfg", "sampler_name", "scheduler", "denoise"],
+    "EmptyLatentImage":         ["width", "height", "batch_size"],
+    "EmptySD3LatentImage":      ["width", "height", "batch_size"],
+    "ImageScale":               ["upscale_method", "width", "height", "crop"],
+    "VAEEncode":                [],
+    "VAEDecode":                [],
+    "LoadImage":                ["image"],
+    "SaveImage":                ["filename_prefix"],
+    "Wan22ImageToVideoLatent":  ["width", "height", "length", "batch_size"],
+    "WanFirstLastFrameToVideo": ["width", "height", "length", "batch_size"],
+    "CreateVideo":              ["fps"],
+    "SaveVideo":                ["filename_prefix", "format", "codec"],
+    "ImageFromBatch":           ["batch_index", "length"],
+    "IPAdapterUnifiedLoader":   ["preset"],
+    "IPAdapterAdvanced":        ["weight", "weight_type", "combine_embeds", "start_at", "end_at", "embeds_scaling"],
+    "UltralyticsDetectorProvider": ["model_name"],
+    "BboxDetectorSEGS":         ["threshold", "dilation", "crop_factor", "drop_size", "labels"],
+    "DetailerForEach":          ["guide_size", "guide_size_for", "max_size", "seed", None,
+                                 "steps", "cfg", "sampler_name", "scheduler", "denoise",
+                                 "feather", "noise_mask", "force_inpaint", "wildcard", "cycle",
+                                 "inpaint_model", "noise_mask_feather", "tiled_encode", "tiled_decode"],
+    "ComfySwitchNode":          ["switch"],
+    "CLIPVisionEncode":         ["crop"],
+}
+
+SKIP_TYPES = {"MarkdownNote", "Note"}
+
+# ---------------------------------------------------------------------------
+# 模型组定义：一组 = 一套一起用的配套模型
+# ---------------------------------------------------------------------------
+GROUPS = [
+    {
+        "id": "grp_zimage", "category": "t2i", "name": "Z-Image 古风写实三件套",
+        "tag": "推荐 · 9:16 竖图", "accent": "amber",
+        "desc": "6B DiT + Qwen3-4B 编码器 + FLUX VAE。8 步出图约 30 秒，文生图与真人↔动漫图生图共用同一套模型。",
+        "models": [
+            ("diffusion_models", "文生图底模-ZImageTurbo-int8-古风写实.safetensors", "主干 DiT", "ComfyUI Manager 搜 Z-Image-Turbo int8 / HF Comfy-Org"),
+            ("text_encoders",    "文本编码器-Qwen3-4B-ZImage专用.safetensors", "文本编码器", "ComfyUI Manager 搜 Qwen3-4B fp8 / CLIP 类型选 lumina2"),
+            ("vae",              "VAE-ZImage-FLUX兼容.safetensors", "VAE 解码", "即 FLUX ae.safetensors"),
+        ],
+        "optional": [],
+        "recipes": ["zimage_gufeng", "i2i_real2anime", "i2i_anime2real", "i2i_switch"],
+        "categories": ["t2i", "i2i"],
+    },
+    {
+        "id": "grp_majic", "category": "t2i", "name": "麦橘写实 v2 单文件组",
+        "tag": "写实人像 · 含手脸修复", "accent": "coral",
+        "desc": "SD1.5 单文件全家桶，自带三级手脸检测修复链（ Ultralytics bbox + IPAdapter）。显存友好但速度比 Z-Image 慢。",
+        "models": [
+            ("checkpoints", "麦橘写实v2-威力加强典藏版-SD1.5.safetensors", "底模", "liblib /  civitai 搜 麦橘写实 v2"),
+            ("clip_vision", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors", "IPAdapter 视觉", "ComfyUI Manager 搜 CLIP-ViT-H-14"),
+            ("ultralytics", "bbox/face_yolov8m.pt", "人脸检测", "ComfyUI-Impact-Pack 依赖，Manager 搜 face_yolov8m"),
+            ("ultralytics", "bbox/yolov8m.pt", "身体检测", "ComfyUI-Impact-Pack 依赖，Manager 搜 yolov8m"),
+        ],
+        "optional": [],
+        "recipes": ["majicmix_real"],
+        "categories": ["t2i"],
+    },
+    {
+        "id": "grp_illu", "category": "t2i", "name": "Illustrious 动漫 + 细节控 LoRA",
+        "tag": "二次元分镜 · 16:9", "accent": "blue",
+        "desc": "SDXL 二次元底模 + 细节控 LoRA，适合 16:9 短剧分镜。tag 生态成熟。",
+        "models": [
+            ("checkpoints", "动漫通用底模-IllustriousXL_v2-SDXL.safetensors", "底模", "ComfyUI Manager 搜 Illustrious XL v2"),
+            ("loras",       "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors", "细节 LoRA", "liblib / civitai 搜 Detail Monster Illustrious"),
+        ],
+        "optional": [],
+        "recipes": ["illu_detail"],
+        "categories": ["t2i"],
+    },
+    {
+        "id": "grp_guofeng", "category": "t2i", "name": "国风3 水墨 + 参考图组",
+        "tag": "国风水墨 · IPAdapter", "accent": "teal",
+        "desc": "SD1.5 国风水墨底模，挂角色三视图 / 场景四宫格做风格与人物一致性控制。",
+        "models": [
+            ("checkpoints", "国风3_v34-国风水墨-SD1.5.safetensors", "底模", "liblib 搜 国风3 v34"),
+            ("checkpoints", "SD1.5通用底模-fp16.safetensors", "IPAdapter 占位底模", "ComfyUI 自带 / HF stable-diffusion-v1-5"),
+            ("clip_vision", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors", "IPAdapter 视觉", "ComfyUI Manager 搜 CLIP-ViT-H-14"),
+        ],
+        "optional": [],
+        "recipes": ["guofeng3_ref"],
+        "categories": ["t2i"],
+    },
+    {
+        "id": "grp_yoake", "category": "t2i", "name": "夜明 Yoake + 细节控 LoRA",
+        "tag": "二次元画质向", "accent": "purple",
+        "desc": "夜明 v4 Illustrious 底模，叠加细节控 LoRA，画风更锐利。",
+        "models": [
+            ("checkpoints", "夜明Yoake-Illustrious_V4.safetensors", "底模", "liblib 搜 夜明 Yoake v4"),
+            ("loras",       "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors", "细节 LoRA", "同上"),
+        ],
+        "optional": [],
+        "recipes": ["yoake_anime"],
+        "categories": ["t2i"],
+    },
+    {
+        "id": "grp_sd15", "category": "t2i", "name": "SD1.5 通用底模组",
+        "tag": "入门 · 最快", "accent": "gray",
+        "desc": "最基础的 SD1.5，适合快速试提示词、调试节点。",
+        "models": [
+            ("checkpoints", "SD1.5通用底模-fp16.safetensors", "底模", "ComfyUI 自带"),
+        ],
+        "optional": [],
+        "recipes": ["sd15_quick"],
+        "categories": ["t2i"],
+    },
+    {
+        "id": "grp_flf2v", "category": "flf2v", "name": "Wan2.1-FLF2V 首尾帧四件套",
+        "tag": "真首尾帧 · 4GB 偏慢", "accent": "blue",
+        "desc": "给首帧 + 尾帧，中间运动由模型补全。14B 在 4GB 上靠内存交换，33 帧约 25 分钟。含 CLIP Vision 双帧编码。",
+        "models": [
+            ("diffusion_models", "首尾帧模型-Wan2.1-14B-Q3.gguf", "首尾帧主干", "ComfyUI Manager 搜 Wan2.1 FLF2V 14B GGUF Q3"),
+            ("text_encoders",    "文本编码器-UMT5-XXL-Q4.gguf", "文本编码器", "HF umt5-xxl GGUF Q4_K_M，CLIP 类型选 wan"),
+            ("vae",              "VAE-Wan2.1视频.safetensors", "视频 VAE", "ComfyUI Manager 搜 wan_2.1_vae"),
+            ("clip_vision",      "clip_vision_h.safetensors", "CLIP Vision", "ComfyUI Manager 搜 clip_vision_h"),
+        ],
+        "optional": [],
+        "recipes": ["flf2v_anime_motion", "flf2v_morph", "flf2v_real_motion", "flf2v_blank"],
+        "categories": ["flf2v"],
+    },
+    {
+        "id": "grp_wan22", "category": "i2v", "name": "Wan2.2-5B 图生视频组",
+        "tag": "低显存主力 · GGUF Q4", "accent": "teal",
+        "desc": "单张图 + 动作提示词生成视频，5B 量化版是 4GB 显存下最实用的视频方案。动漫版额外挂 Wan2.2 官方动漫 LoRA 防真人化。",
+        "models": [
+            ("unet",          "图生视频主模型-Wan2.2-5B-Q4.gguf", "图生视频主干", "ComfyUI Manager 搜 Wan2.2 TI2V 5B GGUF Q4_K_M"),
+            ("text_encoders", "文本编码器-UMT5-XXL-Q4.gguf", "文本编码器", "同上"),
+            ("vae",           "VAE-Wan2.2视频.safetensors", "视频 VAE", "ComfyUI Manager 搜 wan2.2_vae"),
+        ],
+        "optional": [
+            ("loras", "Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors", "动漫风格 LoRA", "ComfyUI Manager 搜 wan_2.2_B_anime_v01"),
+        ],
+        "recipes": ["i2v_wan22_anime", "i2v_wan22_real", "i2v_wan22_continue"],
+        "categories": ["i2v"],
+    },
+    {
+        "id": "grp_missing_t2v", "category": "t2v", "name": "文生视频（待补模型）",
+        "tag": "缺主模型", "accent": "coral",
+        "desc": "纯文字生成视频，不需要首帧图。你目前没有装 T2V 专用主干，装好下面的模型就能新增对应配方。",
+        "models": [
+            ("diffusion_models", "wan2.2_t2v_5B_Q4_K_M.gguf", "文生视频主干", "ComfyUI Manager 搜 Wan2.2 T2V 5B GGUF；或 HF Comfy-Org/Wan_2.2_ComfyUI_Repackaged"),
+            ("text_encoders",    "文本编码器-UMT5-XXL-Q4.gguf", "文本编码器", "已装，可共用"),
+            ("vae",              "VAE-Wan2.2视频.safetensors", "视频 VAE", "已装，可共用"),
+        ],
+        "optional": [], "recipes": [], "categories": ["t2v"],
+    },
+    {
+        "id": "grp_missing_v2v", "category": "v2v", "name": "视频生成视频（待补模型）",
+        "tag": "缺 VACE 模型", "accent": "purple",
+        "desc": "输入一段视频，改动作 / 换风格 / 局部重绘。需要 VACE 或视频控制模型，目前一个都没装。",
+        "models": [
+            ("diffusion_models", "wan2.2_vace_14B_Q4_K_M.gguf", "VACE 视频编辑主干", "ComfyUI Manager 搜 Wan2.2 VACE；或 HF Comfy-Org/Wan_2.2_ComfyUI_Repackaged"),
+            ("text_encoders",    "文本编码器-UMT5-XXL-Q4.gguf", "文本编码器", "已装，可共用"),
+            ("vae",              "VAE-Wan2.2视频.safetensors", "视频 VAE", "已装，可共用"),
+        ],
+        "optional": [], "recipes": [], "categories": ["v2v"],
+    },
+    {
+        "id": "grp_missing_ctrl", "category": "extra", "name": "控图 / 控视频扩展（待补模型）",
+        "tag": "ControlNet 目录为空", "accent": "amber",
+        "desc": "姿态、深度、线稿控制，或让视频跟随参考动作。装好 ControlNet / AnimateDiff 后可在现有配方上挂接。",
+        "models": [
+            ("controlnet", "control_v11p_sd15_openpose.pth", "姿态控制", "ComfyUI Manager 搜 ControlNet openpose SD1.5"),
+            ("controlnet", "control_v11f1p_sd15_depth.pth", "深度控制", "ComfyUI Manager 搜 ControlNet depth SD1.5"),
+        ],
+        "optional": [], "recipes": [], "categories": ["extra"],
+    },
+]
+
+# ---------------------------------------------------------------------------
+# 配方定义：一组配套模型下的具体可执行模板（基于已验证的真实工作流）
+# fields: 表单键 -> [节点key, widget名]
+# ---------------------------------------------------------------------------
+RECIPES = [
+    {
+        "id": "zimage_gufeng", "group": "grp_zimage", "category": "t2i",
+        "name": "古风写实 · 9:16 竖图", "workflow": "文生图-ZImage创想-古风写实.json",
+        "speed": "约 30 秒", "note": "8 步 / CFG 1 / res_multistep，默认 720×1280。适合短剧古风人物立绘。",
+        "defaults": {"seed": 0, "steps": 8, "cfg": 1, "width": 720, "height": 1280,
+                     "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+                     "negative": ""},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "seed": ["KSampler#0", "seed"],
+                   "steps": ["KSampler#0", "steps"], "cfg": ["KSampler#0", "cfg"],
+                   "width": ["EmptySD3LatentImage#0", "width"], "height": ["EmptySD3LatentImage#0", "height"]},
+        "size_presets": [[720,1280,"9:16 竖图"], [1280,720,"16:9 横图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "majicmix_real", "group": "grp_majic", "category": "t2i",
+        "name": "写实美女 · 手脸自动修复", "workflow": "文生图-写实美女-麦橘v2.json",
+        "speed": "约 2-4 分钟", "note": "单人提示词起手 + 身体/手部/人脸三级 ADetailer 修复 + IPAdapter 0.55。别写 mirror、2girls。",
+        "defaults": {"seed": 13950610755618, "steps": 20, "cfg": 5, "width": 768, "height": 1152,
+                     "prompt": "(1girl:1.5), solo, alone, one person, beautiful detailed eyes, delicate face, soft skin texture, natural lighting, upper body, looking at viewer, masterpiece, best quality, photorealistic",
+                     "negative": "bad proportions, elongated neck, extra body, extra torso, fused limbs, disfigured body, mutated anatomy, 2girls, two people, multiple people, mirror, bad hands, extra fingers, bad face"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["EmptyLatentImage#0", "width"],
+                   "height": ["EmptyLatentImage#0", "height"], "ip_weight": ["IPAdapterAdvanced#0", "weight"]},
+        "size_presets": [[576,1024,"9:16 竖图"], [1024,576,"16:9 横图"], [768,1152,"2:3 竖图"], [768,1024,"3:4 竖图"], [1024,768,"4:3 横图"], [768,768,"1:1 方图"]],
+    },
+    {
+        "id": "illu_detail", "group": "grp_illu", "category": "t2i",
+        "name": "Illustrious 动漫分镜 · 16:9", "workflow": "文生图-Illustrious-细节控LoRA-16x9.json",
+        "speed": "约 1 分钟", "note": "SDXL 动漫底模 + 细节控 LoRA 0.8。适合短剧 16:9 分镜图。",
+        "defaults": {"seed": 539471305375997, "steps": 24, "cfg": 6, "width": 1024, "height": 576, "lora": 0.8,
+                     "prompt": "masterpiece, best quality, anime style, 1girl, beautiful Chinese girl in white hanfu, long black hair flowing in wind, detailed eyes, soft cinematic lighting, cherry blossoms",
+                     "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["EmptyLatentImage#0", "width"],
+                   "height": ["EmptyLatentImage#0", "height"], "lora": ["LoraLoader#0", "strength_model"]},
+        "size_presets": [[576,1024,"9:16 竖图"], [1024,576,"16:9 横图"], [832,1216,"2:3 竖图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "guofeng3_ref", "group": "grp_guofeng", "category": "t2i",
+        "name": "国风3 水墨 · 挂参考图", "workflow": "出图-国风3-挂参考图.json",
+        "speed": "约 1 分钟", "note": "IPAdapter 0.75 挂角色三视图或场景四宫格，锁人物/风格一致性。",
+        "defaults": {"seed": 123456789, "steps": 28, "cfg": 7, "width": 1024, "height": 576, "ip_weight": 0.75,
+                     "prompt": "古风仙侠，白衣女子立于山水之间，水墨写意，色调清雅，衣袂飘动",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，最差质量，低质量，动漫，卡通，3D渲染"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["EmptyLatentImage#0", "width"],
+                   "height": ["EmptyLatentImage#0", "height"], "ip_weight": ["IPAdapterAdvanced#0", "weight"],
+                   "ref_image": ["LoadImage#0", "image"]},
+        "size_presets": [[576,1024,"9:16 竖图"], [1024,576,"16:9 横图"], [768,1152,"2:3 竖图"], [768,768,"1:1 方图"]],
+    },
+    {
+        "id": "yoake_anime", "group": "grp_yoake", "category": "t2i",
+        "name": "夜明 Yoake 动漫画质", "workflow": "夜明-文生图1.json",
+        "speed": "约 1 分钟", "note": "夜明 v4 + 细节控 LoRA 1.0，二次元高精度立绘。",
+        "defaults": {"seed": 375663394552223, "steps": 20, "cfg": 8, "width": 1024, "height": 1536, "lora": 1.0,
+                     "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design, 1girl, long flowing hair, detailed eyes",
+                     "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["EmptyLatentImage#0", "width"],
+                   "height": ["EmptyLatentImage#0", "height"], "lora": ["LoraLoader#0", "strength_model"]},
+        "size_presets": [[576,1024,"9:16 竖图"], [1024,576,"16:9 横图"], [1024,1536,"2:3 竖图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "sd15_quick", "group": "grp_sd15", "category": "t2i",
+        "name": "SD1.5 极简快速出图", "workflow": "文生图.json",
+        "speed": "约 30 秒", "note": "只有 7 个节点，用来快速验证提示词或排查模型。",
+        "defaults": {"seed": 823079843649773, "steps": 25, "cfg": 8, "width": 1024, "height": 1536,
+                     "prompt": "a beautiful Asian woman with long dark hair, white hanfu, soft natural lighting, detailed face, photorealistic",
+                     "negative": "(worst quality, low quality:1.4), bad anatomy, bad hands, extra fingers, blurry"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["EmptyLatentImage#0", "width"],
+                   "height": ["EmptyLatentImage#0", "height"]},
+        "size_presets": [[576,1024,"9:16 竖图"], [1024,576,"16:9 横图"], [1024,1536,"2:3 竖图"], [768,768,"1:1 方图"]],
+    },
+    {
+        "id": "i2i_real2anime", "group": "grp_zimage", "category": "i2i",
+        "name": "真人 → 动漫", "workflow": "图生图-真人转动漫-ZImage.json",
+        "speed": "约 30 秒", "note": "denoise 0.82 + 强动漫提示词，0.6 转不干净。默认读取 test_input_real.png。",
+        "defaults": {"seed": 123456789, "steps": 8, "cfg": 1, "denoise": 0.82, "width": 768, "height": 1360,
+                     "image": "test_input_real.png",
+                     "prompt": "masterpiece, best quality, anime style, Japanese anime illustration, cel shading, clean lineart, vibrant colors, 1girl, beautiful Chinese girl, detailed eyes"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "seed": ["KSampler#0", "seed"],
+                   "steps": ["KSampler#0", "steps"], "cfg": ["KSampler#0", "cfg"],
+                   "denoise": ["KSampler#0", "denoise"], "width": ["ImageScale#0", "width"],
+                   "height": ["ImageScale#0", "height"], "image": ["LoadImage#0", "image"]},
+        "size_presets": [[768,1360,"9:16 竖图"], [1360,768,"16:9 横图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "i2i_anime2real", "group": "grp_zimage", "category": "i2i",
+        "name": "动漫 → 真人", "workflow": "图生图-动漫转真人-ZImage.json",
+        "speed": "约 30 秒", "note": "denoise 0.75 + 写实摄影提示词，保留构图、皮肤光影转真实。",
+        "defaults": {"seed": 1007777922993021, "steps": 8, "cfg": 1, "denoise": 0.75, "width": 768, "height": 1360,
+                     "image": "ComfyUI_00053_.png",
+                     "prompt": "photorealistic, ultra detailed, professional photography, a beautiful young Chinese woman, natural skin texture, cinematic lighting, 85mm lens"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "seed": ["KSampler#0", "seed"],
+                   "steps": ["KSampler#0", "steps"], "cfg": ["KSampler#0", "cfg"],
+                   "denoise": ["KSampler#0", "denoise"], "width": ["ImageScale#0", "width"],
+                   "height": ["ImageScale#0", "height"], "image": ["LoadImage#0", "image"]},
+        "size_presets": [[768,1360,"9:16 竖图"], [1360,768,"16:9 横图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "i2i_switch", "group": "grp_zimage", "category": "i2i",
+        "name": "双向转换 · 开关合并版", "workflow": "图生图-双向转换合并版-ZImage.json",
+        "speed": "约 30 秒", "note": "一个开关切两方向：True=真人转动漫(0.82)，False=动漫转真人(0.75)。",
+        "defaults": {"seed": 123456789, "steps": 8, "cfg": 1, "width": 768, "height": 1360,
+                     "image": "test_input_real.png", "switch": True,
+                     "prompt": "masterpiece, best quality, anime style, Japanese anime illustration, cel shading"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "seed": ["KSampler#0", "seed"],
+                   "width": ["ImageScale#0", "width"], "height": ["ImageScale#0", "height"],
+                   "image": ["LoadImage#0", "image"], "switch": ["ComfySwitchNode#0", "switch"]},
+        "size_presets": [[768,1360,"9:16 竖图"], [1360,768,"16:9 横图"], [1024,1024,"1:1 方图"]],
+    },
+    {
+        "id": "flf2v_anime_motion", "group": "grp_flf2v", "category": "flf2v",
+        "name": "动漫纯运镜", "workflow": "视频-FLF2V-动漫纯运镜.json",
+        "speed": "约 25 分钟 / 33帧", "note": "首尾帧都是动漫图，只做镜头与飘动。提示词只写运动，别重描画面。",
+        "defaults": {"seed": 555, "steps": 20, "cfg": 3.0, "width": 432, "height": 768, "length": 33,
+                     "start_image": "i2v_anime_start.png", "end_image": "i2v_anime_end.png",
+                     "prompt": "镜头缓慢推进，人物微微转头，长发和衣袂随清风飘动，湖面泛起涟漪，白云缓慢流动，光影柔和变化，电影级运镜，流畅自然的动态",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，多余的手指，畸形的，动漫转真人"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["WanFirstLastFrameToVideo#0", "width"],
+                   "height": ["WanFirstLastFrameToVideo#0", "height"],
+                   "length": ["WanFirstLastFrameToVideo#0", "length"],
+                   "start_image": ["LoadImage#0", "image"], "end_image": ["LoadImage#1", "image"]},
+        "size_presets": [[432,768,"9:16 竖图 · 省显存"], [768,432,"16:9 横图 · 省显存"], [512,512,"1:1 方图 · 省显存"]],
+    },
+    {
+        "id": "flf2v_morph", "group": "grp_flf2v", "category": "flf2v",
+        "name": "动漫 → 真人渐变", "workflow": "视频-FLF2V-动漫渐变真人.json",
+        "speed": "约 25 分钟 / 33帧", "note": "首帧动漫、尾帧真人，中间完成画风渐变。",
+        "defaults": {"seed": 555, "steps": 20, "cfg": 3.0, "width": 432, "height": 768, "length": 33,
+                     "start_image": "i2v_anime_start.png", "end_image": "i2v_real_end.png",
+                     "prompt": "镜头缓慢推进，人物从动漫画风逐渐变成写实真人，皮肤与发丝质感逐渐真实，光影从平面赛璐璐渐变为电影级真实光照，自然流畅的风格转变",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，丑陋的，残缺的"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["WanFirstLastFrameToVideo#0", "width"],
+                   "height": ["WanFirstLastFrameToVideo#0", "height"],
+                   "length": ["WanFirstLastFrameToVideo#0", "length"],
+                   "start_image": ["LoadImage#0", "image"], "end_image": ["LoadImage#1", "image"]},
+        "size_presets": [[432,768,"9:16 竖图 · 省显存"], [768,432,"16:9 横图 · 省显存"], [512,512,"1:1 方图 · 省显存"]],
+    },
+    {
+        "id": "flf2v_real_motion", "group": "grp_flf2v", "category": "flf2v",
+        "name": "真人首尾帧运镜", "workflow": "视频-FLF2V-真人运镜.json",
+        "speed": "约 25 分钟 / 33帧", "note": "首尾帧都是真人图，保持写实皮肤与光影做运镜。",
+        "defaults": {"seed": 555, "steps": 20, "cfg": 3.0, "width": 432, "height": 768, "length": 33,
+                     "start_image": "i2v_real_start.png", "end_image": "i2v_real_end.png",
+                     "prompt": "镜头缓慢推进，人物微微转头，长发和衣袂随清风飘动，自然真实的光影变化，电影级运镜，流畅自然的动态",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，动漫，卡通，3D渲染"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["WanFirstLastFrameToVideo#0", "width"],
+                   "height": ["WanFirstLastFrameToVideo#0", "height"],
+                   "length": ["WanFirstLastFrameToVideo#0", "length"],
+                   "start_image": ["LoadImage#0", "image"], "end_image": ["LoadImage#1", "image"]},
+        "size_presets": [[432,768,"9:16 竖图 · 省显存"], [768,432,"16:9 横图 · 省显存"], [512,512,"1:1 方图 · 省显存"]],
+    },
+    {
+        "id": "flf2v_blank", "group": "grp_flf2v", "category": "flf2v",
+        "name": "首尾帧通用空白模板", "workflow": "视频-FLF2V-首尾帧-16x9.json",
+        "speed": "约 25-60 分钟", "note": "16:9 空白起手，需自己传首帧、尾帧。默认 81 帧较久，建议改 33。",
+        "defaults": {"seed": 555, "steps": 20, "cfg": 3.0, "width": 432, "height": 768, "length": 33,
+                     "start_image": "", "end_image": "",
+                     "prompt": "镜头里怎么动（写动作与运镜）",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，多余的手指"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["WanFirstLastFrameToVideo#0", "width"],
+                   "height": ["WanFirstLastFrameToVideo#0", "height"],
+                   "length": ["WanFirstLastFrameToVideo#0", "length"],
+                   "start_image": ["LoadImage#0", "image"], "end_image": ["LoadImage#1", "image"]},
+        "size_presets": [[432,768,"9:16 竖图 · 省显存"], [768,432,"16:9 横图 · 省显存"], [512,512,"1:1 方图 · 省显存"]],
+    },
+    {
+        "id": "i2v_wan22_anime", "group": "grp_wan22", "category": "i2v",
+        "name": "Wan2.2-5B 动漫图生视频", "workflow": "图生视频-Wan2.2-5B-GGUF低显存.json",
+        "speed": "约 5-10 分钟 / 49帧", "note": "挂 Wan2.2 官方动漫 LoRA 0.8 防真人化。提示词保留开头风格词，只改动作描述。",
+        "defaults": {"seed": 898471028164125, "steps": 20, "cfg": 5, "width": 704, "height": 480, "length": 49,
+                     "lora": 0.8, "image": "example.png",
+                     "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。镜头缓慢推进，人物微微抬头，发丝和衣袖随风轻摆，灯笼光影摇曳",
+                     "negative": "realistic, photorealistic, live action, 3D render, CG, 真人，写实，static pose, deformed, bad anatomy, extra limbs, ugly, blurry, lowres"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["Wan22ImageToVideoLatent#0", "width"],
+                   "height": ["Wan22ImageToVideoLatent#0", "height"],
+                   "length": ["Wan22ImageToVideoLatent#0", "length"],
+                   "image": ["LoadImage#0", "image"], "lora": ["LoraLoaderModelOnly#0", "strength_model"]},
+        "size_presets": [[704,480,"16:9 · 默认"], [512,512,"1:1 · 最省显存"], [960,544,"16:9 · 高清"]],
+    },
+    {
+        "id": "i2v_wan22_real", "group": "grp_wan22", "category": "i2v",
+        "name": "Wan2.2-5B 真人图生视频", "workflow": "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
+        "speed": "约 5-10 分钟 / 49帧", "note": "不挂动漫 LoRA，写真人摄影风格 + 动作。",
+        "defaults": {"seed": 898471028164125, "steps": 20, "cfg": 5, "width": 704, "height": 480, "length": 49,
+                     "image": "example.png",
+                     "prompt": "masterpiece, best quality, photorealistic, cinematic lighting, 镜头缓慢推进，人物微微转头，发丝随风轻摆，光影自然流动",
+                     "negative": "nsfw, sitting, static pose, deformed, bad anatomy, extra limbs, ugly, blurry, lowres, worst quality, extra fingers"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["Wan22ImageToVideoLatent#0", "width"],
+                   "height": ["Wan22ImageToVideoLatent#0", "height"],
+                   "length": ["Wan22ImageToVideoLatent#0", "length"],
+                   "image": ["LoadImage#0", "image"]},
+        "size_presets": [[704,480,"16:9 · 默认"], [512,512,"1:1 · 最省显存"]],
+    },
+    {
+        "id": "i2v_wan22_continue", "group": "grp_wan22", "category": "i2v",
+        "name": "Wan2.2-5B A+B 自动续接", "workflow": "视频-Wan22-5B-16x9-自动续接.json",
+        "speed": "约 10-20 分钟", "note": "一次跑出 A 段和 B 段，B 段自动接续 A 段最后一帧，约 10 秒短剧镜头。",
+        "defaults": {"seed": 777, "steps": 20, "cfg": 5.0, "width": 1024, "height": 576, "length": 81,
+                     "image": "example.png",
+                     "prompt": "A 段：镜头缓慢推进，人物抬眼望向远处，衣袂随风轻摆",
+                     "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，多余的手指"},
+        "fields": {"prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+                   "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"],
+                   "cfg": ["KSampler#0", "cfg"], "width": ["Wan22ImageToVideoLatent#0", "width"],
+                   "height": ["Wan22ImageToVideoLatent#0", "height"],
+                   "length": ["Wan22ImageToVideoLatent#0", "length"],
+                   "image": ["LoadImage#0", "image"]},
+        "size_presets": [[704,480,"16:9 · 省显存"], [1024,576,"16:9 · 默认"], [512,512,"1:1 · 省显存"]],
+    },
+]
+
+# ---------------------------------------------------------------------------
+# 自动派生图生图配方：凡是能文生图的模型组，都自动具备图生图能力
+# 图生图不额外需要模型，只需把空白 Latent 换成 LoadImage→ImageScale→VAEEncode
+# ---------------------------------------------------------------------------
+I2I_DERIVED_CFG = {
+    "grp_zimage": None,  # 已有 3 个专门定制的图生图配方
+    "grp_majic":   (0.62, "test_input_real.png", "沿用三级手脸修复，适合写实改图"),
+    "grp_illu":    (0.70, "anime_test.png", "沿用细节控 LoRA，适合动漫分镜改图"),
+    "grp_guofeng": (0.65, "test_input_real.png", "IPAdapter 参考图仍生效，锁风格一致性"),
+    "grp_yoake":   (0.70, "anime_test.png", "沿用夜明画质 LoRA，适合立绘精修"),
+    "grp_sd15":    (0.65, "test_input_real.png", "最轻量，适合快速试改图"),
+}
+for _g in GROUPS:
+    if _g["id"] not in I2I_DERIVED_CFG:
+        continue
+    _cfg = I2I_DERIVED_CFG[_g["id"]]
+    if _cfg is None:
+        continue
+    _base_id = next((rid for rid in _g["recipes"]
+                     if next((r for r in RECIPES if r["id"] == rid), {}).get("category") == "t2i"), None)
+    if not _base_id:
+        continue
+    _base = next(r for r in RECIPES if r["id"] == _base_id)
+    _denoise, _img, _suffix = _cfg
+    _fields = {k: v for k, v in _base["fields"].items() if k not in ("width", "height")}
+    _fields.update({"width": ["__I2I_SCALE__", "width"],
+                    "height": ["__I2I_SCALE__", "height"],
+                    "image": ["__I2I_LOAD__", "image"],
+                    "denoise": ["KSampler#0", "denoise"]})
+    _new = {
+        "id": "i2i_from_" + _base_id,
+        "group": _g["id"], "category": "i2i",
+        "name": _g["name"] + " · 图生图",
+        "workflow": "（图生图派生）" + _base["workflow"],
+        "speed": _base.get("speed", ""),
+        "note": f"沿用「{_g['name']}」整套模型，把空白画布换成输入图重绘。denoise 越小越保留原图，越大越自由；{_suffix}。",
+        "defaults": {**_base["defaults"], "denoise": _denoise, "image": _img},
+        "fields": _fields,
+        "size_presets": _base.get("size_presets", []),
+        "i2i_from": _base_id,
+    }
+    RECIPES.append(_new)
+    _g["recipes"].append(_new["id"])
+    if "categories" not in _g:
+        _g["categories"] = [_g["category"]]
+    if "i2i" not in _g["categories"]:
+        _g["categories"].append("i2i")
+
+# ---------------------------------------------------------------------------
+# 真实出图效果样例（不是文字规格卡）：(来源, 相对路径, 说明, 是否该配方精确产出)
+# 来源：output=ComfyUI/output, workspace=工作区, input=ComfyUI/input
+# ---------------------------------------------------------------------------
+SAMPLE_MAP = {
+    "zimage_gufeng": [
+        ("output", "Z-Image-Turbo_00024_.png", "古风白衣 · 9:16 实测", True),
+        ("workspace", "cnfinal_Z-Image-Turbo_00006_.png", "古风仙侠 · 实测", True),
+    ],
+    "majicmix_real": [
+        ("output", "写实美女_00011_.png", "写实人像 · 手脸修复后", True),
+        ("output", "写实美女_00099_.png", "写实人像 · 实测", True),
+    ],
+    "illu_detail": [
+        ("output", "illu_lora_t2i_00008_.png", "动漫 + 细节控 LoRA", True),
+        ("output", "ComfyUI_00104_.png", "同底模精细动漫 · 参考", False),
+    ],
+    "guofeng3_ref": [
+        ("output", "Z-Image-Turbo_00024_.png", "古风题材效果参考", False),
+    ],
+    "yoake_anime": [
+        ("output", "ComfyUI_00104_.png", "夜明同系精细动漫 · 参考", False),
+        ("output", "ComfyUI_00101_.png", "夜明同系精细动漫 · 参考", False),
+    ],
+    "sd15_quick": [
+        ("output", "写实美女_00011_.png", "SD1.5 系写实效果参考", False),
+    ],
+    "i2i_from_sd15_quick": [
+        ("output", "ComfyUI_00106_.png", "派生图生图 · 9:16 实测", True),
+    ],
+    "i2i_real2anime": [
+        ("output", "I2I-真人转动漫_00003_.png", "真人 → 动漫 实测", True),
+        ("workspace", "anime2_I2I-真人转动漫_00002_.png", "真人 → 动漫 实测", True),
+    ],
+    "i2i_anime2real": [
+        ("output", "I2I-动漫转真人_00010_.png", "动漫 → 真人 实测", True),
+        ("workspace", "real_I2I-动漫转真人_00001_.png", "动漫 → 真人 实测", True),
+    ],
+    "i2i_switch": [
+        ("output", "I2I-合并版_00001_.png", "开关 True · 真人转动漫", True),
+        ("output", "I2I-合并版_00002_.png", "开关 False · 动漫转真人", True),
+    ],
+    "flf2v_anime_motion": [
+        ("output", "视频测试/首尾帧动漫运镜_00001_.mp4", "动漫运镜实测视频", True),
+        ("workspace", "_flf2v_preview.png", "首尾帧运镜预览", True),
+    ],
+    "flf2v_morph": [
+        ("input", "i2v_anime_start.png", "首帧 · 动漫", True),
+        ("input", "i2v_real_end.png", "尾帧 · 真人", True),
+        ("workspace", "_flf2v_preview.png", "渐变过程参考", False),
+    ],
+    "flf2v_real_motion": [
+        ("output", "视频/FLF2V-真人运镜_00001_.mp4", "真人运镜实测视频", True),
+    ],
+    "flf2v_blank": [
+        ("workspace", "_flf2v_preview.png", "首尾帧效果参考", False),
+    ],
+    "i2v_wan22_anime": [
+        ("input", "i2v_anime_start.png", "动漫输入首帧", True),
+        ("output", "视频测试/首尾帧动漫运镜_00001_.mp4", "动漫运镜效果参考", False),
+    ],
+    "i2v_wan22_real": [
+        ("input", "i2v_real_end.png", "真人输入首帧", True),
+        ("output", "视频/FLF2V-真人运镜_00001_.mp4", "真人运镜效果参考", False),
+    ],
+    "i2v_wan22_continue": [
+        ("workspace", "cnfinal_Z-Image-Turbo_00006_.png", "输入首帧参考", False),
+    ],
+}
+
+# 每张样例对应的「一键复用配置」：只写与该样例画面匹配的差异项，其余由配方 defaults 补齐
+SAMPLE_FIELDS = {
+    ("zimage_gufeng", "Z-Image-Turbo_00024_.png"): {
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "width": 720, "height": 1280, "steps": 8, "cfg": 1},
+    ("zimage_gufeng", "cnfinal_Z-Image-Turbo_00006_.png"): {
+        "prompt": "古风仙侠写实风格，绝美东方女子立于云海石桥之上，月白汉服配银色发簪，衣袂与长发被山风扬起，远处仙宫隐现于云层，柔和逆光，胶片质感，电影级构图，超高精度人像摄影",
+        "width": 720, "height": 1280, "steps": 8, "cfg": 1},
+    ("majicmix_real", "写实美女_00011_.png"): {
+        "prompt": "(1girl:1.5), solo, alone, one person, beautiful detailed eyes, delicate face, soft skin texture, natural lighting, upper body, looking at viewer, masterpiece, best quality, photorealistic",
+        "negative": "bad proportions, elongated neck, extra body, extra torso, fused limbs, disfigured body, mutated anatomy, 2girls, two people, multiple people, mirror, bad hands, extra fingers, bad face",
+        "width": 768, "height": 1152, "seed": 13950610755618, "steps": 20, "cfg": 5, "ip_weight": 0.6},
+    ("majicmix_real", "写实美女_00099_.png"): {
+        "prompt": "(1girl:1.5), solo, alone, one person, young Asian woman, soft smile, delicate face, natural skin texture, warm afternoon window light, portrait photography, shallow depth of field, masterpiece, best quality, photorealistic",
+        "negative": "bad proportions, elongated neck, extra body, extra torso, fused limbs, disfigured body, mutated anatomy, 2girls, two people, multiple people, mirror, bad hands, extra fingers, bad face",
+        "width": 768, "height": 1152, "steps": 20, "cfg": 5, "ip_weight": 0.6},
+    ("illu_detail", "illu_lora_t2i_00008_.png"): {
+        "prompt": "masterpiece, best quality, anime style, 1girl, beautiful Chinese girl in white hanfu, long black hair flowing in wind, detailed eyes, soft cinematic lighting, cherry blossoms",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "width": 1024, "height": 576, "steps": 24, "cfg": 6, "lora": 0.8},
+    ("illu_detail", "ComfyUI_00104_.png"): {
+        "prompt": "masterpiece, best quality, highly detailed anime illustration, 1girl, elegant girl in flowing dress, intricate hair ornaments, sparkling eyes, soft rim light, cinematic background, delicate lineart",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "width": 1024, "height": 576, "steps": 24, "cfg": 6, "lora": 0.8},
+    ("guofeng3_ref", "Z-Image-Turbo_00024_.png"): {
+        "prompt": "古风仙侠，白衣女子立于云雾山水之间，水墨写意，色调清雅，衣袂飘动，远山如黛，留白构图",
+        "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，最差质量，低质量，动漫，卡通，3D渲染",
+        "width": 1024, "height": 576, "steps": 28, "cfg": 7, "ip_weight": 0.75,
+        "ref_image": "ref_chr001_azhao.png"},
+    ("yoake_anime", "ComfyUI_00104_.png"): {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design, 1girl, long flowing hair, detailed eyes, soft rim lighting",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "width": 1024, "height": 1536, "steps": 20, "cfg": 8, "lora": 1.0},
+    ("yoake_anime", "ComfyUI_00101_.png"): {
+        "prompt": "masterpiece, best quality, anime illustration, 1girl, delicate facial features, flowing hair in the wind, cinematic sunlight, rich color grading, highly detailed background",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "width": 1024, "height": 1536, "steps": 20, "cfg": 8, "lora": 1.0},
+    ("sd15_quick", "写实美女_00011_.png"): {
+        "prompt": "a beautiful Asian woman with long dark hair, white hanfu, soft natural lighting, detailed face, photorealistic, solo",
+        "negative": "(worst quality, low quality:1.4), bad anatomy, bad hands, extra fingers, blurry, 2girls",
+        "width": 576, "height": 1024, "steps": 25, "cfg": 8},
+    ("i2i_from_sd15_quick", "ComfyUI_00106_.png"): {
+        "prompt": "a beautiful Asian woman with long dark hair, white hanfu, soft natural lighting, detailed face, photorealistic, solo",
+        "negative": "(worst quality, low quality:1.4), bad anatomy, bad hands, extra fingers, blurry",
+        "width": 576, "height": 1024, "denoise": 0.65, "image": "test_input_real.png"},
+    ("i2i_real2anime", "I2I-真人转动漫_00003_.png"): {
+        "prompt": "masterpiece, best quality, anime style, Japanese anime illustration, cel shading, clean lineart, vibrant colors, 1girl, beautiful Chinese girl, detailed eyes",
+        "width": 768, "height": 1360, "denoise": 0.82, "image": "test_input_real.png"},
+    ("i2i_real2anime", "anime2_I2I-真人转动漫_00002_.png"): {
+        "prompt": "masterpiece, best quality, anime style, cel shading, clean lineart, soft cinematic color, 1girl, delicate eyes, long flowing hair",
+        "width": 768, "height": 1360, "denoise": 0.82, "image": "test_input_real.png"},
+    ("i2i_anime2real", "I2I-动漫转真人_00010_.png"): {
+        "prompt": "photorealistic, ultra detailed, professional photography, a beautiful young Chinese woman, natural skin texture, cinematic lighting, 85mm lens",
+        "width": 768, "height": 1360, "denoise": 0.75, "image": "ComfyUI_00053_.png"},
+    ("i2i_anime2real", "real_I2I-动漫转真人_00001_.png"): {
+        "prompt": "photorealistic, natural skin texture, soft window light, cinematic portrait photography, 85mm lens, shallow depth of field, ultra detailed",
+        "width": 768, "height": 1360, "denoise": 0.75, "image": "anime_test.png"},
+    ("i2i_switch", "I2I-合并版_00001_.png"): {
+        "prompt": "masterpiece, best quality, anime style, Japanese anime illustration, cel shading, clean lineart, 1girl, detailed eyes",
+        "switch": True, "image": "test_input_real.png", "width": 768, "height": 1360},
+    ("i2i_switch", "I2I-合并版_00002_.png"): {
+        "prompt": "photorealistic, ultra detailed, professional photography, natural skin texture, cinematic lighting, 85mm lens",
+        "switch": False, "image": "anime_test.png", "width": 768, "height": 1360},
+    ("flf2v_anime_motion", "首尾帧动漫运镜_00001_.mp4"): {
+        "prompt": "镜头缓慢推进，人物微微转头，长发和衣袂随清风飘动，湖面泛起涟漪，白云缓慢流动，光影柔和变化，电影级运镜，流畅自然的动态",
+        "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，多余的手指，畸形的，动漫转真人",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_anime_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_anime_motion", "_flf2v_preview.png"): {
+        "prompt": "镜头缓慢推进，人物微微转头，长发与衣袂随清风轻轻飘动，光影柔和变化，电影级运镜，流畅自然的动态",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_anime_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_morph", "i2v_anime_start.png"): {
+        "prompt": "镜头缓慢推进，人物从动漫画风逐渐变成写实真人，皮肤与发丝质感逐渐真实，光影从平面赛璐璐渐变为电影级真实光照，自然流畅的风格转变",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_real_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_morph", "i2v_real_end.png"): {
+        "prompt": "镜头缓慢推进，人物从动漫逐渐过渡为写实真人，皮肤质感与真实光照自然浮现，发丝随风轻摆，风格平滑渐变",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_real_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_morph", "_flf2v_preview.png"): {
+        "prompt": "镜头缓慢推进，人物从动漫画风逐渐变成写实真人，皮肤与发丝质感逐渐真实，光影从平面赛璐璐渐变为电影级真实光照",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_real_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_real_motion", "FLF2V-真人运镜_00001_.mp4"): {
+        "prompt": "镜头缓慢推进，人物微微转头，长发和衣袂随清风飘动，自然真实的光影变化，电影级运镜，流畅自然的动态",
+        "negative": "色调艳丽，过曝，静态，细节模糊不清，字幕，最差质量，低质量，动漫，卡通，3D渲染",
+        "start_image": "i2v_real_start.png", "end_image": "i2v_real_end.png", "width": 432, "height": 768, "length": 33},
+    ("flf2v_blank", "_flf2v_preview.png"): {
+        "prompt": "镜头缓慢环绕人物，发丝与衣袂随风轻摆，光影自然流动，电影级运镜，流畅自然的动态",
+        "start_image": "i2v_anime_start.png", "end_image": "i2v_anime_end.png", "width": 432, "height": 768, "length": 33},
+    ("i2v_wan22_anime", "i2v_anime_start.png"): {
+        "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。镜头缓慢推进，人物微微抬头，发丝和衣袖随风轻摆，灯笼光影摇曳",
+        "image": "i2v_anime_start.png", "width": 704, "height": 480, "length": 49, "lora": 0.8},
+    ("i2v_wan22_anime", "首尾帧动漫运镜_00001_.mp4"): {
+        "prompt": "动漫风格，2D动画，赛璐璐上色，镜头缓慢推进，人物微微转头，长发和衣袂随风飘动，背景云层缓慢流动，光影柔和变化",
+        "image": "i2v_anime_start.png", "width": 704, "height": 480, "length": 49, "lora": 0.8},
+    ("i2v_wan22_real", "i2v_real_end.png"): {
+        "prompt": "masterpiece, best quality, photorealistic, cinematic lighting, 镜头缓慢推进，人物微微转头，发丝随风轻摆，光影自然流动",
+        "image": "i2v_real_start.png", "width": 704, "height": 480, "length": 49},
+    ("i2v_wan22_real", "FLF2V-真人运镜_00001_.mp4"): {
+        "prompt": "masterpiece, photorealistic, 镜头缓慢推进，人物微微转头，长发和衣袂随清风飘动，自然真实的光影变化，电影级运镜",
+        "image": "i2v_real_start.png", "width": 704, "height": 480, "length": 49},
+    ("i2v_wan22_continue", "cnfinal_Z-Image-Turbo_00006_.png"): {
+        "prompt": "A 段：镜头缓慢推进，人物抬眼望向远处，衣袂随风轻摆；B 段接续同一人物与场景，动作自然延续",
+        "image": "shot001_start.png", "width": 1024, "height": 576, "length": 81},
+}
+
+SAMPLE_BASE = {"output": OUTPUT_DIR, "workspace": WORKSPACE, "input": INPUT_DIR}
+
+def sample_url(src, rel):
+    return "/file/sample/" + urllib.parse.quote(src) + "/" + \
+           "/".join(urllib.parse.quote(s) for s in rel.replace("\\", "/").split("/"))
+
+def build_samples():
+    rmap = {r["id"]: r for r in RECIPES}
+    by_recipe = {}
+    for rid, arr in SAMPLE_MAP.items():
+        r = rmap.get(rid, {})
+        allowed = set(r.get("fields", {}).keys()) | {"negative", "image", "ref_image", "start_image", "end_image"}
+        out = []
+        for src, rel, cap, exact in arr:
+            p = os.path.join(SAMPLE_BASE[src], *rel.replace("\\", "/").split("/"))
+            if os.path.isfile(p):
+                merged = {**r.get("defaults", {}), **SAMPLE_FIELDS.get((rid, rel), {})}
+                fields = {k: v for k, v in merged.items() if k in allowed}
+                out.append({"url": sample_url(src, rel), "name": os.path.basename(rel),
+                            "caption": cap, "exact": exact, "recipe": rid, "fields": fields,
+                            "kind": "video" if rel.lower().endswith((".mp4", ".webm")) else "image"})
+        by_recipe[rid] = out
+    for r in RECIPES:
+        if r.get("i2i_from") and not by_recipe.get(r["id"]):
+            by_recipe[r["id"]] = by_recipe.get(r["i2i_from"], [])
+    by_group = {}
+    for g in GROUPS:
+        seen, items = set(), []
+        for rid in g["recipes"]:
+            for s in by_recipe.get(rid, []):
+                if s["url"] not in seen:
+                    seen.add(s["url"]); items.append(s)
+        by_group[g["id"]] = items
+    return {"by_recipe": by_recipe, "by_group": by_group}
+
+CATEGORIES = [
+    {"id": "t2i",   "name": "文生图",       "sub": "文字 → 图片",     "icon": "image"},
+    {"id": "i2i",   "name": "图生图",       "sub": "图片 → 改风格",   "icon": "swap"},
+    {"id": "i2v",   "name": "图生视频",     "sub": "首帧图 → 视频",   "icon": "play"},
+    {"id": "flf2v", "name": "首尾帧视频",   "sub": "首帧+尾帧 → 视频", "icon": "film"},
+    {"id": "t2v",   "name": "文生视频",     "sub": "文字 → 视频",     "icon": "spark"},
+    {"id": "v2v",   "name": "视频生成视频", "sub": "视频 → 改视频",   "icon": "layers"},
+    {"id": "extra", "name": "控图 / 扩展",  "sub": "姿态·深度·线稿",  "icon": "sliders"},
+]
+
+# ---------------------------------------------------------------------------
+# 工具函数
+# ---------------------------------------------------------------------------
+# 连接配置：ComfyUI 地址可切换（本机 / 局域网 / 远程），配置与同步缓存落盘
+# ---------------------------------------------------------------------------
+SETTINGS_FILE = os.path.join(HERE, "settings.json")
+SYNC_CACHE_FILE = os.path.join(HERE, "sync_cache.json")
+TPL_CACHE_DIR = os.path.join(HERE, "wf_cache")
+BUNDLED_WF_DIR = os.path.join(HERE, "wf_templates")
+DEFAULT_COMFY = "http://127.0.0.1:8188"
+COMFY_SCHEME = "http"
+COMFY_BASE_PATH = ""
+WS_GEN = 0
+_WS_LOCK = threading.Lock()
+
+def _norm_comfy_url(u):
+    u = (u or "").strip().rstrip("/")
+    if not u: return ""
+    if "://" not in u: u = "http://" + u
+    p = urllib.parse.urlparse(u)
+    if p.scheme not in ("http", "https") or not p.hostname: return ""
+    return urllib.parse.urlunparse((p.scheme, p.netloc, p.path.rstrip("/"), "", "", ""))
+
+def _apply_comfy_url(u):
+    global COMFY, COMFY_HOST, COMFY_PORT, COMFY_SCHEME, COMFY_BASE_PATH, WS_STARTED, WS_GEN
+    u = _norm_comfy_url(u) or DEFAULT_COMFY
+    p = urllib.parse.urlparse(u)
+    COMFY = u
+    COMFY_SCHEME = p.scheme
+    COMFY_HOST = p.hostname or "127.0.0.1"
+    COMFY_PORT = p.port or (443 if p.scheme == "https" else 80)
+    COMFY_BASE_PATH = p.path.rstrip("/")
+    with _WS_LOCK:
+        WS_GEN += 1
+        WS_STARTED = False
+
+def load_settings():
+    try:
+        d = json.load(open(SETTINGS_FILE, encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def save_settings(d):
+    tmp = SETTINGS_FILE + ".tmp"
+    json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, SETTINGS_FILE)
+
+def init_comfy_settings():
+    _apply_comfy_url(load_settings().get("comfy_url") or DEFAULT_COMFY)
+
+# 地址库：settings.json -> comfy_urls = [{"url": "...", "name": "备注名"}]
+def _url_default_name(u):
+    p = urllib.parse.urlparse(u)
+    host = p.hostname or u
+    port = p.port or (443 if p.scheme == "https" else 80)
+    label = ("本机" if host in ("127.0.0.1", "localhost", "::1", "0.0.0.0") else host) + ":" + str(port)
+    path = (p.path or "").strip("/")
+    if path: label += "/" + path
+    return label[:40]
+
+def _norm_url_entry(it):
+    if isinstance(it, str):
+        nu = _norm_comfy_url(it); name = ""
+    elif isinstance(it, dict):
+        nu = _norm_comfy_url(it.get("url") or ""); name = str(it.get("name") or "").strip()
+    else:
+        return None
+    if not nu: return None
+    return {"url": nu, "name": (name or _url_default_name(nu))[:40]}
+
+def load_url_book():
+    st = load_settings()
+    raw = st.get("comfy_urls")
+    book, seen = [], set()
+    def add(u, name=""):
+        ent = _norm_url_entry({"url": u, "name": name})
+        if not ent or ent["url"] in seen: return
+        seen.add(ent["url"]); book.append(ent)
+    if isinstance(raw, list):
+        for it in raw:
+            e = _norm_url_entry(it)
+            if e and e["url"] not in seen:
+                seen.add(e["url"]); book.append(e)
+    add(DEFAULT_COMFY, "本机（默认）")
+    cur = _norm_comfy_url(st.get("comfy_url") or COMFY)
+    if cur: add(cur)
+    return book
+
+def save_url_book(book, current=None):
+    st = load_settings()
+    st["comfy_urls"] = book
+    if current: st["comfy_url"] = current
+    save_settings(st)
+
+def is_local_comfy():
+    return COMFY_HOST in ("127.0.0.1", "localhost", "0.0.0.0", "::1") and COMFY_PORT == 8188 and os.path.isdir(ROOT)
+
+# 同步缓存（避免每次页面加载都去请求 ComfyUI 的模型/工作流信息）
+_CACHE_MEM = {"mtime": -1, "data": None}
+def load_sync_cache(force=False):
+    try:
+        mt = os.path.getmtime(SYNC_CACHE_FILE)
+    except OSError:
+        return None
+    if not force and _CACHE_MEM["mtime"] == mt and _CACHE_MEM["data"] is not None:
+        return _CACHE_MEM["data"]
+    try:
+        d = json.load(open(SYNC_CACHE_FILE, encoding="utf-8"))
+        if isinstance(d, dict) and isinstance(d.get("models"), dict):
+            _CACHE_MEM.update(mtime=mt, data=d)
+            return d
+    except Exception:
+        pass
+    return None
+
+def save_sync_cache(d):
+    tmp = SYNC_CACHE_FILE + ".tmp"
+    json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, SYNC_CACHE_FILE)
+    _CACHE_MEM["mtime"] = -1; _CACHE_MEM["data"] = None
+    try:
+        _COMBOS_CACHE["data"] = None; _COMBOS_CACHE["ts"] = 0.0
+    except Exception:
+        pass
+
+def wf_template_dirs():
+    if is_local_comfy():
+        order = (WF_DIR, TPL_CACHE_DIR, BUNDLED_WF_DIR)
+    else:
+        order = (TPL_CACHE_DIR, BUNDLED_WF_DIR, WF_DIR)
+    out = []
+    for d in order:
+        if d and os.path.isdir(d) and d not in out: out.append(d)
+    return out
+
+def wf_template_path(name):
+    base = os.path.basename((name or "").replace("（图生图派生）", ""))
+    if not base: return None
+    for d in wf_template_dirs():
+        p = os.path.join(d, base)
+        if os.path.isfile(p): return p
+    return None
+
+def iter_workflow_paths():
+    out = {}
+    for d in wf_template_dirs():
+        try: files = sorted(os.listdir(d))
+        except OSError: continue
+        for f in files:
+            if f.endswith(".json") and not f.endswith(".api.json") and f not in out:
+                p = os.path.join(d, f)
+                if os.path.isfile(p): out[f] = p
+    return out
+
+def current_models():
+    c = load_sync_cache()
+    if c and isinstance(c.get("models"), dict):
+        return c["models"]
+    return scan_models()
+
+def human_size(p):
+    try:
+        s = os.path.getsize(p)
+    except OSError:
+        return "—"
+    for u in ("B", "KB", "MB", "GB"):
+        if s < 1024: return f"{s:.0f} {u}" if u == "B" else f"{s:.1f} {u}"
+        s /= 1024
+    return f"{s:.1f} TB"
+
+def comfy_get(path, timeout=4):
+    with urllib.request.urlopen(COMFY + path, timeout=timeout) as r:
+        return json.loads(r.read())
+
+def comfy_post(path, payload, timeout=30):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(COMFY + path, data=data, method="POST",
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+# ---------------------------------------------------------------------------
+# WebSocket 实时进度监听（纯标准库，监听 ComfyUI /ws 的 progress / executing）
+# ---------------------------------------------------------------------------
+NODE_LABELS = {
+    "KSampler": "采样生成", "KSamplerAdvanced": "采样生成",
+    "CLIPTextEncode": "编码提示词", "VAEDecode": "图像解码", "VAEEncode": "图像编码",
+    "ImageScale": "缩放输入图", "LoadImage": "读取输入图",
+    "WanFirstLastFrameToVideo": "构建首尾帧视频潜空间",
+    "Wan22ImageToVideoLatent": "构建图生视频潜空间",
+    "CreateVideo": "合成视频", "SaveVideo": "保存视频", "SaveImage": "保存图片",
+    "IPAdapterAdvanced": "参考图风格控制", "IPAdapterUnifiedLoader": "加载参考图模型",
+    "DetailerForEach": "手脸局部修复", "BboxDetectorSEGS": "检测人体/手部",
+    "UltralyticsDetectorProvider": "加载检测模型",
+    "UNETLoader": "加载主干模型", "UnetLoaderGGUF": "加载主干模型",
+    "CheckpointLoaderSimple": "加载底模", "CLIPLoader": "加载文本编码器",
+    "CLIPLoaderGGUF": "加载文本编码器", "VAELoader": "加载 VAE",
+    "EmptyLatentImage": "初始化画布", "EmptySD3LatentImage": "初始化画布",
+    "ModelSamplingAuraFlow": "配置采样器", "LoraLoader": "挂载 LoRA",
+    "LoraLoaderModelOnly": "挂载 LoRA", "ComfySwitchNode": "选择转换方向",
+}
+PROGRESS = {}       # prompt_id -> 进度状态
+NODE_TYPES = {}     # prompt_id -> {节点ID: class_type}
+PROGRESS_LOCK = threading.Lock()
+WS_STARTED = False
+
+def _ws_fill(sock, buf, need):
+    while len(buf) < need:
+        chunk = sock.recv(65536)
+        if not chunk:
+            raise RuntimeError("websocket closed")
+        buf += chunk
+    return buf
+
+def _ws_open():
+    key = base64.b64encode(os.urandom(16)).decode()
+    default_port = 443 if COMFY_SCHEME == "https" else 80
+    host_hdr = COMFY_HOST + ((":" + str(COMFY_PORT)) if COMFY_PORT != default_port else "")
+    ws_path = (COMFY_BASE_PATH or "") + f"/ws?clientId={CLIENT_ID}"
+    req = (f"GET {ws_path} HTTP/1.1\r\n"
+           f"Host: {host_hdr}\r\n"
+           f"Upgrade: websocket\r\nConnection: Upgrade\r\n"
+           f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n")
+    s = socket.create_connection((COMFY_HOST, COMFY_PORT), timeout=8)
+    if COMFY_SCHEME == "https":
+        import ssl
+        s = ssl.create_default_context().wrap_socket(s, server_hostname=COMFY_HOST)
+    s.settimeout(1.5)
+    s.sendall(req.encode())
+    buf = b""
+    while b"\r\n\r\n" not in buf:
+        buf += s.recv(4096)
+    head, buf = buf.split(b"\r\n\r\n", 1)
+    if b"101" not in head.split(b"\r\n")[0]:
+        s.close()
+        raise RuntimeError("ws handshake failed")
+    return s, buf
+
+def _handle_ws_msg(msg):
+    if not isinstance(msg, dict):
+        return
+    t, d = msg.get("type"), msg.get("data") or {}
+    pid = d.get("prompt_id")
+    if not pid:
+        return
+    with PROGRESS_LOCK:
+        st = PROGRESS.setdefault(pid, {"state": "running", "value": 0, "max": 0, "pct": 0,
+                                       "node": "", "node_label": "正在启动", "started_at": time.time(),
+                                       "updated_at": time.time(), "error": None})
+        st["updated_at"] = time.time()
+        if t == "execution_start":
+            st["state"] = "running"
+        elif t == "executing":
+            nid = d.get("node")
+            if nid:
+                ctype = NODE_TYPES.get(pid, {}).get(str(nid), "")
+                st["node"] = str(nid)
+                st["node_label"] = NODE_LABELS.get(ctype, ctype or "准备中")
+                st["value"], st["max"], st["pct"] = 0, 0, 0
+            else:
+                st["state"] = "finishing"
+                st["node_label"] = "整理输出"
+        elif t == "progress":
+            v, m = d.get("value", 0), d.get("max", 0)
+            st["state"] = "running"
+            st["value"], st["max"] = v, m
+            st["pct"] = round(100.0 * v / m) if m else 0
+            if st["node_label"] in ("", "正在启动", "准备中"):
+                st["node_label"] = "采样生成"
+        elif t == "execution_error":
+            st["state"] = "error"
+            st["error"] = d.get("exception_message", "执行出错")
+        elif t == "history":
+            st["state"] = "done"
+            st["pct"] = 100
+
+def _ws_loop(gen=None):
+    while gen is None or gen == WS_GEN:
+        try:
+            s, buf = _ws_open()
+            while True:
+                if gen is not None and gen != WS_GEN:
+                    try: s.close()
+                    except Exception: pass
+                    return
+                try:
+                    buf = _ws_fill(s, buf, 2)
+                except socket.timeout:
+                    continue
+                b1, b2 = buf[0], buf[1]
+                opcode, masked, ln = b1 & 0x0f, bool(b2 & 0x80), b2 & 0x7f
+                off = 2
+                if ln == 126:
+                    buf = _ws_fill(s, buf, 4)
+                    ln = struct.unpack("!H", buf[2:4])[0]; off = 4
+                elif ln == 127:
+                    buf = _ws_fill(s, buf, 10)
+                    ln = struct.unpack("!Q", buf[2:10])[0]; off = 10
+                if masked:
+                    buf = _ws_fill(s, buf, off + 4)
+                    mask = buf[off:off + 4]; off += 4
+                else:
+                    mask = None
+                buf = _ws_fill(s, buf, off + ln)
+                payload = buf[off:off + ln]
+                buf = buf[off + ln:]
+                if mask:
+                    payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+                if opcode == 1:
+                    try:
+                        _handle_ws_msg(json.loads(payload.decode("utf-8")))
+                    except Exception:
+                        pass
+                elif opcode == 9:   # ping -> pong
+                    hdr = bytes([0x8a, len(payload) | 0x80])
+                    m = os.urandom(4)
+                    s.sendall(hdr + m + bytes(b ^ m[i % 4] for i, b in enumerate(payload)))
+                elif opcode == 8:
+                    raise RuntimeError("ws closed by server")
+        except Exception:
+            time.sleep(2)
+
+def ensure_ws():
+    global WS_STARTED
+    with _WS_LOCK:
+        if not WS_STARTED:
+            WS_STARTED = True
+            gen = WS_GEN
+            threading.Thread(target=_ws_loop, args=(gen,), daemon=True).start()
+
+def progress_of(pid, in_pending=False, in_running=False):
+    with PROGRESS_LOCK:
+        st = dict(PROGRESS.get(pid, {"state": "running", "value": 0, "max": 0, "pct": 0,
+                                     "node": "", "node_label": "正在启动", "started_at": time.time(),
+                                     "updated_at": time.time(), "error": None}))
+    if in_pending:
+        st["state"] = "queued"; st["pct"] = 0; st["node_label"] = "排队中"
+    elif in_running and st["state"] == "queued":
+        st["state"] = "running"
+    st["elapsed"] = round(time.time() - st.get("started_at", time.time()), 1)
+    return st
+
+# ---------------------------------------------------------------------------
+# 提示词库（按风格保存 / 选择）
+# ---------------------------------------------------------------------------
+DEFAULT_STYLES = ["古风写实", "写实人像", "二次元动漫", "国风水墨",
+                  "真人转动漫", "动漫转真人", "视频运镜", "自定义"]
+RECIPE_STYLE = {
+    "zimage_gufeng": "古风写实", "majicmix_real": "写实人像",
+    "illu_detail": "二次元动漫", "yoake_anime": "二次元动漫",
+    "guofeng3_ref": "国风水墨", "sd15_quick": "写实人像",
+    "i2i_real2anime": "真人转动漫", "i2i_anime2real": "动漫转真人",
+    "i2i_switch": "真人转动漫",
+}
+
+def norm_prompt_images(images):
+    out = []
+    if not isinstance(images, list):
+        return out
+    for im in images[:30]:
+        if not isinstance(im, dict):
+            continue
+        url = str(im.get("url") or "")
+        if not url.startswith("/file/"):
+            continue
+        kind = "video" if (im.get("kind") == "video" or url.lower().endswith((".mp4", ".webm"))) else "image"
+        out.append({"url": url, "name": str(im.get("name") or ""),
+                    "kind": kind, "time": str(im.get("time") or time.strftime("%Y-%m-%d %H:%M"))})
+    return out
+
+def load_prompts():
+    if os.path.isfile(PROMPT_FILE):
+        try:
+            d = json.load(open(PROMPT_FILE, encoding="utf-8"))
+            items = d.get("items") or []
+            for x in items:
+                if not isinstance(x.get("images"), list):
+                    x["images"] = []
+            return {"styles": d.get("styles") or list(DEFAULT_STYLES), "items": items}
+        except Exception:
+            pass
+    return {"styles": list(DEFAULT_STYLES), "items": []}
+
+def save_prompts(data):
+    tmp = PROMPT_FILE + ".tmp"
+    json.dump(data, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, PROMPT_FILE)
+
+def scan_models():
+    result = {}
+    for d in MODEL_DIRS:
+        folder = os.path.join(MODELS, d)
+        items = []
+        if os.path.isdir(folder):
+            for root, _, files in os.walk(folder):
+                for f in sorted(files):
+                    if f.lower().endswith((".safetensors", ".gguf", ".pth", ".pt", ".ckpt")):
+                        full = os.path.join(root, f)
+                        rel = os.path.relpath(full, folder).replace("\\", "/")
+                        png_rel = os.path.splitext(rel)[0] + ".png"
+                        png_full = os.path.join(folder, *png_rel.split("/"))
+                        items.append({
+                            "name": rel, "dir": d, "size": human_size(full),
+                            "preview": ("/file/model/" + urllib.parse.quote(d) + "/" +
+                                        "/".join(urllib.parse.quote(s) for s in png_rel.split("/")))
+                                       if os.path.isfile(png_full) else None,
+                        })
+            items.sort(key=lambda x: x["name"])
+        result[d] = items
+    return result
+
+def model_exists(d, name):
+    return os.path.isfile(os.path.join(MODELS, d, name))
+
+def list_inputs():
+    items = []
+    if is_local_comfy():
+        if os.path.isdir(INPUT_DIR):
+            for f in sorted(os.listdir(INPUT_DIR)):
+                if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+                    items.append({"name": f, "url": "/file/input/" + urllib.parse.quote(f)})
+        return items
+    # 远程 ComfyUI：从接口的 LoadImage 下拉选项拿输入图列表
+    try:
+        oi = comfy_get("/object_info/LoadImage", 8)
+        opts = (((oi.get("LoadImage") or {}).get("input") or {}).get("required") or {}).get("image") or []
+        names = opts[0] if opts and isinstance(opts[0], list) else []
+        for n in names:
+            if not isinstance(n, str): continue
+            base = n.split(" [")[0]
+            if base.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+                items.append({"name": base, "url": "/api/view?" + urllib.parse.urlencode({"filename": base, "type": "input"})})
+    except Exception:
+        pass
+    return items
+
+def build_api(wf):
+    """把 ComfyUI 界面格式工作流转成 API prompt；返回 (api, node_key_index, warnings)"""
+    nodes = {n["id"]: n for n in wf.get("nodes", [])}
+    # links 可能是扁平列表，也可能是嵌套（部分导出会变成一层 list-of-lists）
+    links = wf.get("links", []) or []
+    flat = []
+    for l in links:
+        if isinstance(l, list) and l and isinstance(l[0], list):
+            flat.extend(l)
+        else:
+            flat.append(l)
+    linkmap = {l[0]: (l[1], l[2]) for l in flat
+               if isinstance(l, list) and len(l) >= 3 and isinstance(l[0], (int, float))}
+    # 链接方向：id -> 目标节点/端口（用于回填上游，node["inputs"] 里 link 可能为空）
+    link_to = {l[0]: (l[3], l[4]) for l in flat
+               if isinstance(l, list) and len(l) >= 5 and isinstance(l[0], (int, float))}
+
+    # type#idx 稳定索引
+    ordered = sorted(nodes.values(), key=lambda n: int(n["id"]))
+    seen = {}
+    key_to_nid = {}
+    for n in ordered:
+        t = n["type"]
+        k = f"{t}#{seen.get(t, 0)}"
+        seen[t] = seen.get(t, 0) + 1
+        key_to_nid[k] = str(n["id"])
+
+    api = {}
+    warnings = []
+    for nid, n in nodes.items():
+        t = n["type"]
+        if t in SKIP_TYPES:
+            continue
+        e = {"class_type": t, "inputs": {}}
+        # 连线输入：端口名即 API 输入名
+        for i in n.get("inputs", []):
+            lid = i.get("link")
+            if lid is not None and lid in linkmap:
+                src = linkmap[lid]
+                e["inputs"][i["name"]] = [str(src[0]), src[1]]
+            elif i.get("name") in ("model", "clip", "vae", "positive", "negative", "latent_image"):
+                # 兜底：半成品节点的 inputs[].link 为空，但 links 表里有指向该节点的记录。
+                # 注意：部分工作流的 links 行是 [id, src, src_port, dst, dst_port, TYPE]（第4位是端口序号），
+                # 不能按端口名匹配——改为「指向该节点且端口序号与 inputs 顺序一致」来对应。
+                iname = i["name"]
+                pos = [x.get("name") for x in n.get("inputs", [])].index(iname)
+                for l in flat:
+                    if not (isinstance(l, list) and len(l) >= 5 and int(l[3]) == int(nid)): continue
+                    dst_port = l[4]
+                    if isinstance(dst_port, int) and dst_port == pos:
+                        e["inputs"][iname] = [str(l[1]), l[2]]; break
+                    if isinstance(dst_port, str) and dst_port == iname:
+                        e["inputs"][iname] = [str(l[1]), l[2]]; break
+        # widget 输入
+        names = WIDGET_MAP.get(t)
+        wv = n.get("widgets_values", [])
+        if names is None:
+            warnings.append(f"未知节点 {t}，已跳过其 widget 参数")
+        elif isinstance(wv, list):
+            wi = 0
+            for nm in names:
+                if nm is None:
+                    if wi < len(wv): wi += 1
+                    continue
+                if wi < len(wv):
+                    e["inputs"][nm] = wv[wi]
+                    wi += 1
+        api[str(nid)] = e
+    return api, key_to_nid, warnings
+
+def check_group(group):
+    missing, ok = [], []
+    for d, name, role, hint in group["models"]:
+        (ok if model_exists(d, name) else missing).append(
+            {"dir": d, "name": name, "role": role, "hint": hint, "status": "ok" if model_exists(d, name) else "missing"})
+    opt = []
+    for d, name, role, hint in group.get("optional", []):
+        opt.append({"dir": d, "name": name, "role": role, "hint": hint,
+                    "status": "ok" if model_exists(d, name) else "optional_missing"})
+    return ok, missing, opt
+
+# ---------------------------------------------------------------------------
+# 模型架构与组合推导：回答「这个模型能和哪些模型一起用」
+# 架构族决定能否组合；已验证共现来自本机真实工作流（不是拍脑袋的清单）
+# ---------------------------------------------------------------------------
+BYPASSABLE_TYPES = {"LoraLoader": {0: "model", 1: "clip"},
+                    "LoraLoaderModelOnly": {0: "model"}}
+MAIN_DIRS = {"checkpoints", "unet", "diffusion_models"}
+WAN_ARCH = {"wan", "wan21", "wan22"}
+
+def model_arch(d, name):
+    n = (name or "").lower()
+    if d == "loras":
+        if "wan" in n: return "wan22"
+        if "illustrious" in n or "细节控" in n or "yoake" in n: return "sdxl_illustrious"
+        return "sd15"
+    if d in MAIN_DIRS:
+        if "zimage" in n: return "zimage"
+        if "wan2.1" in n or "首尾帧" in n: return "wan21"
+        if "wan2.2" in n or "图生视频主模型" in n: return "wan22"
+        if "illustrious" in n or "夜明" in n or "sdxl" in n: return "sdxl_illustrious"
+        return "sd15"
+    if d == "text_encoders":
+        if "qwen" in n: return "zimage"
+        if "umt5" in n: return "wan"
+        return "any"
+    if d == "vae":
+        if "zimage" in n or "flux" in n: return "zimage"
+        if "wan2.1" in n: return "wan21"
+        if "wan2.2" in n: return "wan22"
+        return "sd15"
+    return "any"   # clip_vision / ultralytics / controlnet / ipadapter 为通用辅助件
+
+def arch_compat(a, b):
+    if a == "any" or b == "any": return True
+    if a == b: return True
+    return a in WAN_ARCH and b in WAN_ARCH
+
+def model_key(d, name): return d + "/" + name
+
+def all_known_models():
+    known = {}
+    for d, items in current_models().items():
+        for it in items: known[it["name"]] = d
+    return known
+
+def wf_model_refs(wf_path, known=None):
+    """工作流实际用到的模型（只算接线可到达的节点，悬浮/未接线节点不算）"""
+    return wf_model_refs_all(wf_path, known)[0]
+
+def wf_model_refs_all(wf_path, known=None):
+    """返回 (已接入模型列表含节点id, 未接入节点数)；用采样器等输出节点回溯连线，避免把悬浮节点算进来"""
+    if not os.path.isfile(wf_path): return [], 0
+    try: wf = json.load(open(wf_path, encoding="utf-8"))
+    except Exception: return [], 0
+    if known is None: known = all_known_models()
+    try:
+        api, key_to_nid, _ = build_api(wf)
+    except Exception:
+        return [], 0
+    # 输出节点：SaveImage / PreviewImage / VHS 等，或没有任何出边的端点
+    targets = {nid for nid, e in api.items()
+               if any(k in e["class_type"] for k in ("Save", "Preview", "VHS_"))}
+    if not targets:
+        targets = {nid for nid in api if not any(
+            isinstance(v, list) and len(v) == 2 and v[0] == nid
+            for e in api.values() for v in e["inputs"].values())}
+    seen, stack = set(), list(targets)
+    while stack:
+        nid = stack.pop()
+        if nid in seen or nid not in api: continue
+        seen.add(nid)
+        for v in api[nid]["inputs"].values():
+            if isinstance(v, list) and len(v) == 2: stack.append(str(v[0]))
+    nodes = {str(n["id"]): n for n in wf.get("nodes", [])}
+    out, used, unreferenced = [], set(), 0
+    for nid, e in api.items():
+        t = e["class_type"]
+        vals = [v for k, v in e["inputs"].items() if k in (WIDGET_MAP.get(t) or []) and isinstance(v, str)]
+        for v in vals:
+            if v in known:
+                k = model_key(known[v], v)
+                if nid in seen and k not in used:
+                    used.add(k)
+                    out.append({"key": k, "dir": known[v], "name": v, "type": t,
+                                "node": nid, "bypassable": t in BYPASSABLE_TYPES})
+                elif nid not in seen:
+                    unreferenced += 1
+    return out, unreferenced
+
+def recipe_wf_path(recipe):
+    r = recipe
+    if r.get("i2i_from"):
+        base = next((x for x in RECIPES if x["id"] == r["i2i_from"]), None)
+        if base: r = base
+    f = (r.get("workflow") or "").replace("（图生图派生）", "")
+    return wf_template_path(f) or os.path.join(WF_DIR, os.path.basename(f))
+
+def build_combos():
+    """扫描全部工作流，产出模型元数据 + 已验证共现 + 每个配方实际用到的模型"""
+    known = all_known_models()
+    models = {}
+    for d, items in current_models().items():
+        for it in items:
+            k = model_key(d, it["name"])
+            models[k] = {"dir": d, "name": it["name"], "arch": model_arch(d, it["name"]),
+                         "installed": True, "size": it.get("size"),
+                         "addable": d == "loras" and model_arch(d, it["name"]) != "any",
+                         "bypassable": False, "verified": [], "workflows": []}
+    by_wf = {}
+    for f, fpath in iter_workflow_paths().items():
+        refs = wf_model_refs(fpath, known)
+        keys = [x["key"] for x in refs]
+        by_wf[f] = keys
+        for x in refs:
+            k = x["key"]
+            if k not in models:
+                models[k] = {"dir": x["dir"], "name": x["name"],
+                             "arch": model_arch(x["dir"], x["name"]), "installed": False,
+                             "addable": False, "bypassable": False, "verified": [], "workflows": []}
+            if x["bypassable"]: models[k]["bypassable"] = True
+            if f not in models[k]["workflows"]: models[k]["workflows"].append(f)
+        for i, a in enumerate(keys):
+            for b in keys[i+1:]:
+                for x, y in ((a, b), (b, a)):
+                    if not any(v["with"] == y and v["workflow"] == f for v in models[x]["verified"]):
+                        models[x]["verified"].append({"with": y, "workflow": f})
+    recipe_models = {r["id"]: [x["key"] for x in wf_model_refs(recipe_wf_path(r), known)] for r in RECIPES}
+    return {"models": models, "by_workflow": by_wf, "recipe_models": recipe_models}
+
+_COMBOS_CACHE = {"ts": 0.0, "data": None}
+def combos():
+    if _COMBOS_CACHE["data"] is None or time.time() - _COMBOS_CACHE["ts"] > 60:
+        _COMBOS_CACHE["data"] = build_combos()
+        _COMBOS_CACHE["ts"] = time.time()
+    return _COMBOS_CACHE["data"]
+
+def find_model_nodes(api, name):
+    return [nid for nid, e in api.items()
+            if any(isinstance(v, str) and v == name for v in e["inputs"].values())]
+
+def disable_models(api, disabled, warnings):
+    """把可旁路的 LoRA 节点摘掉，下游连线自动接回上游"""
+    done = []
+    for name in (disabled or []):
+        nids = find_model_nodes(api, name)
+        if not nids:
+            warnings.append(f"模型 {name} 不在当前工作流中，无需禁用"); continue
+        for nid in nids:
+            e = api.get(nid)
+            if not e: continue
+            t = e["class_type"]
+            if t not in BYPASSABLE_TYPES:
+                warnings.append(f"{name} 属于必需节点 {t}，不能单独禁用"); continue
+            mapping = {}
+            for out_port, in_name in BYPASSABLE_TYPES[t].items():
+                src = e["inputs"].get(in_name)
+                if isinstance(src, list) and len(src) == 2: mapping[out_port] = list(src)
+            if not mapping:
+                warnings.append(f"{name} 无可旁路连线，跳过禁用"); continue
+            for other_nid, other in api.items():
+                if other_nid == nid: continue
+                for k, v in other["inputs"].items():
+                    if isinstance(v, list) and len(v) == 2 and v[0] == nid and v[1] in mapping:
+                        other["inputs"][k] = list(mapping[v[1]])
+            del api[nid]
+            if name not in done: done.append(name)
+    return done
+
+def add_models(api, extra, recipe_id, warnings, overrides=None):
+    """追加 LoRA 到采样器 MODEL 链路（放开选择：所有已装 LoRA 都可追加，架构不同仅提示）"""
+    cm = combos()["models"]
+    main_arch = None
+    ov_main = (overrides or {}).get("main") if isinstance(overrides, dict) else None
+    if ov_main and ov_main in cm and cm[ov_main].get("dir") in MAIN_DIRS:
+        main_arch = cm[ov_main].get("arch")
+    if not main_arch:
+        for k in combos()["recipe_models"].get(recipe_id, []):
+            m = cm.get(k)
+            if m and m["dir"] in MAIN_DIRS: main_arch = m["arch"]; break
+    done = []
+    for name in (extra or []):
+        m = next((v for v in cm.values() if v["name"] == name), None)
+        if not m or not m["installed"]:
+            warnings.append(f"追加模型 {name} 未安装"); continue
+        if not m["addable"]:
+            warnings.append(f"{name} 暂不支持自动追加（当前仅 LoRA 可自动接入）"); continue
+        if main_arch and not arch_compat(main_arch, m["arch"]):
+            # 自由组合模式：不再拦截，给出醒目的不匹配提示，由用户自行决定
+            warnings.append(f"注意：{name} 属于 {m['arch']} 架构，与当前主干 {main_arch} 不匹配，已按你的选择追加，出图可能异常")
+        ks = [(nid, e) for nid, e in api.items()
+              if e["class_type"] in ("KSampler", "KSamplerAdvanced") and isinstance(e["inputs"].get("model"), list)]
+        if not ks:
+            warnings.append("找不到采样器 MODEL 连线，无法追加 LoRA"); continue
+        src = list(ks[0][1]["inputs"]["model"])
+        clip_src = None
+        for ce in api.values():
+            if ce["class_type"] == "CLIPTextEncode" and isinstance(ce["inputs"].get("clip"), list):
+                clip_src = list(ce["inputs"]["clip"]); break
+        i = 9020
+        while str(i) in api: i += 1
+        new_id = str(i)
+        for other in api.values():
+            for k, v in other["inputs"].items():
+                if k == "model" and isinstance(v, list) and len(v) == 2 and v == src:
+                    other["inputs"][k] = [new_id, 0]
+        if clip_src:
+            for other in api.values():
+                for k, v in other["inputs"].items():
+                    if k == "clip" and isinstance(v, list) and len(v) == 2 and v == clip_src:
+                        other["inputs"][k] = [new_id, 1]
+            api[new_id] = {"class_type": "LoraLoader", "inputs": {
+                "model": src, "clip": clip_src, "lora_name": name,
+                "strength_model": 0.8, "strength_clip": 0.8}}
+        else:
+            api[new_id] = {"class_type": "LoraLoaderModelOnly", "inputs": {
+                "model": src, "lora_name": name, "strength_model": 0.8}}
+        done.append(name)
+    return done
+
+LOADER_CLASSES = {
+    "CheckpointLoaderSimple": ("ckpt_name", {"checkpoints"}),
+    "UNETLoader": ("unet_name", {"diffusion_models", "unet"}),
+    "UnetLoaderGGUF": ("unet_name", {"diffusion_models", "unet"}),
+    "UnetLoaderGGUFAdvanced": ("unet_name", {"diffusion_models", "unet"}),
+    "CLIPLoader": ("clip_name", {"text_encoders"}),
+    "CLIPLoaderGGUF": ("clip_name", {"text_encoders"}),
+    "VAELoader": ("vae_name", {"vae"}),
+    "CLIPVisionLoader": ("clip_name", {"clip_vision"}),
+}
+
+ROLE_LOADERS = {
+    "main": {"CheckpointLoaderSimple", "UNETLoader", "UnetLoaderGGUF", "UnetLoaderGGUFAdvanced"},
+    "vae": {"VAELoader"},
+    "clip": {"CLIPLoader", "CLIPLoaderGGUF"},
+    "clip_vision": {"CLIPVisionLoader"},
+}
+ROLE_LABEL = {"main": "主干加载器", "vae": "独立 VAE 加载器", "clip": "文本编码器加载器", "clip_vision": "CLIP Vision 加载器"}
+
+def override_models(api, overrides, warnings):
+    """按用户选择覆盖主干/VAE/文本编码器/CLIP Vision 等模型（模型自由组合）。
+    overrides: {"main": "dir/name", "vae": "dir/name", "clip": "dir/name", "clip_vision": "dir/name"}
+    返回实际生效的 dict。"""
+    applied = {}
+    cm = combos()["models"]
+    if not isinstance(overrides, dict): return applied
+    for role in ("main", "vae", "clip", "clip_vision"):
+        raw = overrides.get(role)
+        if not raw: continue
+        meta = cm.get(raw) if raw in cm else next((v for v in cm.values() if v.get("name") == raw), None)
+        if not meta or not meta.get("installed"):
+            warnings.append(f"覆盖模型 {raw} 未安装，已跳过"); continue
+        d, nm = meta["dir"], meta["name"]
+        loaders = [(nid, e) for nid, e in api.items() if e.get("class_type") in ROLE_LOADERS[role]]
+        if not loaders:
+            warnings.append(f"当前工作流没有{ROLE_LABEL[role]}，{nm} 覆盖未生效"); continue
+        nid, e = loaders[0]
+        t = e["class_type"]; inp_key, ok_dirs = LOADER_CLASSES[t]
+        if d not in ok_dirs:
+            warnings.append(f"{nm} 不能替换 {t}（该节点需要 {'/'.join(sorted(ok_dirs))} 目录的模型）")
+            continue
+        e["inputs"][inp_key] = nm
+        applied[role] = d + "/" + nm
+    return applied
+
+def apply_model_selection(res, recipe_id, disabled, extra, overrides=None):
+    if res.get("error"): return res
+    warnings = list(res.get("warnings") or [])
+    ov = override_models(res["api"], overrides or {}, warnings)
+    d = disable_models(res["api"], disabled, warnings)
+    a = add_models(res["api"], extra, recipe_id, warnings, overrides=overrides)
+    res["warnings"] = warnings
+    res["applied_models"] = {"disabled": d, "extra": a, "overrides": ov}
+    # 同步产出「界面格式」工作流：ComfyUI 前端只能打开 node-graph 格式，
+    # 直接存 API prompt 会触发 TypeError: Cannot read properties of undefined (reading 'setGraph')
+    try:
+        res["ui"] = api_to_ui_wf(res["api"], recipe_id)
+    except Exception as ex:
+        res["ui_error"] = str(ex)
+    return res
+
+# ---------------------------------------------------------------------------
+# 界面格式工作流生成：把 API prompt 还原成 ComfyUI 前端可载入的 node-graph
+# ---------------------------------------------------------------------------
+NODE_PORT_DEFS = {
+    "CheckpointLoaderSimple": ([], [("模型", "MODEL"), ("CLIP", "CLIP"), ("VAE", "VAE")]),
+    "UNETLoader": ([], [("模型", "MODEL")]),
+    "UnetLoaderGGUF": ([], [("模型", "MODEL")]),
+    "UnetLoaderGGUFAdvanced": ([], [("模型", "MODEL")]),
+    "CLIPLoader": ([], [("CLIP", "CLIP")]),
+    "CLIPLoaderGGUF": ([], [("CLIP", "CLIP")]),
+    "VAELoader": ([], [("VAE", "VAE")]),
+    "CLIPVisionLoader": ([], [("CLIP", "CLIP_VISION")]),
+    "LoraLoader": ([("model", "MODEL"), ("clip", "CLIP")], [("模型", "MODEL"), ("CLIP", "CLIP")]),
+    "LoraLoaderModelOnly": ([("model", "MODEL")], [("模型", "MODEL")]),
+    "CLIPTextEncode": ([("clip", "CLIP")], [("条件", "CONDITIONING")]),
+    "ConditioningZeroOut": ([("conditioning", "CONDITIONING")], [("条件", "CONDITIONING")]),
+    "CLIPSetLastLayer": ([("clip", "CLIP")], [("CLIP", "CLIP")]),
+    "ModelSamplingAuraFlow": ([("model", "MODEL")], [("模型", "MODEL")]),
+    "ModelSamplingSD3": ([("model", "MODEL")], [("模型", "MODEL")]),
+    "KSampler": ([("model", "MODEL"), ("positive", "CONDITIONING"), ("negative", "CONDITIONING"), ("latent_image", "LATENT")], []),
+    "KSamplerAdvanced": ([("model", "MODEL"), ("positive", "CONDITIONING"), ("negative", "CONDITIONING"), ("latent_image", "LATENT")], []),
+    "EmptyLatentImage": ([], [("Latent", "LATENT")]),
+    "EmptySD3LatentImage": ([], [("Latent", "LATENT")]),
+    "LoadImage": ([], [("图像", "IMAGE"), ("遮罩", "MASK")]),
+    "ImageScale": ([("image", "IMAGE")], [("图像", "IMAGE")]),
+    "VAEEncode": ([("pixels", "IMAGE"), ("vae", "VAE")], [("Latent", "LATENT")]),
+    "VAEDecode": ([("samples", "LATENT"), ("vae", "VAE")], [("图像", "IMAGE")]),
+    "SaveImage": ([("images", "IMAGE")], []),
+    "PreviewImage": ([("images", "IMAGE")], []),
+    "CreateVideo": ([("images", "IMAGE"), ("audio", "AUDIO")], [("视频", "VIDEO")]),
+    "SaveVideo": ([("video", "VIDEO")], []),
+    "ImageFromBatch": ([("image", "IMAGE")], [("图像", "IMAGE")]),
+    "Wan22ImageToVideoLatent": ([("vae", "VAE"), ("start_image", "IMAGE")], [("Latent", "LATENT")]),
+    "WanFirstLastFrameToVideo": ([("positive", "CONDITIONING"), ("negative", "CONDITIONING"), ("vae", "VAE"),
+                                  ("clip_vision_start_image", "CLIP_VISION_OUTPUT"), ("clip_vision_end_image", "CLIP_VISION_OUTPUT"),
+                                  ("start_image", "IMAGE"), ("end_image", "IMAGE")], [("Latent", "LATENT")]),
+    "CLIPVisionEncode": ([("clip_vision", "CLIP_VISION"), ("image", "IMAGE")], [("CLIP视觉输出", "CLIP_VISION_OUTPUT")]),
+    "IPAdapterUnifiedLoader": ([("model", "MODEL")], [("模型", "MODEL"), ("IPAdapter", "IPADAPTER")]),
+    "IPAdapterAdvanced": ([("model", "MODEL"), ("ipadapter", "IPADAPTER"), ("image", "IMAGE")], [("模型", "MODEL")]),
+    "UltralyticsDetectorProvider": ([], [("边界框检测器", "BBOX_DETECTOR")]),
+    "BboxDetectorSEGS": ([("bbox_detector", "BBOX_DETECTOR"), ("image", "IMAGE")], [("SEGS", "SEGS")]),
+    "DetailerForEach": ([("image", "IMAGE"), ("segs", "SEGS"), ("model", "MODEL"), ("clip", "CLIP"), ("vae", "VAE"),
+                          ("positive", "CONDITIONING"), ("negative", "CONDITIONING")], [("图像", "IMAGE")]),
+    "ComfySwitchNode": ([("on_false", "ANY"), ("on_true", "ANY"), ("switch", "COMBO")], [("output", "ANY")]),
+}
+
+def api_to_ui_wf(api, recipe_id=None):
+    """API prompt -> ComfyUI node-graph 格式（与模板文件同一套字段）"""
+    norm, idmap = {}, {}
+    for i, (old_id, e) in enumerate(api.items(), 1):
+        norm[str(i)] = e
+        idmap[str(old_id)] = str(i)
+
+    nodes, links, link_id = {}, [], 0
+    for nid, e in norm.items():
+        t = e["class_type"]
+        in_defs, out_defs = NODE_PORT_DEFS.get(t, ([], []))
+        wnames = [n for n in (WIDGET_MAP.get(t) or []) if n]
+        # 端口表：连线端口
+        port = {}
+        for name, typ in in_defs:
+            port[name] = {"name": name, "type": typ, "link": None}
+        widgets = []
+        for nm in (WIDGET_MAP.get(t) or []):
+            if nm is None:
+                widgets.append("randomize"); continue
+            if nm in e["inputs"]:
+                widgets.append(e["inputs"][nm])
+        outs = [{"name": nm, "type": typ, "slot_index": i, "links": []}
+                for i, (nm, typ) in enumerate(out_defs)]
+        nodes[nid] = {"node": {"id": int(nid), "type": t, "pos": [0, 0], "size": [320, 160],
+                               "flags": {}, "order": int(nid), "mode": 0,
+                               "inputs": [], "outputs": outs,
+                               "properties": {}, "widgets_values": widgets},
+                      "_port": port, "_out": out_defs}
+
+    # 填连线
+    for nid, info in nodes.items():
+        e = norm[nid]; t = info["node"]["type"]
+        for in_name, _ in list(info["_port"].items()):
+            v = e["inputs"].get(in_name)
+            if not (isinstance(v, list) and len(v) == 2): continue
+            src = idmap.get(str(v[0]))
+            if not src or src not in nodes: continue
+            src_t = nodes[src]["node"]["type"]
+            _, src_outs = NODE_PORT_DEFS.get(src_t, ([], []))
+            slot = int(v[1])
+            typ = src_outs[slot][1] if slot < len(src_outs) else "ANY"
+            link_id += 1
+            links.append([link_id, int(src), slot, int(nid), 0, typ])
+            info["_port"][in_name]["link"] = link_id
+            if slot < len(nodes[src]["node"]["outputs"]):
+                nodes[src]["node"]["outputs"][slot].setdefault("links", []).append(link_id)
+
+    # inputs 数组 = 连线端口（按 __init__ 顺序）+ widget 端口
+    for nid, info in nodes.items():
+        t = info["node"]["type"]
+        in_defs, _ = NODE_PORT_DEFS.get(t, ([], []))
+        arr = [info["_port"][name] for name, _ in in_defs]
+        for nm in [x for x in (WIDGET_MAP.get(t) or []) if x]:
+            arr.append({"name": nm, "type": "COMBO", "widget": {"name": nm}, "link": None})
+        info["node"]["inputs"] = arr
+
+    # 修正每个连线的目标端口序号
+    for l in links:
+        dst_id = str(l[3]); src_id = str(l[1])
+        name = next((k for k, p in nodes[dst_id]["_port"].items() if p["link"] == l[0]), None)
+        if name is None: continue
+        l[4] = next((i for i, p in enumerate(nodes[dst_id]["node"]["inputs"]) if p.get("name") == name), 0)
+
+    out_nodes = [info["node"] for _, info in sorted(nodes.items(), key=lambda kv: int(kv[0]))]
+    for idx, n in enumerate(out_nodes):
+        n["pos"] = [(idx % 3) * 400, (idx // 3) * 260]
+    return {"id": str(uuid.uuid4()), "revision": 0, "last_node_id": len(out_nodes) or 1,
+            "last_link_id": link_id, "nodes": out_nodes, "links": links, "groups": [],
+            "config": {}, "extra": {}, "version": 0.4}
+
+def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
+    recipe = next((r for r in RECIPES if r["id"] == recipe_id), None)
+    if not recipe:
+        return {"error": "配方不存在"}
+    # 派生图生图：先按基础文生图配方生成，再替换空白 Latent 为输入图链路
+    if recipe.get("i2i_from"):
+        base = next((r for r in RECIPES if r["id"] == recipe["i2i_from"]), None)
+        if not base:
+            return {"error": "找不到基础文生图配方"}
+        res = generate_workflow(base["id"], {k: v for k, v in (fields or {}).items() if k in base["fields"]})
+        if res.get("error"):
+            return res
+        api, warnings = res["api"], res["warnings"]
+        latent_nids = [nid for nid, e in api.items()
+                       if e["class_type"] in ("EmptyLatentImage", "EmptySD3LatentImage")]
+        if not latent_nids:
+            return {"error": "基础工作流没有空白 Latent 节点，无法派生图生图"}
+        latent_nid = latent_nids[0]
+        del api[latent_nid]
+        vae_link = next((e["inputs"]["vae"] for e in api.values()
+                         if e["class_type"] == "VAEDecode" and isinstance(e["inputs"].get("vae"), list)), None)
+        if not vae_link:
+            return {"error": "找不到 VAE 连接"}
+        ks = [e for e in api.values() if e["class_type"] in ("KSampler", "KSamplerAdvanced")]
+        for e in ks:
+            if e["inputs"].get("latent_image") == [latent_nid, 0]:
+                e["inputs"]["latent_image"] = ["9013", 0]
+        w = int(fields.get("width") or recipe["defaults"].get("width") or 768)
+        h = int(fields.get("height") or recipe["defaults"].get("height") or 1024)
+        img = fields.get("image") or recipe["defaults"].get("image") or ""
+        api["9011"] = {"class_type": "LoadImage", "inputs": {"image": img}}
+        api["9012"] = {"class_type": "ImageScale", "inputs": {
+            "image": ["9011", 0], "width": w, "height": h,
+            "upscale_method": "lanczos", "crop": "disabled"}}
+        api["9013"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["9012", 0], "vae": vae_link}}
+        dn = fields.get("denoise")
+        if dn not in (None, ""):
+            dn = float(dn)
+            for e in ks:
+                e["inputs"]["denoise"] = dn
+        return apply_model_selection({"api": api, "warnings": warnings,
+                "applied": {**res["applied"], "image": img, "width": w, "height": h, "denoise": dn},
+                "recipe": recipe_id, "workflow": recipe["workflow"]}, recipe_id, disabled, extra, overrides)
+    wf_path = wf_template_path(recipe["workflow"])
+    if not wf_path:
+        return {"error": "模板工作流文件不存在: " + recipe["workflow"]}
+    wf = json.load(open(wf_path, encoding="utf-8"))
+    api, key_to_nid, warnings = build_api(wf)
+    applied = {}
+    for key, val in (fields or {}).items():
+        spec = recipe["fields"].get(key)
+        if not spec or val is None or val == "":
+            continue
+        node_key, widget_name = spec
+        nid = key_to_nid.get(node_key)
+        if not nid:
+            warnings.append(f"找不到节点 {node_key}（字段 {key}）")
+            continue
+        t = api[nid]["class_type"]
+        names = WIDGET_MAP.get(t, [])
+        if widget_name not in names:
+            warnings.append(f"节点 {t} 无参数 {widget_name}")
+            continue
+        # 类型转换
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            if key in ("seed", "steps", "width", "height", "length"):
+                val = int(val)
+            else:
+                val = float(val)
+        api[nid]["inputs"][widget_name] = val
+        applied[key] = val
+    return apply_model_selection({"api": api, "warnings": warnings, "applied": applied,
+                                  "recipe": recipe["id"], "workflow": recipe["workflow"]},
+                                 recipe_id, disabled, extra, overrides)
+
+def safe_join(base, rel):
+    p = os.path.abspath(os.path.join(base, rel))
+    if not p.lower().startswith(os.path.abspath(base).lower()):
+        return None
+    return p
+
+# ---------------------------------------------------------------------------
+# 提示词翻译：英↔中（先 Google 免费端点，失败回退 MyMemory）
+# ---------------------------------------------------------------------------
+def translate_text(text, target):
+    text = (text or "").strip()
+    if not text: return ""
+    tl = "zh-CN" if str(target).lower() in ("zh", "zh-cn", "cn", "zh_cn", "中文", "chinese") else "en"
+    # 长提示词按句/行拆成不超过 ~1200 字的块，逐块翻译后拼回
+    chunks, buf = [], ""
+    for ch in text:
+        buf += ch
+        if len(buf) >= 1200 and ch in "\n。！？.!?;；":
+            chunks.append(buf); buf = ""
+    if buf: chunks.append(buf)
+    out = []
+    for c in chunks:
+        c2 = c.strip()
+        if not c2: continue
+        translated = None
+        try:
+            u = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl="
+                 + tl + "&dt=t&q=" + urllib.parse.quote(c2))
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace"))
+            translated = "".join(seg[0] for seg in (data[0] or []) if seg and seg[0])
+        except Exception:
+            translated = None
+        if not translated:
+            try:
+                pair = "en|zh-CN" if tl == "zh-CN" else "zh-CN|en"
+                u = ("https://api.mymemory.translated.net/get?q=" + urllib.parse.quote(c2[:450])
+                     + "&langpair=" + urllib.parse.quote(pair))
+                req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
+                data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace"))
+                translated = ((data.get("responseData") or {}).get("translatedText")) or ""
+            except Exception:
+                translated = ""
+        out.append(translated or c2)
+    return "".join(out)
+
+# ---------------------------------------------------------------------------
+# 从 ComfyUI 输出目录恢复生成记录：PNG 内嵌的 prompt 元数据反推出提示词/参数/模型组
+# ---------------------------------------------------------------------------
+def _png_text_chunks(path):
+    data = open(path, "rb").read()
+    i, out = 8, {}
+    while i + 8 <= len(data):
+        ln = int.from_bytes(data[i:i+4], "big")
+        typ = data[i+4:i+8]
+        body = data[i+8:i+8+ln]
+        if typ == b"tEXt":
+            kw, _, txt = body.partition(b"\x00")
+            out[kw.decode("latin1", "ignore")] = txt.decode("utf-8", "ignore")
+        i += 12 + ln
+    return out
+
+def rebuild_history_from_output(limit=150):
+    known = all_known_models()
+    files = []
+    for root, _, fs in os.walk(OUTPUT_DIR):
+        for f in fs:
+            if f.lower().endswith(".png"):
+                full = os.path.join(root, f)
+                try: files.append((os.path.getmtime(full), full))
+                except OSError: pass
+    files.sort(reverse=True)
+    items = []
+    for mtime, full in files[:max(1, min(500, int(limit)))]:
+        try:
+            txt = _png_text_chunks(full).get("prompt")
+            if not txt: continue
+            api = json.loads(txt)
+        except Exception:
+            continue
+        if not isinstance(api, dict): continue
+        samplers = [e for e in api.values() if isinstance(e, dict) and e.get("class_type") in ("KSampler", "KSamplerAdvanced")]
+        if not samplers: continue
+        ins = samplers[0].get("inputs") or {}
+        def follow_text(link):
+            seen, cur = set(), link
+            while isinstance(cur, list) and len(cur) == 2 and cur[0] not in seen:
+                seen.add(cur[0]); node = api.get(str(cur[0]))
+                if not isinstance(node, dict): return ""
+                ni = node.get("inputs") or {}
+                if node.get("class_type") in ("CLIPTextEncode", "CLIPTextEncodeSDXL"):
+                    return str(ni.get("text") or "")
+                cur = next((ni[k] for k in ("conditioning", "conditioning_to", "positive", "text") if isinstance(ni.get(k), list)), None)
+            return ""
+        prompt, negative = follow_text(ins.get("positive")), follow_text(ins.get("negative"))
+        wh = {"w": None, "h": None}
+        def find_latent(v):
+            if isinstance(v, list) and len(v) == 2:
+                node = api.get(str(v[0]))
+                if isinstance(node, dict):
+                    ni = node.get("inputs") or {}
+                    if "width" in ni and "height" in ni:
+                        wh["w"], wh["h"] = ni.get("width"), ni.get("height"); return True
+                    for k2 in ("samples", "latent_image", "latent"):
+                        if find_latent(ni.get(k2)): return True
+            return False
+        find_latent(ins.get("latent_image"))
+        found = set()
+        for e in api.values():
+            if not isinstance(e, dict): continue
+            for v in (e.get("inputs") or {}).values():
+                if isinstance(v, str) and v in known: found.add((known[v], v))
+        best_g, best = None, 0
+        for g in GROUPS:
+            gm = {(d, n) for d, n, _, _ in g["models"]}
+            score = sum(2 if d in ("checkpoints", "unet", "diffusion_models", "text_encoders", "vae") else 1
+                        for (d, n) in found if (d, n) in gm)
+            if score > best: best, best_g = score, g
+        is_i2i = any(isinstance(e, dict) and e.get("class_type") == "VAEEncode" for e in api.values())
+        rlist = [next((x for x in RECIPES if x["id"] == rid), None) for rid in (best_g["recipes"] if best_g else [])]
+        rlist = [x for x in rlist if x]
+        pick = next((x for x in rlist if bool(x.get("i2i_from")) == is_i2i), rlist[0]) if rlist else None
+        fields = {}
+        def put(k, v):
+            if v not in (None, ""): fields[k] = v
+        put("prompt", prompt); put("negative", negative)
+        put("seed", ins.get("seed")); put("steps", ins.get("steps")); put("cfg", ins.get("cfg"))
+        put("width", wh["w"]); put("height", wh["h"])
+        if "denoise" in ins and ins.get("denoise") not in (0, 1): fields["denoise"] = ins.get("denoise")
+        rel = os.path.relpath(full, OUTPUT_DIR).replace("\\", "/")
+        url = "/file/output/" + "/".join(urllib.parse.quote(seg) for seg in rel.split("/"))
+        items.append({"id": "r_" + hashlib.md5(rel.encode("utf-8")).hexdigest()[:12],
+                      "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime)),
+                      "cat": pick["category"] if pick else "t2i",
+                      "group": best_g["id"] if best_g else "",
+                      "recipe": pick["id"] if pick else "",
+                      "fields": fields,
+                      "outputs": [{"kind": "image", "name": os.path.basename(full), "url": url}],
+                      "prompt_id": "", "recovered": True})
+    return items
+
+# ---------------------------------------------------------------------------
+# 远程 ComfyUI 适配：接口同步（模型/工作流/系统信息）、远端保存/上传/输出地址
+# ---------------------------------------------------------------------------
+def _comfy_api_get(path, timeout=15):
+    req = urllib.request.Request(COMFY + path, headers={"User-Agent": "comfy-panel"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+def _enrich_local_model(d, name):
+    item = {"name": name, "dir": d, "size": "—", "preview": None}
+    try:
+        full = os.path.join(MODELS, d, *name.split("/"))
+        if os.path.isfile(full):
+            item["size"] = human_size(full)
+            png_rel = os.path.splitext(name)[0] + ".png"
+            png_full = os.path.join(MODELS, d, *png_rel.split("/"))
+            if os.path.isfile(png_full):
+                item["preview"] = ("/file/model/" + urllib.parse.quote(d) + "/" +
+                                   "/".join(urllib.parse.quote(x) for x in png_rel.split("/")))
+    except Exception:
+        pass
+    return item
+
+def sync_from_comfy():
+    """从当前 ComfyUI 地址按接口拉取模型/工作流/系统信息，缓存到 sync_cache.json + wf_cache/"""
+    info = {"ok": False, "comfy_url": COMFY}
+    system = {}
+    try:
+        stats = comfy_get("/system_stats", 8)
+        dev = (stats.get("devices") or [{}])[0]
+        system = {"device": dev.get("name", "GPU"),
+                  "comfyui_version": (stats.get("system") or {}).get("comfyui_version", "")}
+    except Exception as ex:
+        info["system_error"] = str(ex)
+
+    # 1) 模型清单：优先 /api/models（新接口），旧版回退 /object_info 下拉选项
+    models = {}
+    api_dirs = []
+    try:
+        api_dirs = _comfy_api_get("/api/models", 10)
+        if not isinstance(api_dirs, list): api_dirs = []
+    except Exception:
+        try:
+            api_dirs = _comfy_api_get("/models", 10)
+            if not isinstance(api_dirs, list): api_dirs = []
+        except Exception:
+            api_dirs = []
+    if api_dirs:
+        # ComfyUI 会把 GGUF 模型归到 unet_gguf / clip_gguf 目录，这里按面板目录合并
+        API_DIR_SOURCES = {
+            "checkpoints": ["checkpoints"], "loras": ["loras"],
+            "unet": ["unet", "unet_gguf"],
+            "diffusion_models": ["diffusion_models", "unet_gguf", "diffusion_models_gguf"],
+            "text_encoders": ["text_encoders", "clip_gguf", "text_encoders_gguf"],
+            "vae": ["vae"], "clip_vision": ["clip_vision"], "controlnet": ["controlnet"],
+            "ipadapter": ["ipadapter"], "ultralytics": ["ultralytics"], "style_models": ["style_models"],
+        }
+        for d in MODEL_DIRS:
+            names = []
+            for src in API_DIR_SOURCES.get(d, [d]):
+                try:
+                    got = _comfy_api_get("/api/models/" + urllib.parse.quote(src), 15)
+                except Exception:
+                    got = []
+                if isinstance(got, list):
+                    names.extend(x for x in got if isinstance(x, str) and x)
+            seen = set(); items = []
+            for nm in names:
+                rel = nm.replace("\\", "/")
+                if rel in seen: continue
+                seen.add(rel)
+                items.append(_enrich_local_model(d, rel))
+            items.sort(key=lambda x: x["name"])
+            models[d] = items
+    else:
+        try:
+            obj = _comfy_api_get("/object_info", 40)
+        except Exception as ex:
+            info["error"] = "无法连接 ComfyUI（" + str(ex) + "）"
+            return info
+        MAP_OBJ = {
+            "checkpoints": [("CheckpointLoaderSimple", "ckpt_name")],
+            "loras": [("LoraLoader", "lora_name"), ("LoraLoaderModelOnly", "lora_name")],
+            "diffusion_models": [("UNETLoader", "unet_name"), ("UnetLoaderGGUF", "unet_name"), ("UnetLoaderGGUFAdvanced", "unet_name")],
+            "unet": [("UNETLoader", "unet_name"), ("UnetLoaderGGUF", "unet_name"), ("UnetLoaderGGUFAdvanced", "unet_name")],
+            "text_encoders": [("CLIPLoader", "clip_name"), ("CLIPLoaderGGUF", "clip_name")],
+            "vae": [("VAELoader", "vae_name")],
+            "clip_vision": [("CLIPVisionLoader", "clip_name")],
+            "controlnet": [("ControlNetLoader", "control_net_name")],
+        }
+        for d in MODEL_DIRS:
+            names = []
+            for node, key in MAP_OBJ.get(d, []):
+                try:
+                    opts = (obj.get(node) or {}).get("input", {}).get("required", {}).get(key, [[]])[0]
+                    if isinstance(opts, list): names.extend(opts)
+                except Exception:
+                    pass
+            names = sorted(set(str(x).replace("\\", "/") for x in names if isinstance(x, str)))
+            models[d] = [_enrich_local_model(d, n) for n in names]
+
+    # 2) 工作流：从 ComfyUI userdata 接口拉取配方模板，缓存到 wf_cache/
+    try: os.makedirs(TPL_CACHE_DIR, exist_ok=True)
+    except Exception: pass
+    remote_wfs = []
+    try:
+        wl = _comfy_api_get("/api/userdata?dir=workflows", 10)
+        if isinstance(wl, list): remote_wfs = [x for x in wl if isinstance(x, str) and x.endswith(".json")]
+    except Exception:
+        pass
+    want = set()
+    for r in RECIPES:
+        f = (r.get("workflow") or "").replace("（图生图派生）", "")
+        if f: want.add(os.path.basename(f))
+    fetched = []
+    for name in sorted(want):
+        try:
+            if is_local_comfy() and os.path.isfile(os.path.join(WF_DIR, name)):
+                shutil.copyfile(os.path.join(WF_DIR, name), os.path.join(TPL_CACHE_DIR, name))
+                fetched.append(name); continue
+        except Exception:
+            pass
+        try:
+            wf = _comfy_api_get("/api/userdata/" + urllib.parse.quote("workflows/" + name, safe=""), 15)
+            if isinstance(wf, dict) and isinstance(wf.get("nodes"), list):
+                tmp = os.path.join(TPL_CACHE_DIR, name + ".tmp")
+                json.dump(wf, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                os.replace(tmp, os.path.join(TPL_CACHE_DIR, name))
+                fetched.append(name)
+        except Exception:
+            pass
+    cache = {"comfy_url": COMFY, "synced_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+             "models": models, "system": system,
+             "workflows_remote": remote_wfs, "workflows_fetched": fetched}
+    save_sync_cache(cache)
+    total = sum(len(v) for v in models.values())
+    info.update({"ok": True, "models_count": total, "workflows_fetched": len(fetched),
+                 "workflows_remote": len(remote_wfs), "synced_at": cache["synced_at"], "system": system})
+    return info
+
+def remote_output_url(name, sub="", kind="output"):
+    if is_local_comfy():
+        return "/file/output/" + ((urllib.parse.quote(sub) + "/") if sub else "") + urllib.parse.quote(name)
+    return "/api/view?" + urllib.parse.urlencode({"filename": name, "subfolder": sub or "", "type": kind})
+
+def save_workflow_to_remote(name, payload):
+    """通过 ComfyUI userdata 接口把工作流保存到远端 workflows 目录"""
+    url = COMFY + "/api/userdata/" + urllib.parse.quote("workflows/" + name, safe="")
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=data, method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "comfy-panel"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.status
+
+def upload_image_to_remote(name, data):
+    """把输入图通过远端 /upload/image 接口上传（multipart/form-data）"""
+    boundary = "----comfyPanel" + uuid.uuid4().hex
+    fn = name.replace('"', "_")
+    body = (b"--" + boundary.encode() + b"\r\n" +
+            ("Content-Disposition: form-data; name=\"image\"; filename=\"" + fn + "\"\r\n").encode("utf-8") +
+            b"Content-Type: application/octet-stream\r\n\r\n" + data + b"\r\n" +
+            b"--" + boundary.encode() + b"\r\n" +
+            b"Content-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n" +
+            b"--" + boundary.encode() + b"--\r\n")
+    req = urllib.request.Request(COMFY + "/upload/image", data=body, method="POST",
+                                 headers={"Content-Type": "multipart/form-data; boundary=" + boundary,
+                                          "User-Agent": "comfy-panel"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        r.read()
+
+# ---------------------------------------------------------------------------
+# 自定义模型组：页面配置保存为模型组，可改名（内置组改名存别名）、删除（仅自定义）
+# ---------------------------------------------------------------------------
+def load_custom_groups():
+    try:
+        d = json.load(open(CUSTOM_GROUPS_FILE, encoding="utf-8"))
+    except Exception:
+        return []
+    items = d.get("items") if isinstance(d, dict) else (d if isinstance(d, list) else [])
+    if not isinstance(items, list): return []
+    return [g for g in items if isinstance(g, dict) and g.get("id")]
+
+def save_custom_groups(items):
+    tmp = CUSTOM_GROUPS_FILE + ".tmp"
+    json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, CUSTOM_GROUPS_FILE)
+
+def load_group_aliases():
+    try:
+        d = json.load(open(GROUP_ALIAS_FILE, encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+def save_group_aliases(d):
+    tmp = GROUP_ALIAS_FILE + ".tmp"
+    json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, GROUP_ALIAS_FILE)
+
+def load_hidden_groups():
+    v = load_settings().get("hidden_groups")
+    return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+def save_hidden_groups(ids):
+    st = load_settings()
+    st["hidden_groups"] = list(dict.fromkeys(ids))
+    save_settings(st)
+
+def effective_groups():
+    """bootstrap 用：内置组（套用改名别名，跳过隐藏的）+ 自定义组"""
+    alias = load_group_aliases()
+    hidden = set(load_hidden_groups())
+    out = []
+    for g in GROUPS:
+        if g["id"] in hidden: continue
+        gg = dict(g)
+        if alias.get(g["id"]):
+            gg["name"] = alias[g["id"]]
+            gg["renamed"] = True
+        out.append(gg)
+    out.extend(load_custom_groups())
+    return out
+
+def build_custom_group(name, category, recipe, overrides, disabled, extra):
+    cm = combos()["models"]
+    recipe_models = combos()["recipe_models"].get(recipe, [])
+    models, seen = [], set()
+    def add(dir_, nm, role):
+        key = dir_ + "/" + nm
+        if not nm or key in seen: return
+        seen.add(key)
+        models.append([dir_, nm, role, ""])
+    for k in recipe_models:
+        m = cm.get(k)
+        if m: add(m["dir"], m["name"], "配方模型")
+    role_label = {"main": "覆盖主干", "vae": "覆盖 VAE", "clip": "覆盖文本编码器", "clip_vision": "覆盖 CLIP Vision"}
+    for role, k in (overrides or {}).items():
+        m = cm.get(k)
+        if m: add(m["dir"], m["name"], role_label.get(role, "覆盖"))
+    for nm in (extra or []):
+        m = next((v for v in cm.values() if v["name"] == nm), None)
+        if m: add(m["dir"], m["name"], "追加 LoRA")
+    rec = next((r for r in RECIPES if r["id"] == recipe), None)
+    rname = rec["name"] if rec else recipe
+    if category:
+        cats = [category]
+    elif rec:
+        cats = list(rec.get("categories") or [rec.get("category") or "t2i"])
+    else:
+        cats = ["t2i"]
+    return {
+        "id": "grp_custom_" + uuid.uuid4().hex[:8],
+        "category": cats[0], "categories": cats,
+        "name": name, "tag": "自定义模型组", "accent": "green",
+        "desc": "自定义模型组：保存自「" + rname + "」的页面配置（主干 / VAE / 编码器覆盖、LoRA 禁用与追加都会保留）。选中即按保存时配置生效，可改名或删除。",
+        "models": models, "optional": [], "recipes": [recipe] if recipe else [],
+        "custom": True, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "snapshot": {"recipe": recipe,
+                     "overrides": {k: v for k, v in (overrides or {}).items() if v},
+                     "disabled": list(disabled or []),
+                     "extra": list(extra or [])},
+    }
+
+# ---------------------------------------------------------------------------
+# 模型下载 & SSH 远端上传
+# ---------------------------------------------------------------------------
+import re, posixpath
+
+DL_STATE_FILE = os.path.join(HERE, "dl_state.json")
+DL_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) comfy-panel/1.0"
+MODEL_FILE_EXTS = (".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".sft", ".bin")
+
+# 固定的模型子目录（下载目标只允许这些文件夹；可在界面上改选）
+DL_DIRS = [
+    ("checkpoints", "底模 Checkpoint（单文件全模型）"),
+    ("diffusion_models", "扩散主模型（UNet / DiT / 首尾帧）"),
+    ("unet", "UNet 目录（Wan2.2 GGUF 主模型等）"),
+    ("text_encoders", "文本编码器（CLIP / T5 / UMT5 / Qwen）"),
+    ("vae", "VAE"),
+    ("loras", "LoRA / LyCORIS"),
+    ("clip_vision", "CLIP Vision"),
+    ("controlnet", "ControlNet"),
+    ("ipadapter", "IPAdapter"),
+    ("upscale_models", "放大 / 超分模型"),
+    ("embeddings", "Embedding / Textual Inversion"),
+    ("style_models", "风格模型"),
+    ("ultralytics", "检测模型（bbox / 人脸 / 身体）"),
+]
+DL_FOLDER_KEYS = [k for k, _ in DL_DIRS]
+DL_FOLDER_LABELS = dict(DL_DIRS)
+
+# 模型类型识别标签
+DL_TYPE_LABELS = {
+    "checkpoints": "底模 Checkpoint（单文件全模型）",
+    "diffusion_models": "扩散主模型（UNet / DiT）",
+    "unet": "UNet 主模型（GGUF）",
+    "text_encoders": "文本编码器（CLIP / T5 / UMT5 / Qwen）",
+    "vae": "VAE 解码器",
+    "loras": "LoRA 微调模型",
+    "clip_vision": "CLIP Vision 视觉编码器",
+    "controlnet": "ControlNet 控制模型",
+    "ipadapter": "IPAdapter 参考图模型",
+    "upscale_models": "放大 / 超分模型",
+    "embeddings": "Embedding / Textual Inversion",
+    "style_models": "风格模型",
+    "ultralytics": "检测模型（Ultralytics）",
+}
+
+
+def dl_human(n):
+    try:
+        n = float(n)
+    except Exception:
+        return "—"
+    if n <= 0:
+        return "—"
+    for u in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or u == "TB":
+            return (("%d B" % int(n)) if u == "B" else ("%.2f %s" % (n, u)))
+        n /= 1024.0
+    return "—"
+
+
+def dl_open(req, timeout=20):
+    """打开远程请求：证书校验失败时退化为不校验（仅用于下载模型）"""
+    try:
+        return urllib.request.urlopen(req, timeout=timeout)
+    except urllib.error.HTTPError:
+        raise
+    except Exception as ex:
+        s = str(ex).upper()
+        if "CERTIFICATE" in s or "SSL" in s:
+            import ssl
+            return urllib.request.urlopen(req, timeout=timeout, context=ssl._create_unverified_context())
+        raise
+
+
+def dl_http_json(url, timeout=15):
+    req = urllib.request.Request(url, headers={"User-Agent": DL_UA, "Accept": "application/json"})
+    with dl_open(req, timeout) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+# ---- 配置：项目位置 / models 位置 / HF 镜像 / SSH ----
+def dl_project_root():
+    st = load_settings()
+    pr = str(st.get("project_root") or "").strip()
+    return pr or ROOT
+
+
+def dl_models_root():
+    st = load_settings()
+    mr = str(st.get("models_root") or "").strip()
+    if mr:
+        return mr
+    return os.path.join(dl_project_root(), "models")
+
+
+def dl_ssh_config():
+    st = load_settings()
+    s = st.get("ssh") if isinstance(st.get("ssh"), dict) else {}
+    return s
+
+
+def dl_ssh_ready(cfg=None):
+    s = cfg if isinstance(cfg, dict) else dl_ssh_config()
+    return bool(s.get("host") and s.get("user") and (s.get("password") or s.get("key_path")))
+
+
+def dl_public_config():
+    st = load_settings()
+    s = dl_ssh_config()
+    return {
+        "project_root": dl_project_root(),
+        "models_root": dl_models_root(),
+        "models_root_custom": bool(str(st.get("models_root") or "").strip()),
+        "hf_mirror": bool(st.get("hf_mirror", True)),
+        "ssh": {
+            "host": s.get("host", ""), "port": s.get("port", 22), "user": s.get("user", ""),
+            "key_path": s.get("key_path", ""), "remote_dir": s.get("remote_dir", ""),
+            "has_password": bool(s.get("password")), "has_passphrase": bool(s.get("passphrase")),
+        },
+        "ssh_ready": dl_ssh_ready(s),
+    }
+
+
+def dl_save_config(body):
+    st = load_settings()
+    if "project_root" in body:
+        pr = str(body.get("project_root") or "").strip().strip('"')
+        if pr:
+            st["project_root"] = os.path.abspath(os.path.expanduser(pr))
+    if "models_root" in body:
+        mr = str(body.get("models_root") or "").strip().strip('"')
+        st["models_root"] = os.path.abspath(os.path.expanduser(mr)) if mr else ""
+    if "hf_mirror" in body:
+        st["hf_mirror"] = bool(body.get("hf_mirror"))
+    if isinstance(body.get("ssh"), dict):
+        cur = dict(dl_ssh_config())
+        inc = body["ssh"]
+        for k in ("host", "user", "key_path", "remote_dir"):
+            if k in inc:
+                cur[k] = str(inc.get(k) or "").strip()
+        if "port" in inc:
+            try:
+                cur["port"] = max(1, min(65535, int(inc.get("port") or 22)))
+            except Exception:
+                cur["port"] = 22
+        if inc.get("password"):
+            cur["password"] = str(inc["password"])
+        if inc.get("clear_password"):
+            cur.pop("password", None)
+        if inc.get("passphrase"):
+            cur["passphrase"] = str(inc["passphrase"])
+        if inc.get("clear_passphrase"):
+            cur.pop("passphrase", None)
+        st["ssh"] = cur
+    save_settings(st)
+    return dl_public_config()
+
+
+def dl_rewrite_url(url):
+    """HF 加速镜像开关：下载时把 huggingface.co 与 hf-mirror.com 互转"""
+    if load_settings().get("hf_mirror", True):
+        if "://huggingface.co/" in url:
+            return url.replace("://huggingface.co/", "://hf-mirror.com/")
+    else:
+        if "://hf-mirror.com/" in url:
+            return url.replace("://hf-mirror.com/", "://huggingface.co/")
+    return url
+
+
+# ---- 模型类型推断：文件名 / 链接 / Civitai 元数据 -> 固定目录 ----
+def dl_guess_type(filename, url="", meta_type="", repo=""):
+    name = (filename or "").lower()
+    u = (url or "").lower()
+    rp = (repo or "").lower()
+    hay = " ".join([name, rp, u.split("?")[0][-120:]])
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    mt = (meta_type or "").strip().lower()
+    if mt:
+        table = [
+            (("checkpoint",), "checkpoints"), (("lora", "locon", "dora"), "loras"),
+            (("vae",), "vae"), (("textualinversion", "textual inversion", "embedding"), "embeddings"),
+            (("hypernetwork",), "hypernetworks"), (("controlnet", "control net"), "controlnet"),
+            (("upscaler", "upscale"), "upscale_models"), (("ipadapter", "ip adapter"), "ipadapter"),
+            (("style",), "style_models"), (("poses", "pose"), "controlnet"),
+        ]
+        for keys, folder in table:
+            if folder in DL_FOLDER_KEYS and any(k in mt for k in keys):
+                return folder, DL_TYPE_LABELS.get(folder, folder), "Civitai 标注类型：" + str(meta_type)
+    if "vae" in name or name in ("ae.safetensors", "ae.sft") or "/vae/" in u:
+        return "vae", DL_TYPE_LABELS["vae"], "文件名/路径包含 VAE"
+    if "clip_vision" in name or "clip-vision" in name or "image_encoder" in name or "clip_vision" in u:
+        return "clip_vision", DL_TYPE_LABELS["clip_vision"], "文件名/路径包含 CLIP Vision"
+    if any(k in name for k in ("umt5", "t5xxl", "t5-xxl", "t5xl", "clip_l", "clip_g", "qwen3", "qwen_3", "qwen2", "qwen_2", "text_encoder", "text-encoder", "llava")) or "text_encoders/" in u:
+        return "text_encoders", DL_TYPE_LABELS["text_encoders"], "文件名/路径匹配文本编码器关键字"
+    if "lora" in name or "/loras/" in u or "loras/" in rp:
+        return "loras", DL_TYPE_LABELS["loras"], "文件名/路径包含 LoRA"
+    if "ip-adapter" in name or "ipadapter" in name or "ip_adapter" in name or "ip-adapter" in u or "ipadapter" in rp:
+        return "ipadapter", DL_TYPE_LABELS["ipadapter"], "文件名/路径包含 IPAdapter"
+    if "controlnet" in name or name.startswith("control_") or "controlnet" in u or "controlnet" in rp:
+        return "controlnet", DL_TYPE_LABELS["controlnet"], "文件名/路径包含 ControlNet"
+    if any(k in name for k in ("esrgan", "upscale", "swinir", "dat2", "codeformer", "gfpgan")):
+        return "upscale_models", DL_TYPE_LABELS["upscale_models"], "文件名匹配放大/修复模型"
+    if "embedding" in name or "textual_inversion" in name or "/embeddings/" in u:
+        return "embeddings", DL_TYPE_LABELS["embeddings"], "文件名/路径包含 embedding"
+    if any(k in name for k in ("yolo", "bbox", "face_yolo", "sam_vit")):
+        return "ultralytics", DL_TYPE_LABELS["ultralytics"], "文件名匹配检测模型"
+    if ext == "gguf":
+        if "wan2.2" in hay or "wan22" in hay or "ti2v" in hay:
+            return "unet", DL_TYPE_LABELS["unet"], "Wan2.2 系列 GGUF 主模型 → unet"
+        if "flf2v" in hay or "wan2.1" in hay or "wan2_1" in hay or "z_image" in hay or "z-image" in hay:
+            return "diffusion_models", DL_TYPE_LABELS["diffusion_models"], "GGUF 扩散主模型 → diffusion_models"
+        return "diffusion_models", DL_TYPE_LABELS["diffusion_models"], "GGUF 扩散主模型（未匹配到 Wan2.2 关键字）"
+    if ("unet" in name or "diffusion" in name or "/diffusion_models/" in u or "/unet/" in u
+            or "diffusion_models" in u or "diffusion_models" in rp
+            or any(k in hay for k in ("z_image", "z-image", "qwen_image", "qwen-image",
+                                      "wan2.1", "wan2.2", "wan2_1", "wan2_2", "ti2v", "flf2v"))):
+        return "diffusion_models", DL_TYPE_LABELS["diffusion_models"], "文件名/路径匹配扩散主模型"
+    if ext in ("pt", "pth"):
+        return "ultralytics", DL_TYPE_LABELS["ultralytics"], ".pt/.pth 权重默认按检测/插件模型处理（可手动改目录）"
+    if ext == "ckpt":
+        return "checkpoints", DL_TYPE_LABELS["checkpoints"], ".ckpt 单文件底模"
+    if ext in ("safetensors", "sft"):
+        return "checkpoints", DL_TYPE_LABELS["checkpoints"], "safetensors 未匹配到专用关键字，默认按 Checkpoint 底模处理（可在下拉里改）"
+    return "checkpoints", DL_TYPE_LABELS["checkpoints"], "默认归类，可手动改目标目录"
+
+
+# ---- HuggingFace 仓库文件（带内存缓存） ----
+_HF_REPO_CACHE = {}
+
+
+def dl_hf_repo_files(repo, force=False):
+    """返回 ([{path,size}] | None, err)"""
+    key = repo
+    now = time.time()
+    hit = _HF_REPO_CACHE.get(key)
+    if hit and not force and now - hit["ts"] < 600:
+        return hit["files"], hit["err"]
+    files, err = None, None
+    last_err = ""
+    for base in ("https://huggingface.co", "https://hf-mirror.com"):
+        try:
+            d = dl_http_json(base + "/api/models/" + repo + "?blobs=true", 15)
+            files = []
+            for s in (d.get("siblings") or []):
+                p = s.get("rfilename") or ""
+                if p.lower().endswith(MODEL_FILE_EXTS):
+                    files.append({"path": p, "size": s.get("size")})
+            err = None
+            break
+        except Exception as ex:
+            last_err = str(ex)[:160]
+            err = last_err
+    _HF_REPO_CACHE[key] = {"ts": now, "files": files, "err": err}
+    return files, err
+
+
+# ---- 推荐模型：从 HuggingFace 接口实时获取文件与体积 ----
+DL_RECOMMEND_SPECS = [
+    # 补全当前工作流缺口
+    {"group": "补齐当前工作流缺件（4GB 显存友好）", "repo": "QuantStack/Wan2.2-TI2V-5B-GGUF",
+     "match": r"^(?:.*/)?Wan2\.2-TI2V-5B-Q(?:3_K_M|4_K_M)\.gguf$", "folder": "unet",
+     "type": "Wan2.2 TI2V 5B 主模型（GGUF）",
+     "desc": "图生视频 / 文生视频主干。4GB 显存建议 Q3_K_M（约 2.5GB）；搭配 UMT5 编码器 + Wan2.2 VAE，配好即可启用「文生视频」与图生视频配方。"},
+    {"group": "补齐当前工作流缺件（4GB 显存友好）", "repo": "city96/umt5-xxl-encoder-gguf",
+     "match": r"^umt5-xxl-encoder-Q(?:3_K_M|4_K_M|5_K_M)\.gguf$", "folder": "text_encoders",
+     "type": "UMT5-XXL 文本编码器（GGUF）",
+     "desc": "Wan 系列视频模型的文本编码器；你的配方用的是 Q4_K_M 档，CLIPLoader 类型选 wan。"},
+    {"group": "补齐当前工作流缺件（4GB 显存友好）", "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged",
+     "path": "split_files/vae/wan2.2_vae.safetensors", "folder": "vae",
+     "type": "Wan2.2 视频 VAE", "desc": "Wan2.2 系列视频解码 VAE（约 1.4GB）。"},
+    {"group": "补齐当前工作流缺件（4GB 显存友好）", "repo": "city96/Wan2.1-FLF2V-14B-720P-gguf",
+     "match": r"^wan2\.1-flf2v-14b-720p-Q(?:3_K_M|3_K_S|4_K_M)\.gguf$", "folder": "diffusion_models",
+     "type": "Wan2.1 FLF2V 14B 首尾帧（GGUF）",
+     "desc": "首尾帧生成视频主干。14B 在 4GB 显存下靠内存交换，建议 Q3 档（约 8GB 磁盘）。"},
+    {"group": "补齐当前工作流缺件（4GB 显存友好）", "repo": "Comfy-Org/Wan_2.1_ComfyUI_repackaged",
+     "path": "split_files/clip_vision/clip_vision_h.safetensors", "folder": "clip_vision",
+     "type": "CLIP Vision H", "desc": "首尾帧工作流与 IPAdapter 共用的视觉编码器（约 1.2GB）。"},
+    # Z-Image
+    {"group": "Z-Image Turbo 官方分件（Comfy-Org）", "repo": "Comfy-Org/z_image_turbo",
+     "match": r"^split_files/diffusion_models/z_image_turbo_(?:int8_convrot|bf16|nvfp4)\.safetensors$", "folder": "diffusion_models",
+     "type": "Z-Image Turbo 主模型（DiT）",
+     "desc": "int8_convrot 约 6.2GB，是 4GB 显存下最实用的版本；bf16 更大。"},
+    {"group": "Z-Image Turbo 官方分件（Comfy-Org）", "repo": "Comfy-Org/z_image_turbo",
+     "match": r"^split_files/text_encoders/qwen_3_4b(?:_fp[48]_mixed)?\.safetensors$", "folder": "text_encoders",
+     "type": "Qwen3-4B 文本编码器（Z-Image 专用）",
+     "desc": "Z-Image 的文本编码器；CLIPLoader 类型选 lumina2。"},
+    {"group": "Z-Image Turbo 官方分件（Comfy-Org）", "repo": "Comfy-Org/z_image_turbo",
+     "path": "split_files/vae/ae.safetensors", "folder": "vae",
+     "type": "FLUX / Z-Image VAE", "desc": "即 ae.safetensors（约 0.33GB）。"},
+    {"group": "Z-Image Turbo 官方分件（Comfy-Org）", "repo": "Comfy-Org/z_image_turbo",
+     "path": "split_files/loras/z_image_turbo_distill_patch_lora_bf16.safetensors", "folder": "loras",
+     "type": "Z-Image Turbo 蒸馏补丁 LoRA", "desc": "可叠加在 Z-Image Turbo 上调节速度/质量（约 0.16GB）。"},
+    # 通用
+    {"group": "通用底模 / 编码器", "repo": "Comfy-Org/stable-diffusion-v1-5-archive",
+     "path": "v1-5-pruned-emaonly-fp16.safetensors", "folder": "checkpoints",
+     "type": "SD1.5 底模（fp16）", "desc": "经典 SD1.5 单文件底模（约 2GB），4GB 显存跑得动。"},
+    {"group": "通用底模 / 编码器", "repo": "stabilityai/stable-diffusion-xl-base-1.0",
+     "path": "sd_xl_base_1.0.safetensors", "folder": "checkpoints",
+     "type": "SDXL Base 1.0 底模", "desc": "SDXL 官方底模（约 6.9GB），4GB 显存需低显存交换或放远端机器。"},
+    {"group": "通用底模 / 编码器", "repo": "Comfy-Org/flux1-schnell",
+     "path": "flux1-schnell-fp8.safetensors", "folder": "checkpoints",
+     "type": "FLUX.1 schnell（fp8 单文件）", "desc": "约 17GB，本地 4GB 显存偏大，适合下载后上传到远端。"},
+]
+
+
+def dl_recommend():
+    by_repo, out, errors = {}, [], []
+    for sp in DL_RECOMMEND_SPECS:
+        repo = sp["repo"]
+        if repo not in by_repo:
+            files, err = dl_hf_repo_files(repo)
+            by_repo[repo] = files or []
+            if err:
+                errors.append(repo + "：" + err)
+        files = by_repo[repo]
+        if not files:
+            continue
+        if sp.get("path"):
+            hit = [f for f in files if f["path"] == sp["path"]]
+        else:
+            try:
+                rx = re.compile(sp["match"], re.I)
+            except re.error:
+                rx = None
+            hit = [f for f in files if rx and rx.search(f["path"])]
+            hit.sort(key=lambda f: (f.get("size") or 0))
+        for f in hit[:6]:
+            fn = f["path"].split("/")[-1]
+            out.append({
+                "id": repo + "@" + f["path"], "group": sp["group"],
+                "type": sp.get("type") or DL_TYPE_LABELS.get(sp["folder"], ""),
+                "repo": repo, "path": f["path"], "filename": fn,
+                "folder": sp["folder"], "folder_label": DL_FOLDER_LABELS.get(sp["folder"], sp["folder"]),
+                "desc": sp.get("desc", ""),
+                "size": f.get("size"), "size_text": dl_human(f.get("size")),
+                "url": "https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(f["path"]),
+                "page": "https://huggingface.co/" + repo, "source": "huggingface",
+            })
+    return {"ok": True, "items": out,
+            "groups": list(dict.fromkeys(i["group"] for i in out)),
+            "errors": errors[:4], "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+# ---- 链接解析 ----
+def dl_probe(url, timeout=15):
+    """探测远端文件名与大小：优先 GET Range 0-0（对 Civitai/HF 都可用），回退 HEAD"""
+    fn, sz = None, None
+    headers = {"User-Agent": DL_UA}
+
+    def absorb(h):
+        nonlocal fn, sz
+        cd = h.get("Content-Disposition") or ""
+        m = re.search(r"filename\*?=(?:UTF-8''|)[\"']?([^\"';]+)", cd, re.I)
+        if m:
+            fn = urllib.parse.unquote(m.group(1).strip().strip('"'))
+        cr = h.get("Content-Range") or ""
+        m2 = re.search(r"/(\d+)\s*$", cr)
+        if m2:
+            try: sz = int(m2.group(1))
+            except Exception: pass
+        elif h.get("Content-Length"):
+            try:
+                n = int(h["Content-Length"])
+                if sz is None or n > 1: sz = n
+            except Exception: pass
+
+    try:
+        req = urllib.request.Request(url, headers={**headers, "Range": "bytes=0-0"})
+        with dl_open(req, timeout) as r:
+            absorb(r.headers)
+    except Exception:
+        pass
+    if fn is None or sz is None:
+        try:
+            req = urllib.request.Request(url, headers=headers, method="HEAD")
+            with dl_open(req, timeout) as r:
+                absorb(r.headers)
+        except Exception:
+            pass
+    return fn, sz
+
+
+def dl_filename_from_url(url):
+    p = urllib.parse.urlparse(url)
+    q = urllib.parse.parse_qs(p.query)
+    for k in ("filename", "file", "name"):
+        if q.get(k):
+            return os.path.basename(q[k][0])
+    return urllib.parse.unquote(os.path.basename(p.path))
+
+
+def dl_result(url, filename, folder, tlabel, why, size, source, name, desc="", page="", extra=None, candidates=None):
+    filename = re.sub(r'[\\/:*?"<>|]+', "_", filename or "")
+    dest = os.path.join(dl_models_root(), folder, filename)
+    out = {
+        "ok": True, "url": url, "filename": filename, "folder": folder,
+        "folder_label": DL_FOLDER_LABELS.get(folder, folder),
+        "type": tlabel, "dir_key": folder, "why": why,
+        "size": size, "size_text": dl_human(size),
+        "source": source, "name": name, "desc": desc, "page": page,
+        "dest": dest, "dest_rel": folder + "/" + filename,
+        "exists": os.path.isfile(dest),
+        "models_root": dl_models_root(),
+    }
+    if extra:
+        out.update(extra)
+    if candidates:
+        out["candidates"] = candidates
+        out["needs_pick"] = True
+    return out
+
+
+def dl_candidate(filename, path, size, folder, tlabel, why, url, desc=""):
+    return {"filename": filename, "path": path, "size": size, "size_text": dl_human(size),
+            "folder": folder, "folder_label": DL_FOLDER_LABELS.get(folder, folder),
+            "type": tlabel, "why": why, "url": url, "desc": desc}
+
+
+def dl_parse_url(raw_url):
+    raw = (raw_url or "").strip().strip('"').strip("'")
+    if not raw:
+        return {"error": "请粘贴模型下载链接（HuggingFace 文件/仓库、Civitai 模型页或直链）"}
+    if not re.match(r"^https?://", raw, re.I):
+        raw = "https://" + raw
+    p = urllib.parse.urlparse(raw)
+    host = (p.hostname or "").lower()
+    if not host:
+        return {"error": "链接格式不正确"}
+
+    # ---------- HuggingFace / hf-mirror ----------
+    if host in ("huggingface.co", "www.huggingface.co", "hf-mirror.com", "www.hf-mirror.com"):
+        seg = [s for s in urllib.parse.unquote(p.path).split("/") if s]
+        if len(seg) < 2:
+            return {"error": "无法识别的 HuggingFace 链接（需要 owner/仓库 或 owner/仓库/resolve/... 文件链接）"}
+        repo = seg[0] + "/" + seg[1]
+        rest = seg[2:]
+        rev, path = "main", ""
+        if len(rest) >= 2 and rest[0] in ("resolve", "blob", "raw"):
+            rev = rest[1]
+            path = "/".join(rest[2:])
+        elif len(rest) >= 2 and rest[0] == "tree":
+            rev = rest[1]
+            path = "/".join(rest[2:])
+        files, err = dl_hf_repo_files(repo)
+        if not files and not path:
+            return {"error": "获取 HuggingFace 仓库文件失败：" + (err or "仓库可能不存在或需要登录")}
+        # 文件链接
+        if path and path.lower().endswith(MODEL_FILE_EXTS):
+            filename = os.path.basename(path)
+            folder, tlabel, why = dl_guess_type(filename, url=path, repo=repo)
+            size = next((f.get("size") for f in (files or []) if f["path"] == path), None)
+            dl = "https://huggingface.co/%s/resolve/%s/%s" % (repo, urllib.parse.quote(rev or "main"), urllib.parse.quote(path))
+            if size is None:
+                _, sz = dl_probe(dl)
+                size = sz
+            desc = "HuggingFace 文件 · %s · %s" % (repo, path)
+            if repo in ("Comfy-Org/z_image_turbo",) and folder:
+                desc += "（Comfy-Org 官方分件）"
+            return dl_result(dl, filename, folder, tlabel, why, size, "huggingface", repo, desc,
+                             page="https://huggingface.co/" + repo, extra={"repo": repo, "path": path})
+        # 仓库 / 目录链接 → 列出候选文件
+        prefix = (path + "/") if path else ""
+        cands = []
+        for f in (files or []):
+            if prefix and not f["path"].startswith(prefix):
+                continue
+            fn = os.path.basename(f["path"])
+            folder, tlabel, why = dl_guess_type(fn, url=f["path"], repo=repo)
+            u = "https://huggingface.co/%s/resolve/%s/%s" % (repo, urllib.parse.quote(rev or "main"), urllib.parse.quote(f["path"]))
+            cands.append(dl_candidate(fn, f["path"], f.get("size"), folder, tlabel, why, u))
+        cands.sort(key=lambda c: c["path"])
+        if not cands:
+            return {"error": "该仓库/目录下没有可下载的模型文件（.safetensors / .gguf / .ckpt 等）"}
+        return {"ok": True, "needs_pick": True, "source": "huggingface", "repo": repo, "name": repo,
+                "page": "https://huggingface.co/" + repo,
+                "desc": "这是 HuggingFace 仓库链接，请选择要下载的文件（共 %d 个模型文件）：" % len(cands),
+                "candidates": cands[:80]}
+
+    # ---------- Civitai ----------
+    if host in ("civitai.com", "www.civitai.com"):
+        m_dl = re.search(r"/api/download/models/(\d+)", p.path)
+        vid = m_dl.group(1) if m_dl else None
+        if not vid:
+            q = urllib.parse.parse_qs(p.query)
+            if q.get("modelVersionId"):
+                vid = str(q["modelVersionId"][0]).split(":")[0]
+        m_mid = re.search(r"/models/(\d+)", p.path)
+        mid = m_mid.group(1) if m_mid else None
+        try:
+            if not vid and mid:
+                md = dl_http_json("https://civitai.com/api/v1/models/" + mid, 20)
+                vers = md.get("modelVersions") or []
+                if not vers:
+                    return {"error": "这个 Civitai 模型没有已发布的版本"}
+                vid = str(vers[0].get("id"))
+            if not vid:
+                return {"error": "无法从 Civitai 链接识别模型版本（需要 /models/数字 或 /api/download/models/数字）"}
+            vd = dl_http_json("https://civitai.com/api/v1/model-versions/" + str(vid), 20)
+        except Exception as ex:
+            # API 不可用：若本身是直接下载链接则尝试探测
+            if m_dl:
+                fn, sz = dl_probe(raw)
+                fn = fn or dl_filename_from_url(raw)
+                if fn and fn.lower().endswith(MODEL_FILE_EXTS):
+                    folder, tlabel, why = dl_guess_type(fn, url=raw)
+                    return dl_result(raw, fn, folder, tlabel, why, sz, "civitai", fn,
+                                     "Civitai 直接下载链接（元数据接口暂不可用）", page="https://civitai.com/models/" + (mid or ""))
+            return {"error": "解析 Civitai 链接失败：" + str(ex)[:150]}
+        mdl = vd.get("model") or {}
+        mtype = str(mdl.get("type") or "")
+        mname = str(mdl.get("name") or "")
+        vname = str(vd.get("name") or "")
+        base = str(vd.get("baseModel") or "")
+        trained = [str(x) for x in (vd.get("trainedWords") or []) if x][:10]
+        files = [f for f in (vd.get("files") or []) if str(f.get("name") or "").lower().endswith(MODEL_FILE_EXTS)]
+        if not files:
+            fn, sz = dl_probe(raw if m_dl else ("https://civitai.com/api/download/models/" + str(vid)))
+            if not fn:
+                return {"error": "Civitai 版本里没有找到可下载的模型文件（可能需要在 Civitai 登录 / 接受条款）"}
+            files = [{"name": fn, "sizeKB": (sz or 0) / 1024.0, "primary": True, "type": mtype,
+                      "downloadUrl": raw if m_dl else ("https://civitai.com/api/download/models/" + str(vid))}]
+        out = []
+        for f in files[:8]:
+            fn = os.path.basename(str(f.get("name") or ""))
+            ftype = str(f.get("type") or "")
+            use_type = mtype if (f.get("primary") or len(files) == 1 or ftype.lower() in ("model", "pruned model", "")) else ftype
+            folder, tlabel, why = dl_guess_type(fn, meta_type=use_type)
+            sz = int((f.get("sizeKB") or 0) * 1024) or None
+            u = f.get("downloadUrl") or ("https://civitai.com/api/download/models/" + str(vid))
+            desc_parts = ["Civitai · " + (mname or "未命名模型") + ((" · " + vname) if vname else "")]
+            if base:
+                desc_parts.append("底模 " + base)
+            if trained:
+                desc_parts.append("触发词: " + ", ".join(trained))
+            out.append(dl_candidate(fn, "", sz, folder, tlabel, why, u, " · ".join(desc_parts)))
+        prim = next((c for c in out if files[out.index(c)].get("primary")), out[0])
+        # 主文件结果 + 其他文件作为候选（如有）
+        res = dl_result(prim["url"], prim["filename"], prim["folder"], prim["type"], prim["why"], prim["size"],
+                        "civitai", (mname + (" · " + vname if vname else "")).strip() or prim["filename"],
+                        prim["desc"], page="https://civitai.com/models/" + str(mdl.get("id") or mid or ""),
+                        extra={"model_type": mtype, "base_model": base, "trigger_words": trained})
+        if len(out) > 1:
+            res["candidates"] = out
+        return res
+
+    # ---------- 直链 ----------
+    fn, sz = dl_probe(raw)
+    filename = fn or dl_filename_from_url(raw)
+    if not filename:
+        return {"error": "无法识别文件名，请使用 HuggingFace / Civitai 页面链接或带文件名的直链"}
+    if not filename.lower().endswith(MODEL_FILE_EXTS):
+        return {"error": "链接指向的不是模型文件（识别到「%s」）。支持 .safetensors / .gguf / .ckpt / .pt / .pth / .sft" % filename[:60]}
+    folder, tlabel, why = dl_guess_type(filename, url=raw)
+    return dl_result(raw, filename, folder, tlabel, why, sz, "direct", filename,
+                     "直链下载（按文件名推断类型）", page=raw)
+
+
+# ---- 下载任务管理 ----
+DL_LOCK = threading.RLock()
+DL_TASKS = []
+DL_UPLOADS = []
+DL_QUEUE = []
+DL_PAUSE = set()
+DL_CANCEL = set()
+DL_DELETE_AFTER = set()
+DL_RESUME_ON_BOOT = []
+DL_WORKER_STARTED = False
+_DL_INSTALLED_CACHE = {"ts": 0.0, "root": "", "data": []}
+
+
+def dl_find_task(tid):
+    return next((t for t in DL_TASKS if t.get("id") == tid), None)
+
+
+def dl_task_public(t):
+    d = {k: v for k, v in t.items() if not k.startswith("_")}
+    d["size_text"] = dl_human(d.get("size") or 0)
+    d["downloaded_text"] = dl_human(d.get("downloaded") or 0)
+    if d.get("size"):
+        d["pct"] = max(0, min(100, round((d.get("downloaded") or 0) * 100.0 / d["size"], 1)))
+    else:
+        d["pct"] = 0
+    return d
+
+
+def dl_load_state():
+    try:
+        d = json.load(open(DL_STATE_FILE, encoding="utf-8"))
+    except Exception:
+        return
+    for t in (d.get("tasks") if isinstance(d, dict) else []) or []:
+        if not isinstance(t, dict) or not t.get("id"):
+            continue
+        if t.get("status") in ("downloading", "queued", "paused"):
+            if t.get("status") in ("downloading", "queued"):
+                DL_RESUME_ON_BOOT.append(t["id"])
+            t["status"] = "paused"
+            t["speed"] = 0
+        DL_TASKS.append(t)
+
+
+def dl_save_state():
+    with DL_LOCK:
+        data = {"tasks": [dl_task_public(t) for t in DL_TASKS[:50]],
+                "uploads": [dict(u) for u in DL_UPLOADS[:20]]}
+    try:
+        tmp = DL_STATE_FILE + ".tmp"
+        json.dump(data, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        os.replace(tmp, DL_STATE_FILE)
+    except Exception:
+        pass
+
+
+def dl_resume_boot():
+    """服务重启后：把重启前正在下载/排队的任务自动恢复（从 .part 断点续传）"""
+    ids = list(DL_RESUME_ON_BOOT)
+    DL_RESUME_ON_BOOT.clear()
+    for tid in ids:
+        with DL_LOCK:
+            t = dl_find_task(tid)
+            if not t or t.get("status") != "paused": continue
+            DL_PAUSE.discard(tid); DL_CANCEL.discard(tid)
+            t["status"] = "queued"; t["error"] = ""
+            if tid not in DL_QUEUE: DL_QUEUE.append(tid)
+    if ids:
+        dl_save_state(); dl_ensure_worker()
+
+
+def dl_ensure_worker():
+    global DL_WORKER_STARTED
+    with DL_LOCK:
+        if DL_WORKER_STARTED:
+            return
+        DL_WORKER_STARTED = True
+    threading.Thread(target=dl_worker_loop, daemon=True).start()
+
+
+def dl_worker_loop():
+    while True:
+        tid = None
+        with DL_LOCK:
+            if DL_QUEUE:
+                tid = DL_QUEUE.pop(0)
+        if not tid:
+            time.sleep(0.8)
+            continue
+        try:
+            dl_run_task(tid)
+        except Exception as ex:
+            with DL_LOCK:
+                t = dl_find_task(tid)
+                if t and t.get("status") not in ("done", "canceled"):
+                    t["status"] = "error"; t["error"] = str(ex)[:300]; t["speed"] = 0
+            dl_save_state()
+
+
+def dl_set_task(tid, **kw):
+    with DL_LOCK:
+        t = dl_find_task(tid)
+        if not t:
+            return None
+        t.update(kw)
+        t["updated_at"] = time.time()
+        return t
+
+
+def dl_cleanup_part(t):
+    part = str(t.get("dest") or "") + ".part"
+    try:
+        if os.path.isfile(part):
+            os.remove(part)
+    except Exception:
+        pass
+    t["downloaded"] = 0
+
+
+def dl_run_task(tid):
+    with DL_LOCK:
+        t = dl_find_task(tid)
+        if not t:
+            return
+        if t["id"] in DL_CANCEL or t["id"] in DL_PAUSE:
+            return
+        if t.get("status") == "done":
+            return
+        dest = t["dest"]
+        url = dl_rewrite_url(t["url"])
+        part = dest + ".part"
+        overwrite = bool(t.get("overwrite"))
+        t["status"] = "downloading"; t["error"] = ""; t["speed"] = 0
+        t["updated_at"] = time.time()
+        _DL_INSTALLED_CACHE["ts"] = 0.0
+
+    if os.path.isfile(dest) and not overwrite:
+        dl_set_task(tid, status="error", error="目标位置已有同名文件（如需覆盖请重新开始并选择覆盖）")
+        return
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+
+    have = os.path.getsize(part) if os.path.isfile(part) else 0
+    headers = {"User-Agent": DL_UA, "Accept": "*/*"}
+    if have > 0:
+        headers["Range"] = "bytes=%d-" % have
+    f = None
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            resp = dl_open(req, 40)
+        except urllib.error.HTTPError as ex:
+            if have > 0 and ex.code in (416,):
+                # 已经下完的 .part
+                os.replace(part, dest)
+                dl_set_task(tid, status="done", downloaded=os.path.getsize(dest), size=os.path.getsize(dest),
+                            speed=0, finished_at=time.time())
+                _DL_INSTALLED_CACHE["ts"] = 0.0
+                dl_save_state()
+                return
+            raise
+        with resp:
+            status = getattr(resp, "status", 200) or 200
+            mode = "ab" if (have > 0 and status == 206) else "wb"
+            if mode == "wb":
+                have = 0
+            cl_header = resp.headers.get("Content-Length")
+            try:
+                cl = int(cl_header) if cl_header is not None else 0
+            except Exception:
+                cl = 0
+            total = 0
+            if status == 206:
+                cr = resp.headers.get("Content-Range") or ""
+                m2 = re.search(r"/(\d+)\s*$", cr)
+                if m2:
+                    try: total = int(m2.group(1))
+                    except Exception: total = 0
+                if not total and cl:
+                    total = have + cl
+            elif cl:
+                total = cl
+            if not total:
+                total = int(t.get("size") or 0)
+            with DL_LOCK:
+                t["size"] = total; t["downloaded"] = have
+            dl_save_state()
+            f = open(part, mode)
+            last_t = time.time(); last_b = have; done = have
+            while True:
+                if tid in DL_CANCEL:
+                    f.close(); f = None
+                    with DL_LOCK:
+                        dl_cleanup_part(t)
+                        if tid in DL_DELETE_AFTER:
+                            DL_DELETE_AFTER.discard(tid); DL_CANCEL.discard(tid)
+                            if t in DL_TASKS: DL_TASKS.remove(t)
+                        else:
+                            t["status"] = "canceled"; t["speed"] = 0; t["error"] = ""; t["updated_at"] = time.time()
+                    dl_save_state()
+                    return
+                if tid in DL_PAUSE:
+                    f.close(); f = None
+                    t["status"] = "paused"; t["speed"] = 0; t["updated_at"] = time.time()
+                    dl_save_state()
+                    return
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                now = time.time()
+                if now - last_t >= 0.6:
+                    inst = (done - last_b) / max(0.001, now - last_t)
+                    with DL_LOCK:
+                        t["downloaded"] = done
+                        t["speed"] = int(inst if not t.get("speed") else (t["speed"] * 0.35 + inst * 0.65))
+                        t["updated_at"] = now
+                    last_t, last_b = now, done
+            f.flush(); os.fsync(f.fileno()); f.close(); f = None
+        if os.path.isfile(dest) and not overwrite:
+            try: os.remove(part)
+            except Exception: pass
+            dl_set_task(tid, status="error", error="下载完成但目标位置已有同名文件，未覆盖")
+            return
+        os.replace(part, dest)
+        actual = os.path.getsize(dest)
+        dl_set_task(tid, status="done", downloaded=actual, size=actual or t.get("size") or 0,
+                    speed=0, finished_at=time.time(), error="")
+        _DL_INSTALLED_CACHE["ts"] = 0.0
+        dl_save_state()
+    except Exception as ex:
+        if f:
+            try: f.close()
+            except Exception: pass
+        t = dl_find_task(tid)
+        if tid in DL_PAUSE:
+            if t: t["status"] = "paused"; t["speed"] = 0; t["updated_at"] = time.time()
+        elif tid in DL_CANCEL:
+            with DL_LOCK:
+                if t: dl_cleanup_part(t)
+                if tid in DL_DELETE_AFTER:
+                    DL_DELETE_AFTER.discard(tid); DL_CANCEL.discard(tid)
+                    if t and t in DL_TASKS: DL_TASKS.remove(t)
+                elif t:
+                    t["status"] = "canceled"; t["speed"] = 0; t["updated_at"] = time.time()
+        else:
+            msg = str(ex)
+            if isinstance(ex, urllib.error.HTTPError):
+                msg = "HTTP %s：%s" % (ex.code, "链接失效或需要登录/授权，请换一个下载源" if ex.code in (401, 403, 404) else str(ex.reason))
+            elif "timed out" in msg.lower():
+                msg = "连接超时，可点「继续」重试（已下载部分会保留）"
+            if t:
+                t["status"] = "error"; t["error"] = msg[:300]; t["speed"] = 0; t["updated_at"] = time.time()
+        dl_save_state()
+
+
+def dl_start_task(body):
+    url = str(body.get("url") or "").strip()
+    if not url:
+        return {"error": "缺少下载地址"}
+    filename = os.path.basename(str(body.get("filename") or "").strip().replace("\\", "/"))
+    folder = str(body.get("folder") or "").strip()
+    size = body.get("size") or 0
+    try: size = int(size)
+    except Exception: size = 0
+    tlabel = str(body.get("type") or "").strip()
+    why = str(body.get("why") or "").strip()
+    source = str(body.get("source") or "").strip()
+    if not filename or folder not in DL_FOLDER_KEYS:
+        pr = dl_parse_url(url)
+        if pr.get("error"):
+            return pr
+        if pr.get("needs_pick") and not filename:
+            return {"error": "该链接对应多个文件，请先在上方解析结果里选择具体文件"}
+        filename = filename or pr["filename"]
+        folder = folder if folder in DL_FOLDER_KEYS else pr["folder"]
+        size = size or pr.get("size") or 0
+        tlabel = tlabel or pr.get("type") or ""
+        why = why or pr.get("why") or ""
+        source = source or pr.get("source") or ""
+    filename = re.sub(r'[\\/:*?"<>|]+', "_", filename).strip()
+    if not filename or not filename.lower().endswith(MODEL_FILE_EXTS):
+        return {"error": "保存文件名需要以模型扩展名结尾：" + " / ".join(MODEL_FILE_EXTS)}
+    if folder not in DL_FOLDER_KEYS:
+        return {"error": "目标目录不在允许列表中：" + folder}
+    if not tlabel:
+        folder2, tlabel, why2 = dl_guess_type(filename, url=url)
+        why = why or why2
+    root = dl_models_root()
+    dest = os.path.join(root, folder, filename)
+    overwrite = bool(body.get("overwrite"))
+    if os.path.isfile(dest) and not overwrite:
+        return {"error": "目标位置已有同名文件：" + folder + "/" + filename + "（如需替换请勾选覆盖）", "exists": True, "dest": dest}
+    with DL_LOCK:
+        for t in DL_TASKS:
+            if t.get("dest") == dest and t.get("status") in ("queued", "downloading"):
+                return {"ok": True, "task": dl_task_public(t), "reused": True}
+        task = {"id": "dl_" + uuid.uuid4().hex[:10], "url": url, "filename": filename, "folder": folder,
+                "rel": folder + "/" + filename, "dest": dest, "size": size,
+                "downloaded": 0, "status": "queued", "speed": 0, "error": "",
+                "source": source, "type": tlabel, "why": why, "overwrite": overwrite,
+                "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
+        DL_TASKS.insert(0, task)
+        del DL_TASKS[60:]
+        if task["id"] not in DL_QUEUE:
+            DL_QUEUE.append(task["id"])
+        DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
+        out = dl_task_public(task)
+    dl_save_state()
+    dl_ensure_worker()
+    return {"ok": True, "task": out}
+
+
+def dl_control_task(body):
+    tid = str(body.get("id") or "")
+    act = str(body.get("action") or "")
+    wake = False
+    with DL_LOCK:
+        t = dl_find_task(tid)
+        if not t:
+            return {"error": "任务不存在"}
+        st = t.get("status")
+        if act == "pause":
+            if st in ("queued", "downloading"):
+                DL_PAUSE.add(tid)
+                if tid in DL_QUEUE:
+                    DL_QUEUE.remove(tid)
+                    t["status"] = "paused"; t["speed"] = 0
+            # downloading 的由工作线程停下后置 paused
+        elif act in ("resume", "retry"):
+            if st in ("paused", "error", "canceled"):
+                if st == "canceled":
+                    dl_cleanup_part(t)
+                if os.path.isfile(t["dest"]) and not t.get("overwrite"):
+                    return {"error": "目标文件已存在，不能继续覆盖（可移除任务后重新下载并勾选覆盖）"}
+                DL_PAUSE.discard(tid); DL_CANCEL.discard(tid)
+                t["status"] = "queued"; t["error"] = ""; t["speed"] = 0
+                if tid not in DL_QUEUE:
+                    DL_QUEUE.append(tid)
+                wake = True
+        elif act == "cancel":
+            DL_PAUSE.discard(tid)
+            if st in ("queued", "paused", "error"):
+                if tid in DL_QUEUE:
+                    DL_QUEUE.remove(tid)
+                dl_cleanup_part(t)
+                t["status"] = "canceled"; t["speed"] = 0; t["error"] = ""
+            elif st == "downloading":
+                DL_CANCEL.add(tid)
+        elif act == "remove":
+            if st == "downloading":
+                return {"error": "正在下载中，请先暂停或取消再移除"}
+            if tid in DL_QUEUE:
+                DL_QUEUE.remove(tid)
+            if st != "done":
+                dl_cleanup_part(t)
+            DL_TASKS.remove(t)
+            DL_PAUSE.discard(tid); DL_CANCEL.discard(tid)
+        elif act == "delete":
+            # 删除任务：下载中的会先停止；临时 .part 清掉；已完成的同时删除本地模型文件
+            if st == "downloading":
+                DL_DELETE_AFTER.add(tid); DL_CANCEL.add(tid); DL_PAUSE.discard(tid)
+                out = None
+                return {"ok": True, "task": None, "pending": True}
+            if tid in DL_QUEUE:
+                DL_QUEUE.remove(tid)
+            dl_cleanup_part(t)
+            root = os.path.abspath(dl_models_root())
+            path = str(t.get("dest") or "")
+            ap = os.path.abspath(path) if path else ""
+            deleted_file = None
+            if ap and ap.lower().startswith(root.lower() + os.sep) and os.path.isfile(ap):
+                try:
+                    os.remove(ap); deleted_file = ap; _DL_INSTALLED_CACHE["ts"] = 0.0
+                except Exception as ex:
+                    return {"error": "删除本地文件失败（可能被 ComfyUI 占用）：" + str(ex)[:140]}
+            DL_TASKS.remove(t)
+            DL_PAUSE.discard(tid); DL_CANCEL.discard(tid); DL_DELETE_AFTER.discard(tid)
+            DL_UPLOADS[:] = [u for u in DL_UPLOADS if u.get("task_id") != tid]
+            dl_save_state()
+            return {"ok": True, "deleted_file": deleted_file}
+        else:
+            return {"error": "未知操作"}
+        t2 = dl_find_task(tid)
+        out = dl_task_public(t2) if t2 else None
+    dl_save_state()
+    if wake:
+        dl_ensure_worker()
+    return {"ok": True, "task": out}
+
+
+# ---- SSH 上传（paramiko） ----
+def dl_has_paramiko():
+    try:
+        import paramiko  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def dl_ssh_connect(cfg=None, timeout=15):
+    cfg = cfg if isinstance(cfg, dict) else dl_ssh_config()
+    try:
+        import paramiko
+    except Exception:
+        raise RuntimeError("未安装 paramiko，无法 SSH 上传（请执行 pip install paramiko）")
+    host = str(cfg.get("host") or "").strip()
+    user = str(cfg.get("user") or "").strip()
+    if not host or not user:
+        raise RuntimeError("请先填写 SSH 主机与用户名")
+    key_path = str(cfg.get("key_path") or "").strip()
+    password = cfg.get("password") or None
+    pkey = None
+    if key_path:
+        if not os.path.isfile(key_path):
+            raise RuntimeError("私钥文件不存在：" + key_path)
+        last_err = None
+        for cls_name in ("RSAKey", "Ed25519Key", "ECDSAKey", "DSSKey"):
+            cls = getattr(paramiko, cls_name, None)
+            if not cls:
+                continue
+            try:
+                pkey = cls.from_private_key_file(key_path, password=cfg.get("passphrase") or None)
+                break
+            except Exception as ex:
+                last_err = ex
+        if pkey is None:
+            raise RuntimeError("读取私钥失败：" + str(last_err)[:120])
+    if not pkey and not password:
+        # 尝试 ssh-agent / 默认 ~/.ssh 密钥
+        pass
+    port = int(cfg.get("port") or 22)
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.connect(host, port=port, username=user, password=password, pkey=pkey,
+                   timeout=timeout, banner_timeout=timeout, auth_timeout=timeout,
+                   allow_agent=(not pkey and not password), look_for_keys=(not pkey and not password))
+    return client
+
+
+def dl_sftp_makedirs(sftp, path):
+    path = str(path or "").replace("\\", "/")
+    if not path:
+        return
+    absolute = path.startswith("/")
+    cur = "/" if absolute else ""
+    for comp in [c for c in path.split("/") if c]:
+        cur = posixpath.join(cur, comp) if cur else comp
+        try:
+            sftp.stat(cur)
+        except IOError:
+            try:
+                sftp.mkdir(cur)
+            except IOError:
+                try:
+                    sftp.stat(cur)
+                except IOError:
+                    raise
+
+
+def dl_ssh_test():
+    try:
+        client = dl_ssh_connect()
+        try:
+            stdin, stdout, stderr = client.exec_command("echo comfy-panel-ok && pwd", timeout=10)
+            out = stdout.read().decode("utf-8", "replace").strip()
+            err = stderr.read().decode("utf-8", "replace").strip()
+            if "comfy-panel-ok" not in out:
+                return {"ok": False, "error": "登录成功但执行测试命令异常：" + (err or out)[:160]}
+            home = out.splitlines()[-1].strip() if len(out.splitlines()) > 1 else out
+            return {"ok": True, "message": "SSH 连接成功 · 远端用户目录 " + home}
+        finally:
+            client.close()
+    except Exception as ex:
+        return {"ok": False, "error": "SSH 连接失败：" + str(ex)[:220]}
+
+
+def dl_start_upload(local_path, folder, filename, task_id=""):
+    if not os.path.isfile(local_path):
+        return {"error": "本地文件不存在：" + local_path}
+    if not dl_has_paramiko():
+        return {"error": "未安装 paramiko，无法上传（pip install paramiko）"}
+    if not dl_ssh_ready():
+        return {"error": "请先在「SSH 远端配置」里填写主机、用户名，以及密码或私钥路径"}
+    if not str(dl_ssh_config().get("remote_dir") or "").strip():
+        return {"error": "请先填写「远端 models 目录」，例如 /root/ComfyUI/models"}
+    with DL_LOCK:
+        for u in DL_UPLOADS:
+            if u.get("local_path") == local_path and u.get("status") == "uploading":
+                return {"error": "这个文件正在上传中，请等待完成"}
+        rec = {"id": "up_" + uuid.uuid4().hex[:8], "task_id": task_id, "folder": folder, "filename": filename,
+               "local_path": local_path, "status": "uploading", "transferred": 0,
+               "total": os.path.getsize(local_path), "speed": 0, "error": "",
+               "started_at": time.time(), "finished_at": 0, "remote_path": ""}
+        DL_UPLOADS.insert(0, rec)
+        del DL_UPLOADS[30:]
+        out = dict(rec)
+    threading.Thread(target=dl_upload_worker, args=(rec["id"],), daemon=True).start()
+    return {"ok": True, "upload": out}
+
+
+def dl_upload_worker(uid):
+    with DL_LOCK:
+        rec = next((u for u in DL_UPLOADS if u["id"] == uid), None)
+    if not rec:
+        return
+    cfg = dl_ssh_config()
+    client = None
+    try:
+        remote_dir = str(cfg.get("remote_dir") or "").strip()
+        rfolder = posixpath.join(remote_dir.rstrip("/") or "/", rec["folder"])
+        remote_path = posixpath.join(rfolder, rec["filename"])
+        client = dl_ssh_connect(cfg, timeout=20)
+        sftp = client.open_sftp()
+        dl_sftp_makedirs(sftp, rfolder)
+        tmp = remote_path + ".part"
+        total = rec["total"] or os.path.getsize(rec["local_path"])
+        state = {"last_t": time.time(), "last_b": 0}
+
+        def cb(done, tot):
+            now = time.time()
+            dt = now - state["last_t"]
+            with DL_LOCK:
+                rec["transferred"] = done
+                rec["total"] = tot or total
+                if dt >= 0.7:
+                    inst = (done - state["last_b"]) / max(0.001, dt)
+                    rec["speed"] = int(inst if not rec.get("speed") else rec["speed"] * 0.35 + inst * 0.65)
+                    state["last_t"], state["last_b"] = now, done
+
+        sftp.put(rec["local_path"], tmp, callback=cb, confirm=True)
+        try:
+            sftp.remove(remote_path)
+        except Exception:
+            pass
+        sftp.rename(tmp, remote_path)
+        sftp.close()
+        with DL_LOCK:
+            rec["status"] = "done"; rec["transferred"] = rec["total"]; rec["speed"] = 0
+            rec["remote_path"] = remote_path; rec["finished_at"] = time.time()
+            rec["_done_ts"] = time.time()
+    except Exception as ex:
+        with DL_LOCK:
+            rec["status"] = "error"; rec["error"] = str(ex)[:300]; rec["speed"] = 0
+    finally:
+        try:
+            if client:
+                client.close()
+        except Exception:
+            pass
+        dl_save_state()
+
+
+# ---- 已有模型扫描 & 状态汇总 ----
+def dl_scan_installed(force=False):
+    root = dl_models_root()
+    now = time.time()
+    c = _DL_INSTALLED_CACHE
+    if not force and c["root"] == root and c["data"] and now - c["ts"] < 5:
+        return c["data"]
+    out = []
+    if os.path.isdir(root):
+        for folder in DL_FOLDER_KEYS:
+            d = os.path.join(root, folder)
+            if not os.path.isdir(d):
+                continue
+            items = []
+            for r, _, fs in os.walk(d):
+                for f in fs:
+                    if f.lower().endswith(MODEL_FILE_EXTS) and not f.lower().endswith(".part"):
+                        full = os.path.join(r, f)
+                        try: sz = os.path.getsize(full)
+                        except OSError: sz = 0
+                        rel = os.path.relpath(full, d).replace("\\", "/")
+                        items.append({"name": rel, "folder": folder, "size": sz, "size_text": dl_human(sz)})
+            items.sort(key=lambda x: x["name"])
+            if items:
+                out.append({"folder": folder, "label": DL_FOLDER_LABELS.get(folder, folder),
+                            "count": len(items), "items": items})
+    c.update(ts=now, root=root, data=out)
+    return out
+
+
+def dl_delete_model(folder, filename):
+    """删除已装模型文件（仅允许 models 根目录下的固定子目录内）"""
+    if folder not in DL_FOLDER_KEYS:
+        return {"error": "目录不在允许列表内"}
+    root = os.path.abspath(dl_models_root())
+    rel = str(filename or "").replace("\\", "/").strip()
+    if not rel or rel.startswith("/") or ".." in rel.split("/"):
+        return {"error": "文件名不合法"}
+    path = os.path.abspath(os.path.join(root, folder, *rel.split("/")))
+    if not path.lower().startswith(root.lower() + os.sep):
+        return {"error": "路径超出 models 目录，已拒绝"}
+    if not os.path.isfile(path):
+        return {"error": "文件不存在：" + folder + "/" + rel}
+    size = os.path.getsize(path)
+    try:
+        os.remove(path)
+    except Exception as ex:
+        return {"error": "删除失败（文件可能正被 ComfyUI 占用）：" + str(ex)[:150]}
+    try:
+        if os.path.isfile(path + ".part"): os.remove(path + ".part")
+    except Exception:
+        pass
+    _DL_INSTALLED_CACHE["ts"] = 0.0
+    return {"ok": True, "folder": folder, "filename": rel, "freed": size, "freed_text": dl_human(size)}
+
+
+def dl_open_explorer(target_path):
+    """在资源管理器中打开目录，或定位到具体文件"""
+    import subprocess
+    if os.name == "nt":
+        if os.path.isfile(target_path):
+            subprocess.Popen(["explorer", "/select,", os.path.normpath(target_path)])
+        else:
+            os.startfile(target_path)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", target_path] if os.path.isfile(target_path) else ["open", target_path])
+    else:
+        # Linux：xdg-open 打开文件所在目录（无桌面环境的服务器上会报错，由调用方提示）
+        d = os.path.dirname(os.path.abspath(target_path))
+        subprocess.Popen(["xdg-open", d])
+
+
+def dl_open_dir(body):
+    """打开本地下载目录：指定任务→定位文件（否则打对应类型目录）；指定 folder/filename→定位；都不给→打开 models 根目录"""
+    root = os.path.abspath(dl_models_root())
+    folder = str(body.get("folder") or "").strip()
+    filename = str(body.get("filename") or "").strip()
+    tid = str(body.get("task_id") or "").strip()
+    target, note = None, ""
+    if tid:
+        with DL_LOCK:
+            t = dl_find_task(tid)
+            t_dest = str(t.get("dest") or "") if t else ""
+            t_folder = str(t.get("folder") or "") if t else ""
+        if t_dest and os.path.isfile(t_dest):
+            target = t_dest
+            note = "已在资源管理器中定位文件：" + os.path.basename(t_dest)
+        else:
+            d = os.path.abspath(os.path.join(root, t_folder)) if t_folder else root
+            target = d if os.path.isdir(d) else root
+            rel = os.path.relpath(target, root).replace("\\", "/")
+            note = ("文件尚未完成或已删除，已打开目录：" + (rel if rel != "." else "models 根目录"))
+    elif folder or filename:
+        if folder and folder not in DL_FOLDER_KEYS:
+            return {"error": "目录不在允许列表内"}
+        if filename:
+            rel = filename.replace("\\", "/").strip()
+            if rel.startswith("/") or ".." in rel.split("/"):
+                return {"error": "文件名不合法"}
+            candidate = os.path.abspath(os.path.join(root, folder, *rel.split("/")))
+            if not candidate.lower().startswith(root.lower() + os.sep):
+                return {"error": "路径超出 models 目录"}
+            if os.path.isfile(candidate):
+                target = candidate
+                note = "已在资源管理器中定位文件：" + rel
+            else:
+                d = os.path.abspath(os.path.join(root, folder)) if folder else root
+                target = d if os.path.isdir(d) else root
+                r2 = os.path.relpath(target, root).replace("\\", "/")
+                note = "文件不存在（可能已删除），已打开目录：" + (r2 if r2 != "." else "models 根目录")
+        else:
+            d = os.path.abspath(os.path.join(root, folder))
+            target = d if os.path.isdir(d) else root
+            r2 = os.path.relpath(target, root).replace("\\", "/")
+            note = "已打开目录：" + (r2 if r2 != "." else "models 根目录")
+    else:
+        target = root
+        note = "已打开本地 models 下载目录：" + root
+    if not target or (not os.path.isdir(target) and not os.path.isfile(target)):
+        return {"error": "目录不存在：" + str(target)}
+    try:
+        dl_open_explorer(target)
+    except Exception as ex:
+        return {"error": "打开资源管理器失败：" + str(ex)[:150]}
+    return {"ok": True, "path": target, "note": note}
+
+
+def dl_state(light=False):
+    with DL_LOCK:
+        tasks = [dl_task_public(t) for t in sorted(DL_TASKS, key=lambda x: -(x.get("created_at") or 0))[:50]]
+        ups = [{k: v for k, v in u.items() if not k.startswith("_")} for u in sorted(DL_UPLOADS, key=lambda x: -(x.get("started_at") or 0))[:30]]
+    cfg = dl_public_config()
+    out = {"ok": True, "config": cfg,
+           "dirs": [{"key": k, "label": v} for k, v in DL_DIRS],
+           "tasks": tasks, "uploads": ups,
+           "paramiko": dl_has_paramiko(),
+           "models_root_exists": os.path.isdir(dl_models_root())}
+    if not light:
+        out["installed"] = dl_scan_installed()
+    return out
+
+
+dl_load_state()
+
+# ---------------------------------------------------------------------------
+# HTTP 服务
+# ---------------------------------------------------------------------------
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        sys.stderr.write("[panel] " + (fmt % args) + "\n")
+
+    def send_json(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if not getattr(self, "head_only", False): self.wfile.write(body)
+
+    def send_file(self, path):
+        if not path or not os.path.isfile(path):
+            self.send_json({"error": "文件不存在"}, 404); return
+        ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
+        if ctype.startswith("text/"): ctype += "; charset=utf-8"
+        body = open(path, "rb").read()
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if not getattr(self, "head_only", False): self.wfile.write(body)
+
+    def read_json(self):
+        n = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
+
+    def do_HEAD(self):
+        # 健康探针 / 预览面板会发 HEAD，复用 GET 逻辑但只回响应头
+        self.head_only = True
+        try: self.do_GET()
+        finally: self.head_only = False
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(u.path)
+        qs = urllib.parse.parse_qs(u.query)
+        try:
+            if path in ("/", "/index.html"):
+                self.send_file(os.path.join(HERE, "index.html")); return
+            if path == "/api/bootstrap":
+                try:
+                    stats = comfy_get("/system_stats", 3)
+                    status = {"online": True, "device": stats.get("devices", [{}])[0].get("name", "GPU")}
+                except Exception:
+                    status = {"online": False, "device": None}
+                cache = load_sync_cache() or {}
+                self.send_json({
+                    "status": status, "categories": CATEGORIES, "groups": effective_groups(),
+                    "hidden_groups": load_hidden_groups(),
+                    "recipes": RECIPES, "models": current_models(), "inputs": list_inputs(),
+                    "samples": build_samples(),
+                    "workflows": sorted(iter_workflow_paths().keys()),
+                    "combos": combos(),
+                    "comfy": COMFY,
+                    "comfy_url": COMFY,
+                    "is_local": is_local_comfy(),
+                    "synced_at": cache.get("synced_at"),
+                    "sync_url": cache.get("comfy_url"),
+                    "has_cache": bool(cache.get("models")),
+                    "comfy_urls": load_url_book(),
+                }); return
+            if path == "/api/settings":
+                c = load_sync_cache() or {}
+                self.send_json({"comfy_url": COMFY, "synced_at": c.get("synced_at"),
+                                "sync_url": c.get("comfy_url"), "has_cache": bool(c.get("models")),
+                                "is_local": is_local_comfy(),
+                                "comfy_urls": load_url_book(),
+                                "device": (c.get("system") or {}).get("device")}); return
+            if path == "/api/view":
+                fn = qs.get("filename", [""])[0]; sub = qs.get("subfolder", [""])[0]; typ = qs.get("type", ["output"])[0]
+                if not fn:
+                    self.send_json({"error": "缺少 filename"}, 400); return
+                q = urllib.parse.urlencode({"filename": fn, "subfolder": sub, "type": typ})
+                req = urllib.request.Request(COMFY + "/view?" + q, headers={"User-Agent": "comfy-panel"})
+                rng = self.headers.get("Range")
+                if rng: req.add_header("Range", rng)
+                try:
+                    r = urllib.request.urlopen(req, timeout=30)
+                except urllib.error.HTTPError as ex:
+                    self.send_json({"error": "ComfyUI 返回 " + str(ex.code)}, 404); return
+                except Exception as ex:
+                    self.send_json({"error": "无法连接 ComfyUI：" + str(ex)}, 502); return
+                self.send_response(r.status)
+                self.send_header("Content-Type", r.headers.get("Content-Type") or "application/octet-stream")
+                bl = r.headers.get("Content-Length")
+                if bl: self.send_header("Content-Length", bl)
+                if r.headers.get("Content-Range"): self.send_header("Content-Range", r.headers["Content-Range"])
+                if r.headers.get("Accept-Ranges"): self.send_header("Accept-Ranges", r.headers["Accept-Ranges"])
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                if getattr(self, "head_only", False):
+                    try: r.close()
+                    except Exception: pass
+                    return
+                try:
+                    while True:
+                        chunk = r.read(65536)
+                        if not chunk: break
+                        self.wfile.write(chunk)
+                except Exception:
+                    pass
+                try: r.close()
+                except Exception: pass
+                return
+            if path == "/api/dl/state":
+                self.send_json(dl_state(light=bool(qs.get("light")))); return
+            if path == "/api/dl/recommend":
+                try:
+                    self.send_json(dl_recommend()); return
+                except Exception as ex:
+                    self.send_json({"error": "获取推荐列表失败：" + str(ex)}, 502); return
+            if path == "/api/inputs":
+                self.send_json({"inputs": list_inputs()}); return
+            if path.startswith("/api/workflow_json/"):
+                name = path[len("/api/workflow_json/"):]
+                fp = wf_template_path(name)
+                if fp and fp.endswith(".json"):
+                    self.send_file(fp); return
+                self.send_json({"error": "工作流不存在"}, 404); return
+            if path == "/api/prompts":
+                self.send_json(load_prompts()); return
+            if path == "/api/history":
+                try:
+                    hd = json.load(open(HISTORY_FILE, encoding="utf-8"))
+                    items = hd.get("items") if isinstance(hd, dict) else (hd if isinstance(hd, list) else [])
+                except Exception:
+                    items = []
+                self.send_json({"items": items if isinstance(items, list) else []}); return
+            if path == "/api/history/rebuild":
+                limit = 150
+                try: limit = int(qs.get("limit", ["150"])[0])
+                except Exception: pass
+                self.send_json({"items": rebuild_history_from_output(limit)}); return
+            if path.startswith("/api/job/"):
+                pid = path.split("/")[-1]
+                try:
+                    hist = comfy_get("/history/" + urllib.parse.quote(pid), 5)
+                    entry = hist.get(pid, {})
+                    outputs = []
+                    for o in entry.get("outputs", {}).values():
+                        for im in o.get("images", []):
+                            sub = im.get("subfolder", "")
+                            outputs.append({"kind": "image", "name": im["filename"],
+                                            "url": remote_output_url(im["filename"], sub, "output")})
+                        for vd in o.get("videos", []):
+                            sub = vd.get("subfolder", "")
+                            outputs.append({"kind": "video", "name": vd["filename"],
+                                            "url": remote_output_url(vd["filename"], sub, "output")})
+                    st = entry.get("status", {})
+                    in_pending = in_running = False
+                    try:
+                        q = comfy_get("/queue", 3)
+                        in_pending = any(pid in x for x in q.get("queue_pending", []) if isinstance(x, list))
+                        in_running = any(pid in x for x in q.get("queue_running", []) if isinstance(x, list))
+                    except Exception:
+                        pass
+                    self.send_json({"done": bool(entry), "status": st.get("status_str"),
+                                    "error": st.get("message") if st.get("status_str") == "error" else None,
+                                    "outputs": outputs,
+                                    "progress": progress_of(pid, in_pending, in_running)})
+                except Exception as ex:
+                    self.send_json({"done": False, "error": str(ex)})
+                return
+            if path.startswith("/file/"):
+                rest = path[len("/file/"):]
+                if rest.startswith("sample/"):
+                    sp = rest.split("/", 2)
+                    if len(sp) == 3 and sp[1] in SAMPLE_BASE:
+                        self.send_file(safe_join(SAMPLE_BASE[sp[1]], sp[2])); return
+                    self.send_json({"error": "bad sample path"}, 400); return
+                parts = rest.split("/", 1)
+                if len(parts) != 2:
+                    self.send_json({"error": "bad path"}, 400); return
+                kind, rel = parts
+                base = {"model": MODELS, "input": INPUT_DIR, "output": OUTPUT_DIR}.get(kind)
+                if not base:
+                    self.send_json({"error": "bad kind"}, 400); return
+                self.send_file(safe_join(base, rel)); return
+            self.send_json({"error": "not found"}, 404)
+        except Exception as ex:
+            self.send_json({"error": str(ex)}, 500)
+
+    def do_POST(self):
+        u = urllib.parse.urlparse(self.path)
+        path = u.path
+        try:
+            body = self.read_json()
+            if path == "/api/history":
+                items = body.get("items")
+                if not isinstance(items, list):
+                    self.send_json({"error": "items 格式错误"}, 400); return
+                tmp = HISTORY_FILE + ".tmp"
+                json.dump({"items": items[:300]}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                os.replace(tmp, HISTORY_FILE)
+                self.send_json({"ok": True, "count": min(len(items), 300)}); return
+            if path == "/api/groups/save":
+                name = str(body.get("name") or "").strip()[:40] or "自定义模型组"
+                recipe = str(body.get("recipe") or "")
+                if not recipe or not next((r for r in RECIPES if r["id"] == recipe), None):
+                    self.send_json({"error": "当前没有选中的有效配方，无法保存模型组"}, 400); return
+                ov = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
+                ov = {k: str(v) for k, v in ov.items() if k in ("main", "vae", "clip", "clip_vision") and v}
+                dis = [str(x) for x in (body.get("disabled") or []) if x]
+                ext = [str(x) for x in (body.get("extra") or []) if x]
+                g = build_custom_group(name, str(body.get("category") or ""), recipe, ov, dis, ext)
+                items = load_custom_groups(); items.append(g); save_custom_groups(items)
+                self.send_json({"ok": True, "group": g, "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+            if path == "/api/groups/rename":
+                gid = str(body.get("id") or "")
+                nm = str(body.get("name") or "").strip()[:40]
+                if not gid or not nm:
+                    self.send_json({"error": "名字不能为空"}, 400); return
+                items = load_custom_groups()
+                hit = next((g for g in items if g.get("id") == gid), None)
+                if hit:
+                    hit["name"] = nm; save_custom_groups(items)
+                    self.send_json({"ok": True, "group": hit, "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+                orig = next((g for g in GROUPS if g["id"] == gid), None)
+                if orig:
+                    alias = load_group_aliases()
+                    if nm == orig["name"]: alias.pop(gid, None)
+                    else: alias[gid] = nm
+                    save_group_aliases(alias)
+                    self.send_json({"ok": True, "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+                self.send_json({"error": "找不到这个模型组"}, 404); return
+            if path == "/api/groups/delete":
+                gid = str(body.get("id") or "")
+                items = load_custom_groups()
+                left = [g for g in items if g.get("id") != gid]
+                if len(left) != len(items):
+                    save_custom_groups(left)
+                    kind = "custom"
+                elif next((g for g in GROUPS if g["id"] == gid), None):
+                    hid = load_hidden_groups()
+                    if gid not in hid: hid.append(gid)
+                    save_hidden_groups(hid)
+                    kind = "hidden"
+                else:
+                    self.send_json({"error": "找不到这个模型组"}, 404); return
+                self.send_json({"ok": True, "kind": kind, "groups": effective_groups(),
+                                "hidden_groups": load_hidden_groups()}); return
+            if path == "/api/groups/restore_hidden":
+                save_hidden_groups([])
+                self.send_json({"ok": True, "groups": effective_groups(), "hidden_groups": []}); return
+            if path == "/api/dl/config":
+                try:
+                    cfg = dl_save_config(body if isinstance(body, dict) else {})
+                except Exception as ex:
+                    self.send_json({"error": "保存配置失败：" + str(ex)}, 400); return
+                _DL_INSTALLED_CACHE["ts"] = 0.0
+                self.send_json({"ok": True, "config": cfg}); return
+            if path == "/api/dl/ssh_test":
+                if isinstance(body.get("ssh"), dict):
+                    dl_save_config({"ssh": body["ssh"]})
+                res = dl_ssh_test()
+                self.send_json(res, 200 if res.get("ok") else 400); return
+            if path == "/api/dl/parse":
+                try:
+                    res = dl_parse_url(body.get("url") or "")
+                except Exception as ex:
+                    res = {"error": "解析失败：" + str(ex)[:200]}
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/start":
+                try:
+                    res = dl_start_task(body)
+                except Exception as ex:
+                    res = {"error": "创建下载任务失败：" + str(ex)[:200]}
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/control":
+                res = dl_control_task(body)
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/open_dir":
+                res = dl_open_dir(body if isinstance(body, dict) else {})
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/delete_model":
+                res = dl_delete_model(str(body.get("folder") or ""), str(body.get("filename") or ""))
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/upload":
+                if body.get("task_id"):
+                    with DL_LOCK:
+                        t = dl_find_task(str(body.get("task_id")))
+                    if not t:
+                        self.send_json({"error": "任务不存在"}, 404); return
+                    res = dl_start_upload(t["dest"], t["folder"], t["filename"], t["id"])
+                else:
+                    folder = str(body.get("folder") or "").strip()
+                    filename = os.path.basename(str(body.get("filename") or "").strip().replace("\\", "/"))
+                    if folder not in DL_FOLDER_KEYS or not filename:
+                        self.send_json({"error": "缺少模型目录或文件名"}, 400); return
+                    local = os.path.join(dl_models_root(), folder, filename)
+                    if not os.path.isfile(local):
+                        self.send_json({"error": "本地不存在该模型文件"}, 404); return
+                    res = dl_start_upload(local, folder, filename, "")
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/settings":
+                action = str(body.get("action") or "set").strip().lower()
+                book = load_url_book()
+                if action == "add":
+                    nu = _norm_comfy_url(body.get("comfy_url") or body.get("url") or "")
+                    if not nu:
+                        self.send_json({"error": "地址格式不正确，示例：http://192.168.1.10:8188"}, 400); return
+                    nm = str(body.get("name") or "").strip()[:40] or _url_default_name(nu)
+                    hit = next((it for it in book if it["url"] == nu), None)
+                    if hit: hit["name"] = nm
+                    else: book.append({"url": nu, "name": nm})
+                    save_url_book(book)
+                    self.send_json({"ok": True, "comfy_urls": book}); return
+                if action == "remove":
+                    nu = _norm_comfy_url(body.get("comfy_url") or "")
+                    if not nu:
+                        self.send_json({"error": "缺少地址"}, 400); return
+                    if nu == _norm_comfy_url(COMFY):
+                        self.send_json({"error": "当前使用中的地址不能删除，请先切换到其他地址"}, 400); return
+                    book = [it for it in book if it["url"] != nu]
+                    if not book:
+                        book = [{"url": DEFAULT_COMFY, "name": "本机（默认）"}]
+                    save_url_book(book)
+                    self.send_json({"ok": True, "comfy_urls": book}); return
+                if action == "rename":
+                    nu = _norm_comfy_url(body.get("comfy_url") or "")
+                    nm = str(body.get("name") or "").strip()[:40]
+                    if not nu or not nm:
+                        self.send_json({"error": "名字不能为空"}, 400); return
+                    hit = next((it for it in book if it["url"] == nu), None)
+                    if not hit:
+                        self.send_json({"error": "地址库里没有这个地址"}, 404); return
+                    hit["name"] = nm
+                    save_url_book(book)
+                    self.send_json({"ok": True, "comfy_urls": book}); return
+                nu = _norm_comfy_url(body.get("comfy_url") or body.get("url") or "")
+                if not nu:
+                    self.send_json({"error": "地址格式不正确，示例：http://192.168.1.10:8188"}, 400); return
+                st = load_settings(); st["comfy_url"] = nu; save_settings(st)
+                _apply_comfy_url(nu)
+                if not any(it["url"] == nu for it in book):
+                    book.append({"url": nu, "name": _url_default_name(nu)})
+                save_url_book(book, nu)
+                self.send_json({"ok": True, "comfy_url": COMFY, "comfy_urls": book}); return
+            if path == "/api/sync":
+                if body.get("comfy_url"):
+                    nu = _norm_comfy_url(body.get("comfy_url") or "")
+                    if not nu:
+                        self.send_json({"error": "地址格式不正确，示例：http://192.168.1.10:8188"}, 400); return
+                    st = load_settings(); st["comfy_url"] = nu; save_settings(st)
+                    _apply_comfy_url(nu)
+                    book = load_url_book()
+                    if not any(it["url"] == nu for it in book):
+                        book.append({"url": nu, "name": _url_default_name(nu)})
+                    save_url_book(book)
+                try:
+                    res = sync_from_comfy()
+                except Exception as ex:
+                    res = {"ok": False, "error": str(ex), "comfy_url": COMFY}
+                self.send_json(res, 200 if res.get("ok") else 502); return
+            if path == "/api/translate":
+                text = body.get("text") or ""
+                if not str(text).strip():
+                    self.send_json({"error": "没有可翻译的内容"}, 400); return
+                try:
+                    out = translate_text(text, body.get("to") or "zh")
+                    self.send_json({"ok": bool(out.strip()), "text": out, "to": body.get("to") or "zh"}); return
+                except Exception as ex:
+                    self.send_json({"error": "翻译失败：" + str(ex)}, 502); return
+            if path == "/api/generate":
+                res = generate_workflow(body.get("recipe"), body.get("fields", {}),
+                                        disabled=body.get("disabled") or [],
+                                        extra=body.get("extra") or [],
+                                        overrides=body.get("overrides") or {})
+                self.send_json(res); return
+            if path == "/api/run":
+                api = body.get("api")
+                if not api:
+                    self.send_json({"error": "没有可提交的工作流"}, 400); return
+                try:
+                    ensure_ws()
+                    # seed=-1 表示「随机」：ComfyUI 的 KSampler 不允许负数，这里在提交前
+                    # 换成真正的随机种子（每个任务各一次），并把实际用到的种子回传给前端
+                    actual_seeds = {}
+                    for nid, e in api.items():
+                        if isinstance(e, dict) and isinstance(e.get("inputs"), dict) and e["inputs"].get("seed") == -1:
+                            val = random.randint(0, 2**32 - 1)
+                            e["inputs"]["seed"] = val
+                            actual_seeds[str(nid)] = val
+                    r = comfy_post("/prompt", {"prompt": api, "client_id": CLIENT_ID}, 30)
+                    pid = r.get("prompt_id")
+                    if pid:
+                        with PROGRESS_LOCK:
+                            NODE_TYPES[pid] = {str(k): v.get("class_type", "") for k, v in api.items()}
+                            PROGRESS[pid] = {"state": "queued", "value": 0, "max": 0, "pct": 0,
+                                             "node": "", "node_label": "排队中",
+                                             "started_at": time.time(), "updated_at": time.time(), "error": None}
+                    self.send_json({"ok": True, "prompt_id": pid, "seeds": actual_seeds})
+                except urllib.error.HTTPError as ex:
+                    self.send_json({"ok": False, "error": "ComfyUI 拒绝：" + ex.read().decode("utf-8", "replace")[:1500]}, 400)
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": "无法连接 ComfyUI（" + COMFY + "）：" + str(ex)}, 400)
+                return
+            if path == "/api/prompts":
+                db = load_prompts()
+                style = (body.get("style") or "").strip()
+                name = (body.get("name") or "").strip()
+                prompt = body.get("prompt") or ""
+                if not style or not prompt.strip():
+                    self.send_json({"error": "请选择风格并填写提示词"}, 400); return
+                if style not in db["styles"]:
+                    db["styles"].append(style)
+                item = {
+                    "id": body.get("id") or str(uuid.uuid4()),
+                    "style": style,
+                    "name": name or prompt.strip().replace("\n", " ")[:24],
+                    "prompt": prompt,
+                    "negative": body.get("negative") or "",
+                    "recipe": body.get("recipe") or "",
+                    "group": body.get("group") or "",
+                    "created_at": time.strftime("%Y-%m-%d %H:%M"),
+                    "images": norm_prompt_images(body.get("images")),
+                }
+                items = db["items"]
+                idx = next((i for i, x in enumerate(items) if x["id"] == item["id"]), None)
+                if idx is None: items.insert(0, item)
+                else:
+                    if not item["images"]:
+                        item["images"] = items[idx].get("images") or []
+                    items[idx] = item
+                save_prompts(db)
+                self.send_json({"ok": True, "item": item, "styles": db["styles"]}); return
+            if path == "/api/prompts/add_images":
+                db = load_prompts()
+                item = next((x for x in db["items"] if x.get("id") == body.get("id")), None)
+                if not item:
+                    self.send_json({"error": "提示词不存在"}, 404); return
+                item.setdefault("images", [])
+                seen = {im.get("url") for im in item["images"]}
+                for im in norm_prompt_images(body.get("images")):
+                    if im["url"] not in seen:
+                        item["images"].append(im)
+                        seen.add(im["url"])
+                item["images"] = item["images"][:30]
+                save_prompts(db)
+                self.send_json({"ok": True, "item": item}); return
+            if path == "/api/prompts/remove_image":
+                db = load_prompts()
+                item = next((x for x in db["items"] if x.get("id") == body.get("id")), None)
+                if not item:
+                    self.send_json({"error": "提示词不存在"}, 404); return
+                item["images"] = [im for im in (item.get("images") or []) if im.get("url") != body.get("url")]
+                save_prompts(db)
+                self.send_json({"ok": True, "item": item}); return
+            if path == "/api/prompts/delete":
+                db = load_prompts()
+                pid = body.get("id")
+                db["items"] = [x for x in db["items"] if x.get("id") != pid]
+                save_prompts(db)
+                self.send_json({"ok": True}); return
+            if path == "/api/prompts/rename":
+                db = load_prompts()
+                item = next((x for x in db["items"] if x.get("id") == body.get("id")), None)
+                if not item:
+                    self.send_json({"error": "提示词不存在"}, 404); return
+                name = (body.get("name") or "").strip()
+                if not name:
+                    self.send_json({"error": "名字不能为空"}, 400); return
+                item["name"] = name[:60]
+                if "style" in body:
+                    style = (body.get("style") or "").strip()
+                    if style:
+                        item["style"] = style
+                        if style not in db["styles"]: db["styles"].append(style)
+                save_prompts(db)
+                self.send_json({"ok": True, "item": item}); return
+            if path == "/api/open_dir":
+                # 在资源管理器中定位到该记录的输出文件；没有指定文件则打开 ComfyUI output 总目录
+                url = str(body.get("url") or "")
+                if url.startswith("/api/view") or (not is_local_comfy() and url.startswith("/file/output")):
+                    self.send_json({"ok": False, "error": "当前连接的是远程 ComfyUI（" + COMFY + "），输出文件在远端，无法打开本机目录"}, 400); return
+                kind = body.get("kind") or "output"
+                base = {"output": OUTPUT_DIR, "sample": None, "input": INPUT_DIR}.get(kind, OUTPUT_DIR)
+                target = None
+                if url.startswith("/file/"):
+                    rest = url[len("/file/"):]
+                    parts = rest.split("/", 1)
+                    if len(parts) == 2:
+                        b = {"output": OUTPUT_DIR, "input": INPUT_DIR}.get(parts[0])
+                        if b:
+                            target = safe_join(b, urllib.parse.unquote(parts[1]))
+                if target and os.path.isfile(target):
+                    try:
+                        if os.name == "nt":
+                            import subprocess
+                            subprocess.Popen(["explorer", "/select,", target])
+                        elif sys.platform == "darwin":
+                            import subprocess; subprocess.Popen(["open", "-R", target])
+                        else:
+                            import subprocess; subprocess.Popen(["xdg-open", os.path.dirname(target)])
+                        self.send_json({"ok": True, "path": target}); return
+                    except Exception as ex:
+                        self.send_json({"ok": False, "error": str(ex)}, 500); return
+                # 没找到具体文件或没有输出：退而打开输出总目录
+                try:
+                    if os.name == "nt":
+                        os.startfile(OUTPUT_DIR)
+                    elif sys.platform == "darwin":
+                        import subprocess; subprocess.Popen(["open", OUTPUT_DIR])
+                    else:
+                        import subprocess; subprocess.Popen(["xdg-open", OUTPUT_DIR])
+                    self.send_json({"ok": True, "path": OUTPUT_DIR, "note": "记录对应的文件不在 output 中，已打开输出目录"}); return
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500); return
+            if path == "/api/upload":
+                name = os.path.basename(body.get("filename", ""))
+                data = base64.b64decode(body.get("data", ""))
+                if not name or not data:
+                    self.send_json({"error": "缺少文件"}, 400); return
+                if not is_local_comfy():
+                    try:
+                        upload_image_to_remote(name, data)
+                    except Exception as ex:
+                        self.send_json({"error": "上传到远程 ComfyUI 失败：" + str(ex)}, 502); return
+                    self.send_json({"ok": True, "name": name,
+                                    "url": "/api/view?" + urllib.parse.urlencode({"filename": name, "type": "input"})}); return
+                dst = os.path.join(INPUT_DIR, name)
+                open(dst, "wb").write(data)
+                self.send_json({"ok": True, "name": name, "url": "/file/input/" + urllib.parse.quote(name)}); return
+            if path == "/api/save_workflow":
+                name = os.path.basename(body.get("filename", "面板生成.json"))
+                api = body.get("api")
+                ui = body.get("ui")
+                if not ui and api:
+                    try: ui = api_to_ui_wf(api)
+                    except Exception as ex: ui = None
+                payload = ui if ui else api
+                unknown = []
+                if ui:
+                    for n in ui.get("nodes", []):
+                        if n.get("type") not in NODE_PORT_DEFS and n.get("type") not in SKIP_TYPES:
+                            unknown.append(n.get("type"))
+                if not is_local_comfy():
+                    # 远程 ComfyUI：走 userdata 接口保存到远端的 workflows 目录，同时本地缓存一份
+                    try:
+                        save_workflow_to_remote(name, payload)
+                    except Exception as ex:
+                        self.send_json({"error": "保存到远程 ComfyUI 失败：" + str(ex)}, 502); return
+                    try:
+                        os.makedirs(TPL_CACHE_DIR, exist_ok=True)
+                        json.dump(payload, open(os.path.join(TPL_CACHE_DIR, name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                    except Exception:
+                        pass
+                    res = {"ok": True, "remote": True, "path": COMFY + "/userdata/workflows/" + name}
+                    if unknown:
+                        res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
+                    self.send_json(res); return
+                dst = os.path.join(WF_DIR, name)
+                # ComfyUI 前端只能读 node-graph 界面格式；API prompt 单独另存，避免跳转报 setGraph 错
+                json.dump(payload, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                res = {"ok": True, "path": dst}
+                if api and ui:
+                    api_name = os.path.splitext(name)[0] + ".api.json"
+                    json.dump(api, open(os.path.join(WF_DIR, api_name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                    res["api_path"] = api_name
+                if unknown:
+                    res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
+                self.send_json(res); return
+            self.send_json({"error": "not found"}, 404)
+        except Exception as ex:
+            self.send_json({"error": str(ex)}, 500)
+
+# ---------------------------------------------------------------------------
+# 跳转钩子自愈：ComfyUI-Manager 升级会覆盖 popover-helper.js，导致 ?workflow= 失效
+# 每次启动配置台时检查并自动补回（原文件备份为 .comfy_panel_bak）
+# ---------------------------------------------------------------------------
+JUMP_JS  = os.path.join(ROOT, "custom_nodes", "ComfyUI-Manager", "js", "popover-helper.js")
+JUMP_TAG = "/* === comfy_panel_jump: ?workflow= 打开对应流水线 === */"
+JUMP_HOOK = '''/* === comfy_panel_jump: ?workflow= 打开对应流水线 === */
+(function(){
+  try{
+    var q = new URLSearchParams(window.location.search).get('workflow');
+    if(!q) return;
+    var file = decodeURIComponent(q).split('/').pop();
+    var n = 0;
+    var iv = setInterval(async function(){
+      n++;
+      var input = document.getElementById('comfy-file-input');
+      if(!input){ if(n > 120) clearInterval(iv); return; }
+      clearInterval(iv);
+      try{
+        var url = 'http://127.0.0.1:%d/api/workflow_json/' + encodeURIComponent(file);
+        var resp = await fetch(url);
+        if(!resp.ok) throw new Error('HTTP ' + resp.status);
+        var text = await resp.text();
+        var f = new File([text], file, {type:'application/json'});
+        var dt = new DataTransfer();
+        dt.items.add(f);
+        input.files = dt.files;
+        input.dispatchEvent(new Event('change', {bubbles:true}));
+      }catch(err){ console.warn('[comfy_panel_jump]', err); }
+    }, 250);
+  }catch(e){}
+})();
+''' % PORT
+
+def ensure_jump_hook():
+    try:
+        if not os.path.isfile(JUMP_JS): return "未找到 ComfyUI-Manager 前端脚本，跳过"
+        with open(JUMP_JS, encoding="utf-8") as f: s = f.read()
+        if JUMP_TAG in s: return "已就绪"
+        bak = JUMP_JS + ".comfy_panel_bak"
+        if not os.path.isfile(bak): shutil.copyfile(JUMP_JS, bak)
+        with open(JUMP_JS, "a", encoding="utf-8") as f: f.write("\n" + JUMP_HOOK.strip() + "\n")
+        return "已自动补回（升级覆盖后自愈）"
+    except Exception as ex:
+        return "恢复失败: %s" % ex
+
+if __name__ == "__main__":
+    init_comfy_settings()
+    dl_resume_boot()
+    print(f"ComfyUI 配置台已启动: http://{HOST}:{PORT}")
+    print(f"本机访问: http://127.0.0.1:{PORT}/  ·  模型下载页: http://127.0.0.1:{PORT}/?view=dl")
+    print(f"ComfyUI 根目录: {ROOT}")
+    print(f"ComfyUI 地址: {COMFY}")
+    print("流水线跳转钩子: " + ensure_jump_hook())
+    sys.stdout.flush()
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

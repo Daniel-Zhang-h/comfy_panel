@@ -1,0 +1,18 @@
+{
+  "comfy_url": "http://127.0.0.1:8188",
+  "comfy_urls": [
+    {
+      "url": "http://127.0.0.1:8188",
+      "name": "本机（默认）"
+    }
+  ],
+  "hidden_groups": [],
+  "ssh": {
+    "host": "",
+    "user": "",
+    "key_path": "",
+    "remote_dir": "",
+    "port": 22
+  },
+  "models_root": ""
+}

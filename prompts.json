@@ -1,0 +1,170 @@
+{
+  "styles": [
+    "古风写实",
+    "写实人像",
+    "二次元动漫",
+    "国风水墨",
+    "真人转动漫",
+    "动漫转真人",
+    "视频运镜",
+    "自定义"
+  ],
+  "items": [
+    {
+      "id": "2055644d-7aa7-4a80-9810-77efe7601bfe",
+      "style": "二次元动漫",
+      "name": "购物车",
+      "prompt": "1girl,shopping cart,stuffed,sweets,wing hair accessory,stuffed lollipop,searching,thighs,food,blue eyes,holding,holding a plush toy,white thighs,holding_lollipop,solo,blue hair,food,bell,holding ears,holding candy,in the audience,\nhair dress,cat collar,sleeve accessories,cat_ears,stuffed,blusher,bow,vortex lollipop,necktie,shoes,loose socks,long hair,cat tail,tail,hair between eyes,hairpin,:3,jingling bell,blue footwear,closed mouth,blue dress,smile,tiff,leiddy bear,blue bow,sneakers,haimtheme,accessories,heater,hood,box,pastel colors,sitting,cat hood,ruffled dress,double parted bangs,2024,2023,(quasarcake:0.7),best quality,excellent,news,new,2024,very beautiful,interesting,influential image,official art,movie perspective,ultra high definition,8k resolution,sharp focus,delicate details,high-end texture,double exposure,intense shooting,sharp focus,emotion,innovative masterpiece,delicate details,gentle and generous,fashion photography style,(visual impact:1.2),official art,movie perspective,backlit,ethereal atmosphere,delicate details,magical atmosphere,concept art,high detail,absurd art,32k ultra high definition,sharp focus,best quality,outstanding,golden hour,unconventional supreme masterpiece,exquisite details,gentle and elegant,high-end texture,fashion photography,magazine cover style,dynamic_angle,dynamic pose,magazine cover,dynamic_angle,dynamic pose,perspective,semi-transparent,gloss,steam rotation,iridescent texture,appropriate body proportions,(thigh thickness:1),amazing,textured skin,soft,expressive,art,good composition,ultimate aesthetics,(Mei Shan Zhen:0.8),(artist: quasarcake:0.7),(wlop:0.6),(honjou raita, lack, rella, wanke:0.5),excellent,best quality,good quality,new",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-21 16:54",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00134_.png",
+          "name": "ComfyUI_00134_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:55:23"
+        },
+        {
+          "url": "/file/output/ComfyUI_00135_.png",
+          "name": "ComfyUI_00135_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:55:47"
+        },
+        {
+          "url": "/file/output/ComfyUI_00136_.png",
+          "name": "ComfyUI_00136_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:56:13"
+        },
+        {
+          "url": "/file/output/ComfyUI_00137_.png",
+          "name": "ComfyUI_00137_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:56:43"
+        },
+        {
+          "url": "/file/output/illu_lora_t2i_00010_.png",
+          "name": "illu_lora_t2i_00010_.png",
+          "kind": "image",
+          "time": "2026/12/22 13:12:02"
+        }
+      ]
+    },
+    {
+      "id": "a2e9a6b3-54c4-4cb5-b76c-9f9a869fe319",
+      "style": "二次元动漫",
+      "name": "蓝色",
+      "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-21 16:40",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00128_.png",
+          "name": "ComfyUI_00128_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:40:52"
+        },
+        {
+          "url": "/file/output/ComfyUI_00129_.png",
+          "name": "ComfyUI_00129_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:43:36"
+        },
+        {
+          "url": "/file/output/ComfyUI_00130_.png",
+          "name": "ComfyUI_00130_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:50:08"
+        },
+        {
+          "url": "/file/output/ComfyUI_00131_.png",
+          "name": "ComfyUI_00131_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:50:29"
+        },
+        {
+          "url": "/file/output/ComfyUI_00132_.png",
+          "name": "ComfyUI_00132_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:50:43"
+        },
+        {
+          "url": "/file/output/ComfyUI_00133_.png",
+          "name": "ComfyUI_00133_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:51:01"
+        }
+      ]
+    },
+    {
+      "id": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "style": "二次元动漫",
+      "name": "侧脸",
+      "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-21 16:34",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00126_.png",
+          "name": "ComfyUI_00126_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:35:22"
+        },
+        {
+          "url": "/file/output/ComfyUI_00127_.png",
+          "name": "ComfyUI_00127_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:39:16"
+        }
+      ]
+    },
+    {
+      "id": "709f0e75-60be-4035-ae9d-1c3c566ec392",
+      "style": "二次元动漫",
+      "name": "猫耳",
+      "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-21 16:03",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00124_.png",
+          "name": "ComfyUI_00124_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:29:45"
+        },
+        {
+          "url": "/file/output/ComfyUI_00125_.png",
+          "name": "ComfyUI_00125_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:30:34"
+        }
+      ]
+    },
+    {
+      "id": "a698c070-71ee-4feb-aa82-319b6724b2d9",
+      "style": "古风写实",
+      "name": "仙气飘飘",
+      "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+      "negative": "",
+      "recipe": "zimage_gufeng",
+      "group": "grp_zimage",
+      "created_at": "2026-12-21 15:34",
+      "images": [
+        {
+          "url": "/file/output/Z-Image-Turbo_00027_.png",
+          "name": "Z-Image-Turbo_00027_.png",
+          "kind": "image",
+          "time": "2026/12/21 16:32:01"
+        }
+      ]
+    }
+  ]
+}

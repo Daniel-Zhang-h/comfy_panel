@@ -1,0 +1,2815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyUI 配置台</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --soft:#f0f2f6; --line:#e3e6ec;
+  --tx:#1c2230; --tx2:#5d6678; --tx3:#8b93a3;
+  --pri:#3b5bdb; --pri-bg:#edf2ff; --ok:#168a5a; --ok-bg:#e8f7ef;
+  --warn:#c47b00; --warn-bg:#fff5e0; --err:#d13438; --err-bg:#fdecec;
+  --r:10px; --shadow:0 1px 3px rgba(20,30,50,.05);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.topbar{height:56px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:16px;position:sticky;top:0;z-index:20}
+.logo{font-size:16px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
+.logo i{width:9px;height:9px;border-radius:3px;background:var(--pri);display:inline-block}
+.tabs{display:flex;gap:4px;margin-left:18px}
+.tabs button{border:0;background:none;padding:7px 14px;border-radius:7px;color:var(--tx2);font-weight:500}
+.tabs button.on{background:var(--pri-bg);color:var(--pri)}
+.spacer{flex:1}
+.status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx2);background:var(--soft);padding:6px 12px;border-radius:20px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--err)}
+.dot.on{background:var(--ok)}
+.ghost{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:7px;font-size:12px}
+.ghost:hover{background:var(--soft)}
+.wrap{display:flex;align-items:flex-start;min-height:calc(100vh - 56px)}
+.side{width:212px;flex:none;position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;scrollbar-width:thin;background:var(--card);border-right:1px solid var(--line);padding:12px 10px 16px;transition:width .2s ease,padding .2s ease,opacity .18s ease;z-index:10}
+.side-head{display:flex;justify-content:flex-end;margin:-2px 2px 8px}
+.side-hide{border:1px solid var(--line);background:var(--soft);color:var(--tx2);border-radius:6px;height:26px;padding:0 9px;font-size:11px;display:inline-flex;align-items:center;gap:4px}
+.side-hide:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
+.side-btn{border:1px solid var(--line);background:var(--soft);color:var(--tx2);border-radius:7px;width:30px;height:30px;display:grid;place-items:center;font-size:12px;flex:none;padding:0}
+.side-btn:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
+.wrap.side-off .side{width:0;padding-left:0;padding-right:0;border-right:0;opacity:0;visibility:hidden;overflow:hidden}
+.side h4{margin:0 10px 10px;font-size:11px;color:var(--tx3);font-weight:600;letter-spacing:.6px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav button{border:0;background:none;text-align:left;padding:10px 12px;border-radius:8px;display:flex;align-items:center;gap:10px;color:var(--tx2)}
+.nav button:hover{background:var(--soft)}
+.nav button.on{background:var(--pri-bg);color:var(--pri);font-weight:600}
+.nav .ico{width:22px;height:22px;border-radius:6px;background:var(--soft);display:grid;place-items:center;font-size:12px;flex:none}
+.nav button.on .ico{background:var(--pri);color:#fff}
+.nav .cnt{margin-left:auto;font-size:11px;color:var(--tx3)}
+.nav button.on .cnt{color:var(--pri)}
+.nav .cnt.miss{color:var(--warn)}
+.main{flex:1;min-width:0;padding:20px 24px 60px;max-width:1280px}
+.hd{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+.hd h2{margin:0;font-size:20px;font-weight:600}
+.hd p{margin:0;color:var(--tx2);font-size:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h3{margin:0 0 12px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 small{font-weight:400;color:var(--tx3);font-size:11px}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.fld{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fld label{font-size:11px;color:var(--tx2);font-weight:500}
+.fld.grow{flex:1;min-width:220px}
+select,input[type=text],input[type=number],textarea{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:8px 10px;outline:none;width:100%}
+select:focus,input:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-bg)}
+textarea{resize:vertical;line-height:1.6;min-height:92px}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:3px 9px;border-radius:20px;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.miss{background:var(--err-bg);color:var(--err)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.info{background:var(--pri-bg);color:var(--pri)}
+.note{background:var(--pri-bg);border:1px solid #d8e2ff;border-radius:8px;padding:10px 13px;color:#2b428a;font-size:12px;margin-top:12px}
+.alert{background:var(--err-bg);border:1px solid #f6cfd1;border-radius:8px;padding:12px 14px;color:#9b2226;font-size:12px;margin-top:12px}
+.alert b{display:block;margin-bottom:6px;font-size:13px}
+.alert ul{margin:4px 0 0;padding-left:18px}
+.alert li{margin:3px 0}
+.alert .hint{color:#7a4b4d;font-size:11px}
+.mlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:9px;margin-top:12px}
+.mrow{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fbfcfe;min-width:0}
+.mrow.bad{border-color:#f3c4c6;background:#fff8f8}
+.mrow .thumb{width:26px;height:32px;border-radius:4px;background:var(--soft);flex:none;overflow:hidden;display:grid;place-items:center}
+.mrow .thumb img,.mrow .thumb video{width:100%;height:100%;object-fit:contain;display:block}
+.mrow .ico{width:26px;height:32px;border-radius:4px;background:var(--soft);display:grid;place-items:center;font-size:13px;color:var(--tx3);flex:none}
+.mrow .info{min-width:0;flex:1;position:relative;z-index:1}
+.mrow .fn{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .sub{font-size:11px;color:var(--tx3);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mrow .hint{font-size:11px;color:#a04a4a;margin-top:3px;line-height:1.4}
+.mtitle{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--tx2);margin:12px 0 2px}
+.mtitle small{font-weight:400;color:var(--tx3);font-size:11px}
+.mrow.off{opacity:.42;filter:grayscale(1);background:#f0f1f3;border-style:dashed}
+.mrow .mtoggle{flex:none;border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11px;padding:4px 8px;color:var(--tx2);cursor:pointer;white-space:nowrap}
+.mrow .mtoggle:hover{border-color:var(--pri);color:var(--pri)}
+.mrow .mtoggle.on{background:#fff1f1;border-color:#f3c4c6;color:#b02a2e}
+.combo-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 9px;border-radius:6px;background:var(--soft);border:1px solid var(--line);color:var(--tx2);max-width:100%}
+.chip b{font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .x{cursor:pointer;color:#b02a2e;font-weight:700}
+.cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:8px;margin-top:8px}
+.cand{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fbfcfe;min-width:0}
+.cand .ci{min-width:0;flex:1}
+.cand .cn{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cand .cs{font-size:11px;color:var(--tx3);margin-top:2px;line-height:1.45}
+.cand .ver{color:#1a7f4b}
+.cand button{flex:none;font-size:11px;padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer;white-space:nowrap}
+.cand button.add{border-color:#bcd0ff;color:var(--pri);background:var(--pri-bg)}
+.combo-tip{font-size:11px;color:var(--tx3);margin-top:9px;line-height:1.55}
+.freebox{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.free-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:9px;margin-top:8px}
+.freerow{display:flex;flex-direction:column;gap:4px;min-width:0}
+.freerow label{font-size:11px;color:var(--tx2);font-weight:500}
+.freerow select{width:100%;min-width:0}
+.freerow .fhint{font-size:10.5px;color:var(--tx3);line-height:1.4}
+.flora-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:6px;margin-top:7px}
+.flora{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:11px;background:var(--card);cursor:pointer;text-align:left;min-width:0;color:var(--tx)}
+.flora:hover{border-color:var(--pri)}
+.flora.on{border-color:#9db8ff;background:var(--pri-bg);color:var(--pri);font-weight:600}
+.flora span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.flora em{font-style:normal;font-size:9.5px;color:var(--tx3);flex:none}
+.flora.off{opacity:.45;filter:grayscale(1);text-decoration:line-through}
+.flora-tag{font-size:9.5px;padding:1px 5px;border-radius:4px;background:var(--soft);color:var(--tx3);flex:none}
+.flora-tag.warn{background:#fff4e5;color:#a05a00}
+.trbtns{display:inline-flex;gap:4px;margin-left:6px}
+.trbtns button{border:1px solid var(--line);background:var(--card);border-radius:5px;font-size:10.5px;padding:2px 7px;cursor:pointer;color:var(--tx2);font-weight:400}
+.trbtns button:hover{border-color:var(--pri);color:var(--pri)}
+.grid2{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:12px;align-items:start}
+@media(max-width:900px){.side{width:170px}.grid2{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:9px}}
+#jsonView{max-height:360px;min-height:220px}
+#resultBox{max-height:360px;min-height:220px;overflow:auto}
+#resultBox .outimgs{margin-top:0}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.presets button{border:1px solid var(--line);background:var(--soft);padding:4px 10px;border-radius:6px;font-size:11px;color:var(--tx2)}
+.presets button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.act{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.btn{border:0;border-radius:8px;padding:9px 18px;font-weight:600;font-size:13px}
+.btn.pri{background:var(--pri);color:#fff}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.pri:disabled{opacity:.45;cursor:not-allowed}
+.btn.sec{background:var(--soft);color:var(--tx)}
+.btn.sec:hover{background:#e5e9f2}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+pre{background:#1e2433;color:#dfe6f5;border-radius:8px;padding:14px;overflow:auto;max-height:340px;font:11.5px/1.55 Consolas,monospace;margin:0}
+.outimgs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.outitem{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);display:block;width:136px}
+.outitem .sqbox{border-radius:0}
+.outitem .olink{display:block;font-size:10.5px;padding:4px 7px;color:var(--tx2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outitem .olink:hover{color:var(--pri)}
+/* 资产库 */
+.models-mini .card{padding:11px 13px;margin-bottom:10px}
+.models-mini .card h3{font-size:13px;margin-bottom:9px}
+.acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.acard{background:var(--card);border:1px solid var(--line);border-radius:7px;overflow:hidden;box-shadow:var(--shadow)}
+.acard .cover{position:relative;height:92px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.acard .cover img,.acard .cover video{width:100%;height:100%;object-fit:contain;display:block}
+.acard .cover .big{font-size:22px;color:var(--tx3)}
+.acard .specbtn{position:absolute;right:4px;top:4px;z-index:2;border:0;border-radius:4px;padding:2px 5px;font-size:9.5px;background:rgba(20,25,38,.72);color:#fff;cursor:pointer;line-height:1.3}
+.acard .specbtn:hover{background:var(--pri)}
+.acard .body{padding:6px 8px 8px}
+.acard .fn{font-size:10.5px;font-weight:600;word-break:break-all;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.acard .meta{font-size:9.5px;color:var(--tx3);margin-top:3px}
+.acard .tags{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
+.acard .tags .pill{font-size:9.5px;padding:1px 6px}
+.cos{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:13px}
+.co{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.co .t{font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px;justify-content:space-between}
+.co .d{color:var(--tx2);font-size:12px;margin:6px 0 10px}
+.chain{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;margin:8px 0}
+.chain span{background:var(--soft);border:1px solid var(--line);padding:4px 8px;border-radius:6px}
+.chain em{color:var(--tx3);font-style:normal}
+.slots{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.slot{display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 0;color:var(--tx2)}
+.slot .role{width:76px;flex:none;color:var(--tx3)}
+.slot .fn{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recs{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.recs button{border:1px solid var(--line);background:var(--pri-bg);color:var(--pri);border-radius:6px;padding:4px 9px;font-size:11px}
+.recs button:hover{background:var(--pri);color:#fff}
+/* 统一的方形图片框：所有图片展示位共用 */
+.sqbox{position:relative;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--soft);display:grid;place-items:center}
+.sqbox img,.sqbox video{width:100%;height:100%;object-fit:contain;display:block}
+.ipick .iprev{width:96px;height:96px}
+/* 生成记录：Excel sheet 页签 + 方形卡片网格 */
+.sheetbar{display:flex;gap:4px;overflow:auto;padding:5px 6px 0;background:var(--soft);border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;scrollbar-width:thin}
+.sheetbar button{border:0;border-bottom:2px solid transparent;background:transparent;padding:8px 13px;font-size:12px;color:var(--tx2);white-space:nowrap;border-radius:6px 6px 0 0}
+.sheetbar button:hover{background:var(--card)}
+.sheetbar button.on{background:var(--card);color:var(--pri);border-bottom-color:var(--pri);font-weight:600}
+.sheetbar button .n{font-size:10px;color:var(--tx3);margin-left:4px}
+.sheetbar button.on .n{color:var(--pri)}
+.sheetpanel{background:var(--card);border:1px solid var(--line);border-radius:0 0 9px 9px;padding:14px 16px 18px;box-shadow:var(--shadow)}
+.histtools{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.histtools .fld{min-width:150px;width:auto}
+.histtools .fld.grow{flex:1;min-width:180px}
+.histtools select,.histtools input{padding:6px 9px;font-size:12px}
+.hbulk{display:none;align-items:center;gap:8px;background:var(--pri-bg);border:1px solid #d4deff;border-radius:8px;padding:7px 11px;margin-bottom:12px;font-size:12px;color:var(--pri);font-weight:600}
+.hbulk.on{display:flex}
+.hbulk button{margin-left:auto}
+.hbulk button.danger{background:var(--err);color:#fff;border-color:var(--err)}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;min-height:120px;position:relative;user-select:none}
+.hcard{position:relative;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:7px;cursor:grab;transition:box-shadow .12s,border-color .12s}
+.hcard:hover{border-color:#c4cde0;box-shadow:0 4px 14px rgba(20,30,50,.08)}
+.hcard.sel{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-bg)}
+.hcard.dragging{opacity:.45;cursor:grabbing}
+.hcard.drop-before{box-shadow:-4px 0 0 var(--pri)}
+.hcard.drop-after{box-shadow:4px 0 0 var(--pri)}
+.hcard .hcheck{position:absolute;left:13px;top:13px;z-index:2;width:21px;height:21px;border-radius:5px;border:1.5px solid rgba(255,255,255,.9);background:rgba(25,32,48,.5);color:#fff;display:grid;place-items:center;font-size:12px;cursor:pointer}
+.hcard.sel .hcheck{background:var(--pri);border-color:#fff}
+.hcard .hcaption{padding:7px 3px 2px;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard .htitle{display:block;width:100%;margin-top:7px;padding:3px 5px;font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--tx);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard .htitle:focus{outline:none;border-color:var(--pri)}
+.hcard .htitle:hover{border-color:var(--pri);color:var(--pri)}
+.hcard .hsub{font-size:10.5px;color:var(--tx3);padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hcard .hprompt{font-size:10.5px;color:var(--tx2);padding:3px;min-height:30px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.hcard .hacts{display:flex;gap:4px;padding:4px 2px 1px;border-top:1px solid var(--line);margin-top:3px}
+.hcard .hacts button{flex:1;border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:4px 2px;font-size:10.5px;color:var(--tx2)}
+.hcard .hacts button:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
+.hcard .hacts button.del:hover{background:var(--err-bg);border-color:var(--err);color:var(--err)}
+#selRect{position:fixed;z-index:70;display:none;border:1px solid var(--pri);background:rgba(59,91,219,.13);pointer-events:none;border-radius:3px}
+.hist-tip{font-size:11px;color:var(--tx3);margin-top:10px}
+.empty{text-align:center;padding:48px 20px;color:var(--tx3);font-size:13px}
+.toast{position:fixed;right:20px;bottom:20px;background:#1e2433;color:#fff;padding:10px 16px;border-radius:8px;font-size:12px;z-index:50;display:none}
+.preview-img{cursor:zoom-in}
+#hoverBox{position:fixed;z-index:60;pointer-events:none;display:none;width:238px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(20,30,50,.18);padding:6px}
+#hoverBox img,#hoverBox video{width:100%;display:block;border-radius:6px;background:#181a22}
+#hoverBox.wide{width:320px;padding:8px}
+#hoverBox.wide img,#hoverBox.wide video{max-height:46vh;object-fit:contain}
+#hoverBox .cap{font-size:11px;color:var(--tx2);padding:6px 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lightbox{position:fixed;inset:0;z-index:80;background:rgba(15,20,32,.72);display:none;align-items:center;justify-content:center;padding:24px}
+#lightbox .lb{background:var(--card);border-radius:12px;max-width:min(92vw,680px);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+#lightbox .lbimg{display:block;max-width:100%;max-height:76vh;object-fit:contain;background:#181a22}
+#lightbox .lbbar{padding:12px 16px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line)}
+#lightbox .lbt{flex:1;min-width:0}
+#lightbox .lbt .fn{font-weight:600;font-size:13px;word-break:break-all}
+#lightbox .lbt .meta{font-size:11px;color:var(--tx3);margin-top:2px}
+#lightbox button{border:1px solid var(--line);background:var(--soft);border-radius:7px;padding:6px 12px;font-size:12px}
+input[type=file]{display:none}
+.switch{display:flex;align-items:center;gap:8px}
+.switch input{width:auto}
+.seedbox{display:flex;align-items:center;gap:6px}
+.seedbox input{min-width:120px}
+.seed-rnd{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:12px;padding:5px 9px;cursor:pointer;white-space:nowrap;line-height:1.1}
+.seed-rnd:hover{border-color:var(--pri);color:var(--pri)}
+.seed-rnd.on{background:var(--pri-bg);border-color:var(--pri);color:var(--pri);font-weight:600}
+.batchbar{display:flex;gap:6px;align-items:center;margin-left:auto}
+.batchbar label{font-size:11px;color:var(--tx2)}
+.batchbar input{width:56px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px}
+/* 进度条 */
+.pbox{margin-top:14px;border:1px solid var(--line);border-radius:9px;padding:12px 14px;background:#fbfcfe}
+.pbox.done{border-color:#bfe6d2;background:var(--ok-bg)}
+.pbox.err{border-color:#f3c4c6;background:var(--err-bg)}
+.phead{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:8px}
+.phead .pct{font-variant-numeric:tabular-nums;color:var(--pri)}
+.pbox.done .phead .pct{color:var(--ok)}
+.ptrack{height:9px;border-radius:20px;background:#e6eaf2;overflow:hidden}
+.pfill{height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#4c6ef5,#7950f2);transition:width .4s ease}
+.pfill.indet{width:35%;background:linear-gradient(90deg,#4c6ef5,#74c0fc,#4c6ef5);background-size:200% 100%;animation:slide 1.4s linear infinite}
+.pbox.done .pfill{width:100%!important;background:var(--ok)}
+.pbox.err .pfill{background:var(--err)}
+@keyframes slide{0%{background-position:0 0}100%{background-position:200% 0}}
+.pmeta{display:flex;gap:14px;justify-content:space-between;font-size:11px;color:var(--tx3);margin-top:6px}
+/* 输入图预览 */
+.imgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:12px}
+.ipick{border:1px solid var(--line);border-radius:9px;padding:10px;background:#fbfcfe;display:flex;gap:11px;align-items:flex-start}
+.ipick .iprev{width:86px;height:112px;flex:none;border-radius:7px;overflow:hidden;background:var(--soft);display:grid;place-items:center;border:1px solid var(--line);color:var(--tx3);font-size:11px;text-align:center}
+.ipick .iprev img{width:100%;height:100%;object-fit:contain;display:block}
+.ipick .ibody{flex:1;min-width:0}
+.ipick .iline{display:flex;gap:6px;align-items:stretch;position:relative}
+.ipick .iline select.imgsel-native{display:none}
+.ipick .idim{font-size:11px;color:var(--tx3);margin-top:6px;word-break:break-all}
+.ipick .ilbl{font-size:11px;color:var(--tx2);font-weight:600;margin-bottom:5px}
+/* 自定义图片下拉：小缩略图 + 文件名 */
+.imgdd{position:relative;flex:1;min-width:0}
+.imgdd-btn{width:100%;height:36px;display:flex;align-items:center;gap:8px;padding:3px 8px 3px 4px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--tx);cursor:pointer;text-align:left;font-size:12px}
+.imgdd-btn:hover,.imgdd-btn.open{border-color:var(--pri)}
+.imgdd-thumb{width:28px;height:28px;flex:none;border-radius:5px;overflow:hidden;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;color:var(--tx3);font-size:12px}
+.imgdd-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.imgdd-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imgdd-ar{color:var(--tx3);font-size:11px;flex:none}
+.imgdd-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:55;max-height:280px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 30px rgba(20,30,50,.18);padding:4px}
+.imgdd-menu.open{display:block}
+.imgdd-item{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:6px;cursor:pointer;font-size:12px}
+.imgdd-item:hover{background:var(--soft)}
+.imgdd-item.on{background:var(--pri-bg);color:var(--pri);font-weight:600}
+.imgdd-item .mini{width:34px;height:34px;flex:none;border-radius:5px;overflow:hidden;background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;color:var(--tx3);font-size:11px}
+.imgdd-item .mini img{width:100%;height:100%;object-fit:cover;display:block}
+.imgdd-item .itxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imgdd-item .ck{color:var(--pri);font-size:12px;flex:none}
+/* 提示词库工具条 & 保存弹窗 */
+.ptools{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:10px}
+.ptools .fld{min-width:230px}
+.modal{position:fixed;inset:0;z-index:90;background:rgba(15,20,32,.55);display:none;align-items:center;justify-content:center;padding:20px}
+.modal .mbox{background:var(--card);border-radius:12px;width:min(94vw,460px);padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.modal h3{margin:0 0 14px;font-size:15px}
+.modal .mact{display:flex;gap:9px;justify-content:flex-end;margin-top:16px}
+.pitem{border:1px solid var(--line);border-radius:9px;padding:11px 13px;background:var(--card)}
+.pitem .pt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pitem .pt b{font-size:13px}
+.pitem .pp{font-size:11.5px;color:var(--tx2);margin-top:6px;white-space:pre-wrap;word-break:break-word;max-height:80px;overflow:auto}
+.pitem .pn{font-size:11px;color:var(--tx3);margin-top:4px}
+.pitem .pa{display:flex;gap:6px;margin-top:8px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+/* 提示词对应的出图预览：默认展示 2 张，右上角可单张删除 */
+.pimgs{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:9px}
+.pimgs .lbl{font-size:11px;color:var(--tx3);margin-right:2px}
+.pthumb{position:relative;width:64px;flex:none}
+.pthumb .sqbox{border-radius:6px;border:1px solid var(--line)}
+.pimg-del{position:absolute;right:2px;top:2px;z-index:3;width:18px;height:18px;border-radius:50%;border:0;background:rgba(20,25,38,.72);color:#fff;font-size:12px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
+.pimg-del:hover{background:var(--err)}
+.pmore{border:1px dashed var(--pri);background:var(--pri-bg);color:var(--pri);border-radius:6px;padding:6px 9px;font-size:11px;cursor:pointer}
+.pmore:hover{background:var(--pri);color:#fff}
+#promptImgModal .mbox{width:min(94vw,780px);max-height:88vh;display:flex;flex-direction:column}
+#promptImgModal .pimgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;overflow:auto;padding:2px 2px 6px}
+#promptImgModal .pcap{font-size:11px;color:var(--tx2);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.connbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:12px;box-shadow:var(--shadow)}
+.connbar label{font-size:12px;font-weight:600;color:var(--tx2);white-space:nowrap}
+.connbar input{flex:1;min-width:220px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg,#f7f8fb);font-size:12px;color:var(--tx)}
+.connbar input:focus{outline:none;border-color:var(--pri)}
+.connbar .synctip{font-size:11px;color:var(--tx3);white-space:nowrap}
+.connbar .btn{white-space:nowrap;padding:7px 12px;font-size:12px}
+.urldd{position:relative;flex:1;min-width:280px;display:flex;gap:6px}
+.urldd input{flex:1;min-width:0}
+.urldd-menu{position:absolute;top:calc(100% + 5px);left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px rgba(20,30,50,.14);z-index:80;padding:6px;max-height:300px;overflow:auto;display:none}
+.urldd-menu.open{display:block}
+.urldd-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12px}
+.urldd-item:hover{background:var(--soft)}
+.urldd-item.on{background:var(--pri-bg)}
+.urldd-item .un{font-weight:600;color:var(--tx);white-space:nowrap;flex:none}
+.urldd-item .uu{color:var(--tx3);font-size:11px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urldd-item .uact{flex:none;border:0;background:transparent;color:var(--tx3);cursor:pointer;font-size:12px;padding:2px 4px;border-radius:4px}
+.urldd-item .uact:hover{background:var(--soft);color:var(--tx)}
+.urldd-item .uact.del:hover{color:var(--err);background:var(--err-bg)}
+.urldd-foot{border-top:1px dashed var(--line);margin-top:4px;padding-top:5px;display:flex;gap:6px}
+.urldd-foot .ghost{font-size:12px;padding:5px 9px}
+.statusdd{position:relative}
+.statusdd .status{cursor:pointer;border:1px solid transparent;font-family:inherit;max-width:430px}
+.statusdd .status:hover{border-color:var(--line);background:var(--card);box-shadow:var(--shadow)}
+.status .stxt{max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status .scaret{font-size:10px;color:var(--tx3);margin-left:1px}
+.statusmenu{left:auto;right:0;width:430px;max-width:88vw}
+.urldd-add{display:flex;gap:6px}
+.urldd-add input{flex:1;min-width:0;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:12px;color:var(--tx)}
+.urldd-add input:focus{outline:none;border-color:var(--pri)}
+.urldd-add .btn{padding:6px 10px;font-size:12px;white-space:nowrap}
+.utip{font-size:11px;color:var(--tx3);line-height:1.5}
+.gbtnbar{display:flex;gap:6px}
+.gbtnbar .btn{padding:7px 10px;font-size:12px;white-space:nowrap}
+/* ===== 模型下载页 ===== */
+.dlcfg{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.dlcfg .fld{min-width:120px}
+.dlcfg .fhint,.dlres .fhint,.rec-item .fhint,.dlgroup-h .fhint{font-size:11px;color:var(--tx3);font-weight:400}
+.dlchk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2);margin-top:8px;cursor:pointer}
+.dlchk input{width:auto}
+.dlparse{display:flex;gap:8px}
+.dlparse input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:12px;color:var(--tx)}
+.dlparse input:focus{outline:none;border-color:var(--pri)}
+.dlres{margin-top:11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:11px 12px}
+.dlres-title{font-size:13px;font-weight:700;display:flex;gap:7px;align-items:center;flex-wrap:wrap;word-break:break-all}
+.dlres-meta{font-size:11.5px;color:var(--tx2);margin-top:4px}
+.dlres-desc{font-size:11.5px;color:var(--tx3);margin-top:4px;line-height:1.6}
+.dlres-fields{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.dlres-fields .fld{min-width:170px}
+.dlres-fields .fld.grow{flex:1}
+.dlcand{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
+.dlpick{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--bg)}
+.dlpick .dlpick-row{display:flex;gap:8px;align-items:center;font-size:12px;padding:5px 6px;border-radius:6px}
+.dlpick .dlpick-row:hover{background:var(--card)}
+.dlpick .dlpick-row .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.dltask{border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:8px;background:var(--bg)}
+.dlhead{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap}
+.dlhead b{word-break:break-all}
+.dlhead .spd{color:var(--pri);font-size:11.5px;font-weight:600}
+.dlhead .sz{color:var(--tx3);font-size:11.5px;margin-left:auto}
+.dlprog{position:relative;height:14px;border-radius:7px;background:var(--soft);overflow:hidden;margin-top:7px}
+.dlprog i{display:block;height:100%;background:linear-gradient(90deg,#5b7cfa,#3b5bdb);border-radius:7px;transition:width .4s}
+.dlprog.ok i{background:#168a5a}
+.dlprog.err i{background:#d13438}
+.dlprog.pause i{background:#c47b00}
+.dlprog span{position:absolute;inset:0;text-align:center;font-size:10px;line-height:14px;color:var(--tx2);font-weight:600}
+.dlerr{font-size:11.5px;color:var(--err);margin-top:5px;line-height:1.5}
+.dlup{font-size:11.5px;color:var(--tx2);margin-top:5px}
+.dlacts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.dlacts .ghost{font-size:11.5px;padding:4px 9px}
+.recgroup h4{font-size:12px;color:var(--tx2);margin:12px 0 6px}
+.rec-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:var(--bg)}
+.rec-main{flex:1;min-width:0}
+.rec-title{font-size:12.5px;font-weight:650;display:flex;gap:7px;align-items:center;flex-wrap:wrap;word-break:break-all}
+.rec-desc{font-size:11.5px;color:var(--tx2);margin-top:3px;line-height:1.5}
+.rec-item .btn{flex:none;padding:6px 11px;font-size:12px}
+.dlgroup{margin-top:8px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.dlgroup-h{display:flex;gap:8px;align-items:baseline;padding:6px 10px;background:var(--bg);font-size:12px}
+.dlgroups{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.dlgroups .dlgroup{margin-top:0}
+.dlfiles{max-height:220px;overflow:auto}
+.dlfile{display:flex;gap:8px;align-items:center;padding:5px 10px;border-top:1px dashed var(--line);font-size:12px}
+.dlfile span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlfile em{font-style:normal;color:var(--tx3);font-size:11px}
+.dlfile .ghost{font-size:11px;padding:2px 7px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button id="sideToggleBtn" class="side-btn" onclick="toggleSide()" title="向左隐藏 / 展开左侧菜单">◀</button>
+  <div class="logo"><i></i>ComfyUI 配置台</div>
+  <div class="tabs">
+    <button id="tab-work" class="on" onclick="setView('work')">配置与运行</button>
+    <button id="tab-asset" onclick="setView('asset')">资产展示</button>
+    <button id="tab-dl" onclick="setView('dl')">⤓ 模型下载</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="statusdd" id="statusDD">
+    <button type="button" class="status" id="statusBtn" onclick="toggleUrlDD(event)" title="点击切换 ComfyUI 地址（切换后自动同步模型）">
+      <span id="dot" class="dot"></span><span id="statusText" class="stxt">检测中…</span><span class="scaret">▾</span>
+    </button>
+    <div class="urldd-menu statusmenu" id="statusDDMenu"></div>
+  </div>
+  <button class="ghost" onclick="syncComfy()" title="从当前 ComfyUI 接口重新拉取模型与工作流，并更新本地缓存">⟳ 同步模型</button>
+  <button class="ghost" onclick="jumpToComfy()" title="打开当前 ComfyUI 并载入当前配方对应的流水线">↗ ComfyUI</button>
+</div>
+
+<div class="wrap">
+  <aside class="side">
+    <div class="side-head"><button type="button" class="side-hide" onclick="toggleSide()" title="向左隐藏左侧菜单">◀ 隐藏菜单</button></div>
+    <h4>功能类型</h4>
+    <div id="nav" class="nav"></div>
+    <h4 style="margin-top:22px">快捷</h4>
+    <div class="nav">
+      <button data-tab="samples" onclick="setView('asset','samples')"><span class="ico">▣</span>效果样例库</button>
+      <button data-tab="prompts" onclick="setView('asset','prompts')"><span class="ico">✎</span>提示词库</button>
+      <button data-tab="models" onclick="setView('asset','models')"><span class="ico">▦</span>模型清单</button>
+      <button data-tab="combos" onclick="setView('asset','combos')"><span class="ico">◇</span>组件组合图谱</button>
+      <button data-tab="history" onclick="setView('asset','history')"><span class="ico">◷</span>生成记录</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <section id="view-work">
+      <div class="hd"><h2 id="catTitle">文生图</h2><p id="catSub"></p></div>
+
+      <div class="card">
+        <h3>① 选择模型组 <small>同一组里的模型是配套使用的，下拉切换</small></h3>
+        <div class="row">
+          <div class="fld grow"><label>模型组</label><select id="groupSel" onchange="groupId=this.value;onGroupChange()"></select></div>
+          <div class="fld grow"><label>具体配方 / 模板</label><select id="recipeSel" onchange="onRecipeChange()"></select></div>
+          <div class="fld" style="flex:none"><label>模型组操作</label>
+            <div class="gbtnbar">
+              <button type="button" class="btn sec" onclick="saveCurrentAsGroup()" title="把当前页面的模型配置（主干/VAE/编码器覆盖、LoRA 禁用与追加）保存为一个模型组，可在下拉里直接选回">＋ 保存当前配置</button>
+              <button type="button" class="btn sec" id="groupRenameBtn" onclick="renameCurrentGroup()" title="修改当前模型组的名字">✎ 改名</button>
+              <button type="button" class="btn sec" id="groupDelBtn" onclick="deleteCurrentGroup()" title="删除当前模型组（自定义组直接移除；内置组从下拉隐藏，可随时恢复）">删除</button>
+              <button type="button" class="btn sec" id="groupRestoreBtn" onclick="restoreHiddenGroups()" title="恢复被删除（隐藏）的内置模型组" style="display:none">↺ 恢复隐藏组</button>
+            </div>
+          </div>
+        </div>
+        <div id="groupDesc" class="note" style="display:none"></div>
+        <div id="modelCheck"></div>
+        <div id="comboBox"></div>
+        <div id="freeModelsBox"></div>
+        <div id="missingAlert"></div>
+      </div>
+
+      <div id="cfgCard" class="card">
+        <h3>② 填写生成配置 <small id="speedTag"></small></h3>
+        <div id="sampleBox"></div>
+        <div id="form"></div>
+        <div class="act">
+          <button class="btn sec" onclick="genJSON()">生成工作流 JSON</button>
+          <button class="btn pri" id="runBtn" onclick="runWorkflow()">生成并运行</button>
+          <button class="btn sec" onclick="downloadJSON()">下载 JSON</button>
+          <button class="btn sec" onclick="saveToComfy()">保存到工作流目录</button>
+          <div class="batchbar" title="批量生成：沿用当前种子连续出图；随机 x 个：每个都用 -1 随机种子">
+            <label>数量</label><input type="number" id="batchN" value="4" min="1" max="50" step="1">
+            <button type="button" class="btn sec" style="padding:6px 11px;font-size:12px" id="batchRunBtn" onclick="runWorkflow(true)">生成 ×N</button>
+            <button type="button" class="btn sec" style="padding:6px 11px;font-size:12px" id="batchRndBtn" onclick="runWorkflowRandom()">🎲 随机 ×N</button>
+          </div>
+          <label class="pill info" id="jobMsg">等待操作</label>
+        </div>
+        <div id="progressBox" class="pbox" style="display:none">
+          <div class="phead"><span id="pState">准备中…</span><span class="pct" id="pPct">0%</span></div>
+          <div class="ptrack"><div id="pFill" class="pfill indet"></div></div>
+          <div class="pmeta"><span id="pNode"></span><span id="pTime"></span></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3>③ 生成的工作流 JSON <small>ComfyUI API prompt 格式，可直接提交</small>
+            <button type="button" class="ghost" style="margin-left:auto;padding:3px 9px;font-size:11px" onclick="jumpToComfy()" title="打开本机 ComfyUI 并自动载入当前配方对应的流水线">↗ 跳转对应流水线</button>
+          </h3>
+          <pre id="jsonView">选择配方并点「生成工作流 JSON」…</pre>
+        </div>
+        <div class="card">
+          <h3>④ 运行结果</h3>
+          <div id="resultBox" class="empty">尚未运行。点击「生成并运行」调用本机 ComfyUI。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-asset" style="display:none">
+      <div class="hd"><h2>资产展示</h2><p>本机已装模型、组件组合方式、每次生成的配置快照</p></div>
+      <div class="tabs" style="margin:0 0 16px 0">
+        <button id="atab-samples" class="on" onclick="setAssetTab('samples')">效果样例库</button>
+        <button id="atab-prompts" onclick="setAssetTab('prompts')">提示词库</button>
+        <button id="atab-models" onclick="setAssetTab('models')">模型资产</button>
+        <button id="atab-combos" onclick="setAssetTab('combos')">组件组合图谱</button>
+        <button id="atab-history" onclick="setAssetTab('history')">生成记录</button>
+      </div>
+      <div id="assetContent"></div>
+    </section>
+
+    <section id="view-dl" style="display:none">
+      <div class="hd"><h2>模型下载</h2><p>粘贴模型链接自动识别类型并归入对应模型目录；下载到本地后可经 SSH 上传到远端 ComfyUI</p></div>
+
+      <div class="card">
+        <h3>⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small></h3>
+        <div class="dlcfg">
+          <div class="fld" style="flex:2;min-width:260px"><label>ComfyUI 项目位置</label><input id="dlProjectRoot" type="text" placeholder="C://soft//ComfyUI-aki-v3//ComfyUI" spellcheck="false"></div>
+          <div class="fld" style="flex:2;min-width:260px"><label>models 目录 <span class="fhint">留空 = 项目位置\models</span></label><input id="dlModelsRoot" type="text" placeholder="留空则用 项目位置\models" spellcheck="false"></div>
+          <div class="fld" style="flex:none"><label>&nbsp;</label><div style="display:flex;gap:6px"><button class="btn pri" onclick="dlSaveCfg()">保存位置</button><button class="btn sec" onclick="dlOpenDir({})" title="在资源管理器中打开本地 models 下载目录">📂 打开下载目录</button></div></div>
+        </div>
+        <label class="dlchk"><input type="checkbox" id="dlMirror"> HuggingFace 下载走 hf-mirror.com 镜像加速（国内推荐）</label>
+        <div class="mtitle" style="margin-top:14px">SSH 远端上传 <small>上传到 远端 models 目录 / 类型目录 / 文件名（自动建目录，先传 .part 再改名）</small></div>
+        <div class="dlcfg">
+          <div class="fld" style="flex:2;min-width:170px"><label>主机 Host</label><input id="dlSshHost" placeholder="192.168.1.10 或域名" spellcheck="false"></div>
+          <div class="fld" style="width:88px;flex:none"><label>端口</label><input id="dlSshPort" type="number" placeholder="22"></div>
+          <div class="fld" style="flex:1;min-width:120px"><label>用户名</label><input id="dlSshUser" placeholder="root" spellcheck="false"></div>
+          <div class="fld" style="flex:1;min-width:150px"><label>密码 <span class="fhint" id="dlSshPwHint"></span></label><input id="dlSshPass" type="password" placeholder="留空=沿用已保存" autocomplete="new-password"></div>
+          <div class="fld" style="flex:2;min-width:200px"><label>私钥路径（可选，密钥登录）</label><input id="dlSshKey" placeholder="C://Users//you//.ssh//id_ed25519" spellcheck="false"></div>
+          <div class="fld" style="flex:2;min-width:220px"><label>远端 models 目录</label><input id="dlSshDir" placeholder="/root/ComfyUI/models 或 ~/ComfyUI/models" spellcheck="false"></div>
+          <div class="fld" style="flex:none"><label>&nbsp;</label><div style="display:flex;gap:6px"><button class="btn sec" onclick="dlSaveSsh()">保存 SSH</button><button class="btn sec" onclick="dlTestSsh()">测试连接</button></div></div>
+        </div>
+        <div class="combo-tip">密码只保存在本机 <code>comfy_panel/settings.json</code>，页面不回显；留空表示沿用已保存的密码。远端上传依赖 paramiko（SFTP）。</div>
+      </div>
+
+      <div class="card">
+        <h3>① 粘贴模型下载链接 <small>支持 HuggingFace 文件/仓库页、Civitai 模型页或下载链、任意模型直链</small></h3>
+        <div class="dlparse">
+          <input id="dlUrlInput" type="text" placeholder="https://huggingface.co/.../resolve/main/xxx.safetensors 或 https://civitai.com/models/12345?modelVersionId=67890" spellcheck="false" onkeydown="if(event.key==='Enter')dlParse()">
+          <button class="btn pri" id="dlParseBtn" onclick="dlParse()">解析链接</button>
+        </div>
+        <div id="dlParseResult"></div>
+      </div>
+
+      <div class="card">
+        <h3>② 下载任务 <small id="dlTaskSummary"></small></h3>
+        <div id="dlTasksBox"><div class="combo-tip">暂无下载任务</div></div>
+      </div>
+
+      <div class="card">
+        <h3>推荐模型 <small id="dlRecMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlLoadRec(true)">⟳ 刷新推荐</button></h3>
+        <div id="dlRecBox"><div class="combo-tip">加载中…</div></div>
+      </div>
+
+      <div class="card">
+        <h3>已有模型 <small id="dlInstalledMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlOpenDir({})" title="打开本地 models 下载根目录">📂 打开本地目录</button><button class="btn sec" onclick="dlLoad(true)">⟳ 刷新已装列表</button></h3>
+        <div id="dlInstalledBox"></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="hoverBox"><img alt=""><video id="hbVid" muted loop autoplay playsinline style="display:none"></video><div class="cap"></div></div>
+<div id="selRect"></div>
+<div id="lightbox" onclick="if(event.target===this)closeLB()">
+  <div class="lb">
+    <img class="lbimg" id="lbImg" alt="效果预览">
+    <video class="lbimg" id="lbVid" controls autoplay loop style="display:none"></video>
+    <div class="lbbar">
+      <div class="lbt"><div class="fn" id="lbName"></div><div class="meta" id="lbMeta"></div></div>
+      <button onclick="closeLB()">关闭 (Esc)</button>
+    </div>
+  </div>
+</div>
+<div id="promptModal" class="modal" onclick="if(event.target===this)closePromptSave()">
+  <div class="mbox">
+    <h3>保存提示词 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 先选风格，再保存</small></h3>
+    <div class="row">
+      <div class="fld grow"><label>① 选择风格 <span style="color:var(--err)">*</span></label>
+        <select id="pmStyle" onchange="if(this.value==='自定义')document.getElementById('pmCustom').style.display='';else document.getElementById('pmCustom').style.display='none'"></select></div>
+      <div class="fld grow" id="pmCustom" style="display:none"><label>自定义风格名</label><input type="text" id="pmStyleCustom" placeholder="例如：赛博古风"></div>
+    </div>
+    <div class="fld" style="margin-top:11px"><label>② 给它起个名字</label><input type="text" id="pmName" placeholder="例如：白衣仙山 · 晨雾逆光"></div>
+    <div class="note" style="margin-top:11px;max-height:130px;overflow:auto;white-space:pre-wrap"><b>当前正面提示词</b><br><span id="pmPreview"></span></div>
+    <div id="pmImgAttach" style="margin-top:11px"></div>
+    <div class="mact">
+      <button class="btn sec" onclick="closePromptSave()">取消</button>
+      <button class="btn pri" onclick="confirmPromptSave()">保存到提示词库</button>
+    </div>
+  </div>
+</div>
+<div id="promptImgModal" class="modal" onclick="if(event.target===this)closePromptImagesModal()">
+  <div class="mbox">
+    <h3 id="pimTitle">提示词对应的出图 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 点图放大，右上角 × 删除单张</small></h3>
+    <div id="pimGrid" class="pimgGrid"></div>
+    <div class="mact"><button class="btn sec" onclick="closePromptImagesModal()">关闭</button></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+let D = null, cat = 't2i', groupId = null, recipeId = null, lastAPI = null, lastUI = null, assetTab = 'samples', pollTimer = null, sampleIdx = 0;
+let disabledKeys = new Set(), extraNames = [];   // 模型禁用（置灰）与追加组合
+let modelOverrides = { main:'', vae:'', clip:'', clip_vision:'' };  // 自由组合：覆盖主干 / VAE / 文本编码器 / CLIP Vision
+let freeMainInfo = '';                            // 自由组合：原配方主干加载器类型提示
+let seedRandom = false, seedLast = null;          // 种子随机开关 / 上一轮实际使用的种子
+let batchInfo = null;                             // { total, done, results:[], errors:[] } 批量排队记录
+const ARCH_LABEL = {zimage:'Z-Image 架构', sdxl_illustrious:'SDXL Illustrious 架构', sd15:'SD1.5 架构',
+  wan21:'Wan2.1 视频', wan22:'Wan2.2 视频', wan:'Wan 文本编码', any:'通用辅助件'};
+const archLabel = a => ARCH_LABEL[a] || a;
+const CM = () => (D?.combos?.models) || {};
+const recipeModelKeys = rid => (D?.combos?.recipe_models||{})[rid] || [];
+let promptsDB = {styles:[],items:[]}, jobStartAt = 0, lastPct = 0, activePromptId = null, lastOutputs = [];
+const ICONS = {image:'▣',swap:'⇄',play:'▶',film:'▤',spark:'✦',layers:'▥',sliders:'⚙'};
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const G = id => (D?.groups||[]).find(g=>g.id===id);
+const R = id => (D?.recipes||[]).find(r=>r.id===id);
+const samplesOfRecipe = id => (D?.samples?.by_recipe||{})[id] || [];
+const samplesOfGroup  = id => (D?.samples?.by_group||{})[id] || [];
+function sampleForModel(dir,name){
+  const gs = (D.groups||[]).filter(g=>g.models.some(m=>m[0]===dir && m[1]===name));
+  for(const g of gs){
+    const s = samplesOfGroup(g.id).find(x=>x.kind==='image') || samplesOfGroup(g.id)[0];
+    if(s) return s;
+  }
+  return null;
+}
+function sampleMedia(s, cls, style){
+  if(!s) return '';
+  const attr = `data-src="${s.url}" data-kind="${s.kind}" data-title="${esc(s.caption||s.name)}" data-meta="${esc((s.exact?'实测出图':'同风格参考')+' · '+s.name)}"`;
+  return s.kind==='video'
+    ? `<video class="${cls||''} preview-img" src="${s.url}" style="${style||''}" muted loop autoplay playsinline ${attr}></video>`
+    : `<img class="${cls||''} preview-img" src="${s.url}" style="${style||''}" ${attr}>`;
+}
+/* 统一图片配置：方形框 + 悬浮放大 + 点击灯箱 */
+function mediaTag(url, o={}){
+  const kind = o.kind || 'image';
+  const t = esc(o.title || o.name || ''), m = esc(o.meta || o.name || '');
+  const attr = `class="preview-img" src="${url}" data-src="${url}" data-kind="${kind}" data-title="${t}" data-meta="${m}"${o.lazy?' loading="lazy"':''}`;
+  return kind === 'video'
+    ? `<video ${attr} muted loop autoplay playsinline></video>`
+    : `<img ${attr} alt="${t}">`;
+}
+function sqSample(s){ return s ? `<div class="sqbox">${sampleMedia(s,'','width:100%;height:100%')}</div>` : ''; }
+function sqMedia(url, o){ return `<div class="sqbox">${mediaTag(url,o)}</div>`; }
+const toast = m => { const t=document.getElementById('toast'); t.textContent=m; t.style.display='block'; setTimeout(()=>t.style.display='none',2600); };
+
+function syncQuickNav(){
+  const inAsset = document.getElementById('view-asset').style.display !== 'none';
+  document.querySelectorAll('.nav button[data-tab]').forEach(b=>b.classList.toggle('on', inAsset && b.dataset.tab===assetTab));
+}
+function setView(v, tab){
+  const vd = document.getElementById('view-dl');
+  if(v === 'dl' && !vd) v = 'work';
+  document.getElementById('view-work').style.display = v==='work'?'':'none';
+  document.getElementById('view-asset').style.display = v==='asset'?'':'none';
+  if(vd) vd.style.display = v==='dl'?'':'none';
+  document.getElementById('tab-work').classList.toggle('on',v==='work');
+  document.getElementById('tab-asset').classList.toggle('on',v==='asset');
+  const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
+  if(v==='work' && recipeId) renderGroupInfo();
+  if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
+  if(v==='dl') dlLoad(true);
+  if(D) renderNav();
+  syncQuickNav();
+  savePageState();
+}
+
+async function loadBootstrap(notify){
+  try{
+    D = await (await fetch('/api/bootstrap')).json();
+    await loadPrompts();
+    await syncHistoryFromServer();
+    restorePageState();
+    syncConnUI();
+    dlInitBadge();
+    if(notify) toast('模型与工作流已刷新');
+  }catch(e){ toast('加载失败：'+e.message); }
+}
+function syncConnUI(){
+  const u = (D && (D.comfy_url || D.comfy)) || '';
+  const st = (D && D.status) || {};
+  const host = String(u).replace(/^https?:\/\//,'') || '127.0.0.1:8188';
+  const txt = st.online ? ('ComfyUI 已连接 · ' + (st.device || 'GPU')) : ('ComfyUI 未启动 · ' + host);
+  const dot = document.getElementById('dot'); if(dot) dot.className = 'dot' + (st.online ? ' on' : '');
+  const stx = document.getElementById('statusText'); if(stx) stx.textContent = txt;
+  const btn = document.getElementById('statusBtn');
+  if(btn) btn.title = '当前地址：' + u + '\n点击切换 ComfyUI 地址（切换后自动同步模型与工作流）';
+  renderUrlDD();
+}
+/* ---------- 右上角：ComfyUI 地址库下拉（切换自动同步） ---------- */
+function urlBook(){
+  if(!D) return [];
+  if(!Array.isArray(D.comfy_urls)) D.comfy_urls = [];
+  return D.comfy_urls;
+}
+function escAttr(v){ return String(v==null?'':v).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function renderUrlDD(){
+  const m = document.getElementById('statusDDMenu'); if(!m) return;
+  const cur = ((D && (D.comfy_url || D.comfy)) || '').trim();
+  const items = urlBook().map(it=>{
+    const on = it.url === cur;
+    return `<div class="urldd-item ${on?'on':''}" onclick="pickSavedUrl('${escAttr(it.url)}')" title="切换到 ${esc(it.url)} 并自动同步">
+      <span class="un">${esc(it.name)}</span><span class="uu">${esc(it.url)}</span>
+      ${on?'<span class="pill ok">当前</span>':`<button type="button" class="uact" title="改名" onclick="event.stopPropagation();renameSavedUrl('${escAttr(it.url)}')">✎</button><button type="button" class="uact del" title="从地址库移除" onclick="event.stopPropagation();removeSavedUrl('${escAttr(it.url)}')">✕</button>`}
+    </div>`;
+  }).join('');
+  const synced = (D && D.synced_at) ? ('上次同步：' + esc(D.synced_at) + (D.sync_url && D.sync_url !== cur ? '（缓存来自 ' + esc(D.sync_url) + '）' : '')) : '尚未同步';
+  m.innerHTML = (items || '<div class="combo-tip" style="padding:8px">地址库为空</div>') +
+    `<div class="urldd-foot" style="flex-direction:column;align-items:stretch;gap:6px">
+      <div class="urldd-add">
+        <input id="newComfyUrl" placeholder="新地址，如 http://192.168.1.10:8188" spellcheck="false" autocomplete="off" onclick="event.stopPropagation()" onkeydown="if(event.key==='Enter'){event.preventDefault();addAndSwitchUrl();}">
+        <button type="button" class="btn pri" onclick="event.stopPropagation();addAndSwitchUrl()">添加并同步</button>
+      </div>
+      <div class="utip">点击任一地址即切换，并自动从接口同步模型与工作流<br>${synced}</div>
+    </div>`;
+}
+function openUrlDD(){ renderUrlDD(); const m=document.getElementById('statusDDMenu'); if(m) m.classList.add('open'); }
+function closeUrlDD(){ const m=document.getElementById('statusDDMenu'); if(m) m.classList.remove('open'); }
+function toggleUrlDD(ev){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  const m=document.getElementById('statusDDMenu'); if(!m) return;
+  if(m.classList.contains('open')) closeUrlDD(); else openUrlDD();
+}
+async function pickSavedUrl(u){
+  closeUrlDD();
+  const cur = ((D && (D.comfy_url || D.comfy)) || '').trim();
+  if(u === cur){ toast('当前已是该地址'); return; }
+  await syncComfy(u);
+}
+async function addAndSwitchUrl(){
+  const inp = document.getElementById('newComfyUrl');
+  const u = (inp ? inp.value : '').trim();
+  if(!u){ toast('请先填写 ComfyUI 地址，例如 http://192.168.1.10:8188'); return; }
+  closeUrlDD();
+  await syncComfy(u);
+}
+async function removeSavedUrl(u){
+  try{
+    const r=await (await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'remove',comfy_url:u})})).json();
+    if(!r.ok){ toast(r.error||'删除失败'); return; }
+    if(D) D.comfy_urls = r.comfy_urls;
+    renderUrlDD();
+    toast('已从地址库移除');
+  }catch(e){ toast(e.message); }
+}
+async function renameSavedUrl(u){
+  const it=urlBook().find(x=>x.url===u); if(!it) return;
+  const nm=prompt('给这个地址起个名字（下次下拉直接显示）：', it.name);
+  if(nm==null) return;
+  const name=nm.trim(); if(!name){ toast('名字不能为空'); return; }
+  try{
+    const r=await (await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'rename',comfy_url:u,name})})).json();
+    if(!r.ok){ toast(r.error||'改名失败'); return; }
+    if(D) D.comfy_urls = r.comfy_urls;
+    renderUrlDD();
+    toast('已改名为「'+name+'」');
+  }catch(e){ toast(e.message); }
+}
+async function syncComfy(newUrl){
+  const u = ((typeof newUrl === 'string' ? newUrl : '') || '').trim() || (D && (D.comfy_url || D.comfy)) || '';
+  const btn = document.getElementById('syncBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '⟳ 同步中…'; }
+  try{
+    toast('正在切换并同步：' + u);
+    const r = await (await fetch('/api/sync', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(u ? {comfy_url: u} : {})})).json();
+    if(!r.ok){ toast('同步失败：' + (r.error || r.system_error || '无法连接 ComfyUI')); }
+    await loadBootstrap(false);
+    if(r.ok){ toast('已切换并同步：' + r.models_count + ' 个模型 · ' + r.workflows_fetched + ' 个工作流模板'); }
+  }catch(e){ toast('同步失败：' + e.message); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = '⟳ 同步模型'; } }
+}
+
+function groupsForCat(c){ return (D?.groups||[]).filter(g=>(g.categories||[g.category]).includes(c)); }
+function groupState(g){
+  const miss = g.models.filter(m=>!hasModel(m[0],m[1]));
+  return {miss, ok: g.models.length-miss.length, ready: miss.length===0};
+}
+function hasModel(dir,name){ return (D?.models?.[dir]||[]).some(m=>m.name===name); }
+function modelInfo(dir,name){ return (D?.models?.[dir]||[]).find(m=>m.name===name); }
+
+function renderNav(){
+  const el = document.getElementById('nav');
+  const inWork = document.getElementById('view-work').style.display !== 'none';
+  el.innerHTML = (D?.categories||[]).map(c=>{
+    const gs = groupsForCat(c.id);
+    const ready = gs.filter(g=>groupState(g).ready && g.recipes.length).length;
+    const miss = gs.some(g=>groupState(g).miss.length && !groupState(g).ready);
+    return `<button class="${c.id===cat&&inWork?'on':''}" onclick="pickCat('${c.id}')">
+      <span class="ico">${ICONS[c.icon]||'•'}</span><span>${c.name}</span>
+      <span class="cnt ${miss&&!ready?'miss':''}">${ready?ready+' 组可用':(miss?'待下载':'—')}</span></button>`;
+  }).join('');
+}
+
+function pickCat(c){
+  cat = c; groupId = null; recipeId = null;
+  const cobj = D.categories.find(x=>x.id===c);
+  document.getElementById('catTitle').textContent = cobj.name;
+  document.getElementById('catSub').textContent = cobj.sub;
+  setView('work');
+  const gs = groupsForCat(c);
+  groupId = gs[0]?.id || null;
+  onGroupChange();
+  savePageState();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function renderGroupSel(){
+  const gs = groupsForCat(cat);
+  if(!gs.some(x=>x.id===groupId)) groupId = gs[0]?.id || null;
+  document.getElementById('groupSel').innerHTML = gs.map(x=>{
+    const s = groupState(x);
+    const flag = x.recipes.length===0 ? ' · 待下载' : (s.ready?' · 齐全':` · 缺${s.miss.length}`);
+    return `<option value="${x.id}" ${x.id===groupId?'selected':''}>${esc(x.name)}${flag}${x.custom?' [自定义]':''}</option>`;
+  }).join('');
+  const g = G(groupId);
+  const rb = document.getElementById('groupRenameBtn'), db = document.getElementById('groupDelBtn');
+  if(rb) rb.style.display = g ? '' : 'none';
+  if(db) db.style.display = g ? '' : 'none';
+  const hb = document.getElementById('groupRestoreBtn');
+  if(hb) hb.style.display = (Array.isArray(D?.hidden_groups) && D.hidden_groups.length) ? '' : 'none';
+}
+function applyGroupSnapshot(g){
+  // 自定义模型组：套用保存时的自由组合（覆盖 / 禁用 / 追加 / 配方）
+  if(!g || !g.custom || !g.snapshot) return;
+  const sn = g.snapshot || {};
+  const sel = document.getElementById('recipeSel');
+  if(sn.recipe && sn.recipe !== recipeId && R(sn.recipe) && sel &&
+     [...(sel.options||[])].some(o=>o.value===sn.recipe)){
+    sel.value = sn.recipe; onRecipeChange();
+  }
+  modelOverrides = {main:'',vae:'',clip:'',clip_vision:''};
+  for(const k of ['main','vae','clip','clip_vision'])
+    if(sn.overrides && sn.overrides[k]) modelOverrides[k] = sn.overrides[k];
+  disabledKeys = new Set(Array.isArray(sn.disabled) ? sn.disabled : []);
+  extraNames = Array.isArray(sn.extra) ? sn.extra.slice() : [];
+  pruneModelSelection();
+  lastAPI = null;
+  renderGroupInfo();
+}
+function onGroupChange(){
+  renderGroupSel();
+  const selG = G(groupId);
+  if(!selG){ document.getElementById('recipeSel').innerHTML='<option value="">（暂无模型组）</option>'; recipeId=null; return; }
+  const rs = selG.recipes.map(id=>R(id)).filter(Boolean)
+    .filter(r=>r.category===cat || (r.categories||[]).includes(cat));
+  document.getElementById('recipeSel').innerHTML = rs.length
+    ? rs.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('')
+    : '<option value="">（装好模型后解锁配方）</option>';
+  recipeId = rs[0]?.id || null;
+  pruneModelSelection();
+  renderGroupInfo();
+  if(recipeId) onRecipeChange();
+  else { document.getElementById('cfgCard').style.display='none'; document.getElementById('missingAlert').innerHTML=''; document.getElementById('modelCheck').innerHTML=''; }
+  applyGroupSnapshot(selG);
+  savePageState();
+}
+/* ---------- 自定义模型组：保存当前配置 / 改名 / 删除 ---------- */
+async function saveCurrentAsGroup(){
+  const r = R(recipeId);
+  if(!r){ toast('当前没有可保存的配方'); return; }
+  const g0 = G(groupId);
+  const def = ((g0 ? g0.name + ' · ' : '') + r.name).slice(0, 40);
+  const nm = prompt('保存为模型组 — 起个名字（会出现在「模型组」下拉里）：', def);
+  if(nm == null) return;
+  const name = nm.trim(); if(!name){ toast('名字不能为空'); return; }
+  const overrides = {};
+  for(const k of ['main','vae','clip','clip_vision']) if(modelOverrides[k]) overrides[k] = modelOverrides[k];
+  try{
+    toast('正在保存模型组…');
+    const res = await (await fetch('/api/groups/save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({name, category: cat, recipe: recipeId,
+        overrides, disabled: [...disabledKeys], extra: extraNames})})).json();
+    if(!res.ok){ toast(res.error || '保存失败'); return; }
+    D.groups = res.groups;
+    if(Array.isArray(res.hidden_groups)) D.hidden_groups = res.hidden_groups;
+    groupId = res.group.id;
+    renderGroupSel();
+    savePageState();
+    const n = (res.group.snapshot?.disabled?.length||0) + (res.group.snapshot?.extra?.length||0) + Object.keys(overrides).length;
+    toast('已保存模型组「' + name + '」' + (n ? '（含 '+n+' 项模型改动）' : '') + '，可在「模型组」下拉里选择');
+  }catch(e){ toast('保存失败：' + e.message); }
+}
+async function renameCurrentGroup(){
+  const g = G(groupId); if(!g){ toast('当前没有选中模型组'); return; }
+  const nm = prompt('修改模型组名称：', g.name);
+  if(nm == null) return;
+  const name = nm.trim(); if(!name){ toast('名字不能为空'); return; }
+  try{
+    const res = await (await fetch('/api/groups/rename',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id: g.id, name})})).json();
+    if(!res.ok){ toast(res.error || '改名失败'); return; }
+    D.groups = res.groups;
+    renderGroupSel();
+    renderGroupInfo();
+    savePageState();
+    toast('已改名为「' + name + '」');
+  }catch(e){ toast('改名失败：' + e.message); }
+}
+async function deleteCurrentGroup(){
+  const g = G(groupId); if(!g) return;
+  const msg = g.custom
+    ? ('删除自定义模型组「' + g.name + '」？（不会删除任何模型文件）')
+    : ('删除内置模型组「' + g.name + '」？它只会从「模型组」下拉里隐藏，之后可用「↺ 恢复隐藏组」找回。');
+  if(!confirm(msg)) return;
+  try{
+    const res = await (await fetch('/api/groups/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id: g.id})})).json();
+    if(!res.ok){ toast(res.error || '删除失败'); return; }
+    D.groups = res.groups;
+    if(Array.isArray(res.hidden_groups)) D.hidden_groups = res.hidden_groups;
+    groupId = null;
+    onGroupChange();
+    toast(g.custom ? '已删除自定义模型组「' + g.name + '」' : '已从下拉删除内置模型组「' + g.name + '」，可点「↺ 恢复隐藏组」找回');
+  }catch(e){ toast('删除失败：' + e.message); }
+}
+async function restoreHiddenGroups(){
+  try{
+    const res = await (await fetch('/api/groups/restore_hidden',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
+    if(!res.ok){ toast(res.error || '恢复失败'); return; }
+    D.groups = res.groups;
+    D.hidden_groups = Array.isArray(res.hidden_groups) ? res.hidden_groups : [];
+    renderGroupSel();
+    savePageState();
+    toast('已恢复隐藏的内置模型组');
+  }catch(e){ toast('恢复失败：' + e.message); }
+}
+
+function inferMainArch(rid){
+  const cm = CM(), keys = recipeModelKeys(rid);
+  for(const k of keys){ const m = cm[k]; if(m && (m.dir==='checkpoints'||m.dir==='unet'||m.dir==='diffusion_models')) return m.arch; }
+  return null;
+}
+function compatibility(mainArch, targetArch){
+  if(!mainArch || !targetArch) return true;
+  if(mainArch==='any' || targetArch==='any') return true;
+  if(mainArch===targetArch) return true;
+  const wan = new Set(['wan','wan21','wan22']);
+  return wan.has(mainArch) && wan.has(targetArch);
+}
+function pruneModelSelection(){
+  // 切换配方后，清掉不再属于当前配方的禁用项；追加项放开为任意已装 LoRA（不再按架构拦截）
+  const keys = new Set(recipeModelKeys(recipeId));
+  for(const k of [...disabledKeys]) if(!keys.has(k)) disabledKeys.delete(k);
+  extraNames = extraNames.filter(n=>{
+    const m = Object.values(CM()).find(x=>x.name===n);
+    if(!m || !m.installed || !m.addable) return false;
+    if(keys.has(m.dir+'/'+n)) return false;          // 当前配方已带
+    return true;
+  });
+  const cm = CM();
+  for(const role of Object.keys(modelOverrides)){
+    const k = modelOverrides[role];
+    if(k && !(cm[k] && cm[k].installed)) modelOverrides[role] = '';
+  }
+}
+
+function renderGroupInfo(){
+  const g = G(groupId); if(!g) return;
+  const s = groupState(g);
+  const desc = document.getElementById('groupDesc');
+  desc.style.display=''; desc.textContent = g.desc;
+  const inRecipe = new Set(recipeModelKeys(recipeId));
+  const rows = g.models.map(m=>modelRow(m,s.miss.some(x=>x[0]===m[0]&&x[1]===m[1]),false,inRecipe.has(m[0]+'/'+m[1])));
+  const opts = (g.optional||[]).map(m=>modelRow(m,!hasModel(m[0],m[1]),true,inRecipe.has(m[0]+'/'+m[1])));
+  document.getElementById('modelCheck').innerHTML =
+    `<div class="mtitle">本组模型 <small>点右侧「禁用」可把该模型置灰，不参与当前工作流（仅 LoRA 支持旁路）</small></div>` +
+    `<div class="mlist">${rows.join('')}${opts.join('')}</div>`;
+  renderComboBox();
+  renderFreeModels();
+  const ma = document.getElementById('missingAlert');
+  if(s.miss.length){
+    ma.innerHTML = `<div class="alert"><b>⚠ 本组还缺 ${s.miss.length} 个模型，下载安装后点右上角「刷新模型」即可解锁</b><ul>
+      ${s.miss.map(m=>`<li><span class="pill miss">缺</span> <b>${m[2]}</b> · <code>${esc(m[1])}</code><div class="hint">下载：${esc(m[3])}　→ 放入 <code>ComfyUI/models/${m[0]}</code></div></li>`).join('')}
+      </ul></div>`;
+  } else ma.innerHTML = `<div class="note">✓ 本组模型已全部就位${g.recipes.length?'，可以直接生成并运行':''}</div>`;
+}
+
+function modelRow(m, bad, optional, inRecipe){
+  const [dir,name,role,hint] = m;
+  const info = modelInfo(dir,name);
+  const key = dir+'/'+name;
+  const cm = CM()[key];
+  const canBypass = !bad && cm && cm.bypassable;
+  const off = disabledKeys.has(key);
+  const st = bad ? (optional?'未装可选':'<span class="pill miss">缺失</span>') : '<span class="pill ok">已装</span>';
+  const sm = sampleForModel(dir,name);
+  const thumb = sm
+    ? `<div class="thumb">${sampleMedia(sm,'','width:100%;height:100%;object-fit:contain')}</div>`
+    : `<div class="ico">${dir==='vae'?'▣':dir==='clip_vision'?'◉':dir==='loras'?'✦':'◈'}</div>`;
+  const toggle = canBypass
+    ? `<button type="button" class="mtoggle ${off?'on':''}" onclick="toggleModel('${esc(key).replace(/'/g,"\\'")}')" title="${off?'点击恢复启用':'点击禁用（置灰），生成时不接入该模型'}">${off?'已禁用 ↺':'禁用'}</button>`
+    : '';
+  const note = canBypass ? (off ? `<span class="pill miss">已置灰 · 本次不接入</span>` : `<span class="pill info">可禁用旁路</span>`) : '';
+  return `<div class="mrow ${bad?'bad':''} ${off?'off':''}">${thumb}<div class="info">
+    <div class="fn" title="${esc(name)}">${esc(name)}</div>
+    <div class="sub">${st}<span>${role}</span>${info?`<span>${info.size}</span>`:''}<span>${dir}</span>${note}</div>
+    ${bad?`<div class="hint">${esc(hint)}</div>`:''}
+  </div>${toggle}</div>`;
+}
+
+function toggleModel(key){
+  if(disabledKeys.has(key)) disabledKeys.delete(key);
+  else disabledKeys.add(key);
+  renderGroupInfo();
+  lastAPI = null; document.getElementById('jsonView').textContent = '模型选择已变化，点击「生成工作流 JSON」刷新';
+  savePageState();
+}
+
+function addCombo(name){
+  if(!extraNames.includes(name)) extraNames.push(name);
+  renderComboBox();
+  lastAPI = null; document.getElementById('jsonView').textContent = '已追加模型，点击「生成工作流 JSON」刷新';
+  savePageState();
+}
+function removeCombo(name){
+  extraNames = extraNames.filter(n=>n!==name);
+  renderComboBox();
+  lastAPI = null; document.getElementById('jsonView').textContent = '已移除追加模型，点击「生成工作流 JSON」刷新';
+  savePageState();
+}
+function disableAllLoRA(){
+  for(const k of recipeModelKeys(recipeId)) if(CM()[k]?.bypassable) disabledKeys.add(k);
+  renderGroupInfo(); lastAPI = null;
+  document.getElementById('jsonView').textContent = '已置灰全部 LoRA，点击「生成工作流 JSON」刷新';
+  savePageState();
+}
+function restoreModels(){
+  disabledKeys.clear(); extraNames = [];
+  renderGroupInfo(); lastAPI = null;
+  document.getElementById('jsonView').textContent = '已恢复默认模型组合，点击「生成工作流 JSON」刷新';
+  savePageState();
+}
+
+function effectiveMainArch(rid){
+  const cm = CM();
+  if(modelOverrides.main && cm[modelOverrides.main]) return cm[modelOverrides.main].arch;
+  return inferMainArch(rid);
+}
+function renderComboBox(){
+  const el = document.getElementById('comboBox'); if(!el) return;
+  const cm = CM(), rid = recipeId;
+  if(!rid){ el.innerHTML = ''; return; }
+  const inRecipe = recipeModelKeys(rid);
+  const mainArch = effectiveMainArch(rid);
+  // 当前实际接入的模型
+  const chips = inRecipe.map(k=>{
+    const m = cm[k]; if(!m) return '';
+    const off = disabledKeys.has(k);
+    return `<span class="chip" style="${off?'opacity:.5;text-decoration:line-through':''}"><b title="${esc(m.name)}">${esc(m.name)}</b><em style="font-style:normal;color:var(--tx3)">${esc(archLabel(m.arch))}</em>${m.bypassable?`<span class="x" title="${off?'恢复启用':'禁用置灰'}" onclick="toggleModel('${esc(k).replace(/'/g,"\\'")}')">${off?'↺':'✕'}</span>`:''}</span>`;
+  }).join('');
+  const extraChips = extraNames.map(n=>`<span class="chip" style="border-color:#bcd0ff;background:var(--pri-bg)"><b title="${esc(n)}">+ ${esc(n)}</b><span class="x" onclick="removeCombo('${esc(n).replace(/'/g,"\\'")}')">✕</span></span>`).join('');
+  // 候选：放开选择所有已装 LoRA（架构不同标提醒，不再拦截）
+  const cands = Object.values(cm).filter(m=>{
+    if(!m.installed || !m.addable) return false;
+    if(inRecipe.includes(m.dir+'/'+m.name)) return false;
+    if(extraNames.includes(m.name)) return false;
+    return true;
+  }).map(m=>{
+    const ver = (m.verified||[]).find(v=>inRecipe.includes(v.with));
+    const mis = mainArch && !compatibility(mainArch, m.arch);
+    return `<div class="cand"><div class="ci"><div class="cn" title="${esc(m.name)}">${esc(m.name)}</div>
+      <div class="cs">${esc(archLabel(m.arch))}${ver?` · <span class="ver">✓ 曾与当前配方共现</span>`:''}${mis?' · <span style="color:#a05a00">⚠ 架构不同仍可追加</span>':''}</div></div>
+      <button type="button" class="add" onclick="addCombo('${esc(m.name).replace(/'/g,"\\'")}')">+ 追加</button></div>`;
+  }).join('');
+  const tips = ['追加/禁用只影响随后「生成工作流 JSON」与「生成并运行」，不会改动原始模板文件。'];
+  el.innerHTML = `<div class="mtitle" style="margin-top:14px">模型组合（LoRA） <small>主干 ${mainArch?esc(archLabel(mainArch)):'未知'} · 已放开全部已装 LoRA，可自由叠加</small>
+      <button type="button" class="ghost" onclick="disableAllLoRA()" style="margin-left:auto">一键关掉本配方 LoRA</button>
+      <button type="button" class="ghost" onclick="restoreModels()">恢复默认</button></div>
+    <div class="chips">${chips || '<span class="chip">当前配方未解析到模型引用</span>'}${extraChips}</div>
+    ${cands ? `<div class="cands">${cands}</div>` : `<div class="combo-tip">暂无可追加的已装 LoRA。</div>`}
+    <div class="combo-tip">${tips.map(esc).join('<br>')}</div>`;
+}
+
+/* ---------------- 全部模型 · 自由组合（参考 SD WebUI：任选主干 / VAE / 编码器 + 任意 LoRA） ---------------- */
+const FREE_MAIN_DIRS = ['checkpoints','diffusion_models','unet'];
+const FREE_ROLES = [
+  ['main','主干底模（Checkpoint / UNet）', FREE_MAIN_DIRS],
+  ['vae','VAE 解码', ['vae']],
+  ['clip','文本编码器 CLIP', ['text_encoders']],
+  ['clip_vision','CLIP Vision', ['clip_vision']],
+];
+function setOverride(role, val){
+  modelOverrides[role] = val || '';
+  lastAPI = null;
+  const jv=document.getElementById('jsonView'); if(jv) jv.textContent='模型选择已变化，点击「生成工作流 JSON」刷新';
+  renderGroupInfo();
+  savePageState();
+  if(val){
+    const m=CM()[val];
+    toast('已把「'+({main:'主干',vae:'VAE',clip:'文本编码器',clip_vision:'CLIP Vision'}[role])+'」改为：'+(m?.name||val));
+  } else toast('已恢复该角色跟随配方默认模型');
+}
+function resetFreeOverrides(){
+  modelOverrides={main:'',vae:'',clip:'',clip_vision:''};
+  lastAPI=null;
+  renderGroupInfo(); savePageState(); toast('已恢复跟随配方默认模型');
+}
+function toggleFreeLora(name){
+  if(extraNames.includes(name)) removeCombo(name); else addCombo(name);
+}
+function renderFreeModels(){
+  const el = document.getElementById('freeModelsBox'); if(!el) return;
+  const cm = CM(), rid = recipeId;
+  if(!rid || !D){ el.innerHTML=''; return; }
+  const mods = D.models || {};
+  const curMainKeys = recipeModelKeys(rid);
+  const curMainMeta = curMainKeys.map(k=>cm[k]).find(m=>m && FREE_MAIN_DIRS.includes(m.dir));
+  const mainArch = effectiveMainArch(rid);
+  const optsFor = (dirs) => {
+    let h='';
+    for(const d of dirs){
+      const items = (mods[d]||[]).filter(x=>x.name);
+      if(!items.length) continue;
+      h += `<optgroup label="${esc(d)}">` + items.map(it=>{
+        const key = d+'/'+it.name, m = cm[key];
+        return `<option value="${esc(key)}">${esc(it.name)}${m?` · ${esc(archLabel(m.arch))}`:''} (${esc(it.size||'')})</option>`;
+      }).join('') + '</optgroup>';
+    }
+    return h;
+  };
+  const rows = FREE_ROLES.map(([role,label,dirs])=>{
+    const val = modelOverrides[role] || '';
+    const opts = optsFor(dirs);
+    if(!opts) return '';
+    const cur = role==='main'
+      ? (curMainMeta ? `配方默认：${curMainMeta.name}（${archLabel(curMainMeta.arch)}）` : '配方默认主干未知')
+      : ({vae:'配方默认：使用工作流自带的 VAE 加载器', clip:'配方默认：使用工作流自带的文本编码器', clip_vision:'配方默认：使用工作流自带的 CLIP Vision'}[role]||'配方默认');
+    const sel = val ? cm[val] : null;
+    return `<div class="freerow"><label>${label}</label>
+      <select onchange="setOverride('${role}', this.value)" title="从全部已安装模型中选择">
+        <option value="">${esc(cur)}</option>${opts}
+      </select>
+      <div class="fhint">${sel?('当前覆盖为：'+esc(archLabel(sel.arch))+(compatibility(mainArch,sel.arch)?'':' · ⚠ 与主干架构不同')):''}</div>
+    </div>`;
+  }).join('');
+  // 全部已装 LoRA（点击叠加/取消）
+  const loras = (mods.loras||[]).filter(x=>x.name).map(it=>{
+    const key='loras/'+it.name, m=cm[key];
+    const inRecipe = curMainKeys.includes(key), byPass = !!(m&&m.bypassable);
+    const added = extraNames.includes(it.name);
+    const off = inRecipe && byPass && disabledKeys.has(key);
+    const mis = m && mainArch && !compatibility(mainArch, m.arch);
+    return `<button type="button" class="flora ${added?'on':''} ${off?'off':''}" title="${esc(it.name)}${inRecipe?'（配方自带，可在上方禁用）':''}"
+        onclick="${inRecipe ? (byPass?`toggleModel('${esc(key).replace(/'/g,"\\'")}')`:'') : `toggleFreeLora('${esc(it.name).replace(/'/g,"\\'")}')`}">
+      <span>${inRecipe?'● ':'○ '}${esc(it.name.replace(/\.safetensors$/i,''))}</span>
+      ${inRecipe?`<i class="flora-tag">${off?'已禁用':'配方自带'}</i>`:(mis?`<i class="flora-tag warn">架构不同</i>`:`<i class="flora-tag">${esc(archLabel(m?.arch||''))}</i>`)}
+    </button>`;
+  }).join('');
+  const ovCount = Object.values(modelOverrides).filter(Boolean).length;
+  el.innerHTML = `<div class="freebox">
+    <div class="mtitle">全部模型 · 自由组合 <small>放开选择：主干 / VAE / 文本编码器 / CLIP Vision 任选已装模型，LoRA 任意叠加</small>
+      ${ovCount?`<button type="button" class="ghost" onclick="resetFreeOverrides()" style="margin-left:auto">清除覆盖（${ovCount}）</button>`:''}</div>
+    <div class="free-grid">${rows}</div>
+    <div class="mtitle" style="margin-top:12px">LoRA 叠加 <small>点击即加入/移除；配方自带 LoRA 点一下可禁用旁路</small>
+      <span style="margin-left:auto;font-weight:400;font-size:11px;color:var(--tx3)">已叠加 ${extraNames.length} 个</span></div>
+    <div class="flora-grid">${loras || '<span class="combo-tip">loras 目录里没有已安装的 LoRA</span>'}</div>
+    <div class="combo-tip">自由组合只影响随后「生成工作流 JSON」与「生成并运行」，不会改动原始模板文件。切换配方时会清空覆盖并回到新配方的默认模型。</div>
+  </div>`;
+}
+
+function onRecipeChange(){
+  recipeId = document.getElementById('recipeSel').value || null;
+  const r = R(recipeId); if(!r) return;
+  // 切换配方时清空自由组合覆盖（主干/VAE/编码器），回到新配方默认
+  modelOverrides = {main:'',vae:'',clip:'',clip_vision:''};
+  document.getElementById('cfgCard').style.display='';
+  document.getElementById('speedTag').textContent = '· '+r.speed+' · '+r.workflow;
+  sampleIdx = 0; renderSampleBox(r);
+  const d = r.defaults;
+  const f = r.fields;
+  let html = '';
+  if(f.image || f.ref_image || f.start_image) html += imageRow(r,d,f);
+  if(f.prompt) html += '<div id="promptTools">' + promptToolsBar(r) + '</div>' +
+    fld('正面提示词','textarea','prompt',d.prompt||'', '描述画面内容 / 动作 / 风格');
+  if(f.negative) html += fld('负面提示词','textarea','negative',d.negative||'', '排除肢体畸变、双人、字幕等');
+  if(f.width && f.height) html += sizeRow(r,d);
+  let nums = '';
+  const numDefs = [
+    ['seed','种子','int'],['steps','采样步数','int'],['cfg','CFG','float'],
+    ['denoise','重绘幅度 denoise','float'],['length','帧数','int'],
+    ['lora','LoRA 强度','float'],['ip_weight','参考图 / IPAdapter 强度','float']
+  ];
+  for(const [k,label,typ] of numDefs){
+    if(!f[k]) continue;
+    if(k==='seed'){
+      nums += `<div class="fld" style="min-width:240px"><label>${label} <span id="seedState" style="font-weight:400;font-size:11px;color:var(--tx3)"></span></label>
+        <div class="seedbox">
+          <input type="number" id="f_seed" value="${d[k]??''}" step="1" oninput="onSeedInput()">
+          <button type="button" class="seed-rnd ${seedRandom?'on':''}" id="seedRndBtn" onclick="toggleSeedRandom()" title="随机模式：每次生成都用 -1（ComfyUI 每次重新随机）；关闭后沿用上一次的种子">🎲 随机${seedRandom?'':''}</button>
+        </div></div>`;
+      continue;
+    }
+    nums += `<div class="fld" style="min-width:110px"><label>${label}</label><input type="number" id="f_${k}" value="${d[k]??''}" step="${typ==='int'?1:0.05}"></div>`;
+  }
+  if(f.switch) nums += `<div class="fld"><label>合并开关</label><div class="switch"><input type="checkbox" id="f_switch" ${d.switch?'checked':''}><span>勾选 = 真人转动漫，取消 = 动漫转真人</span></div></div>`;
+  if(nums) html += `<div class="row" style="margin-top:12px">${nums}</div>`;
+  html += `<div class="note" style="margin-top:12px">${esc(r.note)}</div>`;
+  document.getElementById('form').innerHTML = html;
+  if(seedRandom){ const se=document.getElementById('f_seed'); if(se) se.value = -1; }
+  syncSeedUI();
+  refreshAllInputPreviews();
+  updateRatio();
+  if(r.size_presets) bindPresets(r);
+  document.getElementById('jobMsg').textContent = '等待操作';
+  document.getElementById('progressBox').style.display='none';
+  document.getElementById('resultBox').className='empty';
+  document.getElementById('resultBox').textContent='尚未运行。点击「生成并运行」调用本机 ComfyUI。';
+  lastOutputs = []; batchInfo = null;
+  renderGroupInfo();   // 当前配方的模型组合随配方变化，需刷新
+  savePageState();
+}
+
+function renderSampleBox(r){
+  const arr = samplesOfRecipe(r.id), el = document.getElementById('sampleBox');
+  if(!arr.length){ el.innerHTML='<div class="note" style="margin-bottom:12px">暂无该配方的实际出图样例，点「生成并运行」后结果会显示在下方并记入生成记录。</div>'; return; }
+  const idx = Math.min(sampleIdx, arr.length-1), s = arr[idx];
+  el.innerHTML = `<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:9px;padding:10px;margin-bottom:14px">
+    <div style="width:160px;flex:none">${sqSample(s)}</div>
+    <div style="flex:1;min-width:190px">
+      <div style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap">效果预览 · ${esc(s.caption)}
+        <span class="pill ${s.exact?'ok':'warn'}">${s.exact?'实测出图':'同风格参考'}</span></div>
+      <div style="font-size:11px;color:var(--tx3);margin:5px 0 9px">${esc(s.name)} · 悬停放大 / 点击查看大图${arr.length>1?' · 点下方切换':''}</div>
+      ${arr.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap">${arr.map((x,i)=>`<button type="button" class="ghost" style="padding:3px 9px;font-size:11px;${i===idx?'border-color:var(--pri);color:var(--pri);font-weight:600':''}" onclick="switchSample('${r.id}',${i})">${i+1}. ${esc(x.caption.slice(0,12))}</button>`).join('')}</div>`:''}
+      ${s.fields?`<button type="button" class="btn sec" style="margin-top:9px;padding:5px 10px;font-size:11px" onclick="applyFields(samplesOfRecipe('${r.id}')[${idx}].fields);toast('已套用「${esc(s.caption)}」的完整配置与提示词')">套用此样例的完整配置与提示词</button>`:''}
+    </div></div>`;
+}
+function switchSample(rid,i){ sampleIdx=i; renderSampleBox(R(rid)); }
+function fld(label,typ,key,val,ph){
+  if(typ==='textarea'){
+    const tr = (key==='prompt'||key==='negative')
+      ? `<span class="trbtns"><button type="button" onclick="translateField('${key}','zh')" title="把当前内容翻译成中文">英→中</button><button type="button" onclick="translateField('${key}','en')" title="把当前内容翻译成英文">中→英</button></span>` : '';
+    return `<div class="fld" style="margin-top:10px"><label>${label} <span style="color:var(--tx3)">· ${ph||''}</span>${tr}</label><textarea id="f_${key}">${esc(val)}</textarea></div>`;
+  }
+  return `<div class="fld"><label>${label}</label><input id="f_${key}" value="${esc(val)}" placeholder="${esc(ph||'')}"></div>`;
+}
+let translating = false;
+async function translateField(key, to){
+  const el = document.getElementById('f_'+key); if(!el) return;
+  const text = (el.value||'').trim();
+  if(!text){ toast('请先填写要翻译的内容'); return; }
+  if(translating){ toast('正在翻译，请稍候…'); return; }
+  translating = true;
+  toast(to==='zh' ? '正在英译中…' : '正在中译英…');
+  try{
+    const r = await (await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text, to})})).json();
+    if(r.error || !r.ok){ toast('翻译失败：'+(r.error||'没有返回结果')); return; }
+    el.value = r.text;
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+    toast(to==='zh' ? '已翻译为中文' : '已翻译为英文');
+  }catch(e){ toast('翻译失败：'+e.message); }
+  finally{ translating = false; }
+}
+function sizeRow(r,d){
+  const pres = (r.size_presets||[]).map(([w,h,lb])=>`<button type="button" class="${d.width==w&&d.height==h?'on':''}" onclick="applySize(${w},${h},this)">${lb} <small style="opacity:.7">${w}×${h}</small></button>`).join('');
+  return `<div style="margin-top:12px"><label style="font-size:11px;color:var(--tx2);font-weight:500">输出尺寸 <span id="ratioTag" style="color:var(--pri);font-weight:600"></span></label><div class="presets">${pres}</div>
+    <div class="row" style="margin-top:8px"><div class="fld" style="width:130px"><label>宽</label><input type="number" id="f_width" value="${d.width}" oninput="updateRatio()"></div>
+    <div class="fld" style="width:130px"><label>高</label><input type="number" id="f_height" value="${d.height}" oninput="updateRatio()"></div></div></div>`;
+}
+function updateRatio(){
+  const w=Number(document.getElementById('f_width')?.value), h=Number(document.getElementById('f_height')?.value);
+  const el=document.getElementById('ratioTag'); if(!el||!w||!h) { if(el)el.textContent=''; return; }
+  const gcd=(a,b)=>b?gcd(b,a%b):a, g=gcd(w,h);
+  el.textContent = `· 当前 ${w/g}:${h/g}`;
+}
+function applySize(w,h,btn){
+  document.getElementById('f_width').value=w; document.getElementById('f_height').value=h;
+  document.querySelectorAll('.presets button').forEach(b=>b.classList.remove('on')); btn.classList.add('on');
+  updateRatio();
+}
+function bindPresets(r){ /* size buttons handle themselves */ }
+function imageRow(r,d,f){
+  const keys = ['image','ref_image','start_image','end_image'].filter(k=>f[k]);
+  const labels = {image:'输入图片',ref_image:'参考图',start_image:'首帧图',end_image:'尾帧图'};
+  return `<div class="imgpick">${keys.map(k=>{
+    const opts = (D.inputs||[]).map(x=>`<option value="${esc(x.name)}" ${d[k]===x.name?'selected':''}>${esc(x.name)}</option>`).join('');
+    const cur = d[k] && !(D.inputs||[]).some(x=>x.name===d[k]) ? `<option value="${esc(d[k])}" selected>${esc(d[k])} (示例)</option>` : '';
+    return `<div class="ipick">
+      <div class="iprev" id="prev_${k}">未选择</div>
+      <div class="ibody"><div class="ilbl">${labels[k]}</div>
+        <div class="iline">
+          <div class="imgdd" id="dd_${k}">
+            <select id="f_${k}" class="imgsel-native" onchange="refreshInputPreview('${k}')"><option value="">— 请选择 —</option>${cur}${opts}</select>
+            <button type="button" class="imgdd-btn" id="ddb_${k}" onclick="toggleImgDD('${k}',event)">
+              <span class="imgdd-thumb" id="ddt_${k}">—</span>
+              <span class="imgdd-name" id="ddn_${k}">— 请选择 —</span>
+              <span class="imgdd-ar">▾</span>
+            </button>
+            <div class="imgdd-menu" id="ddm_${k}"></div>
+          </div>
+          <button type="button" class="ghost" onclick="document.getElementById('up_${k}').click()">上传</button>
+          <input type="file" id="up_${k}" accept="image/*" onchange="uploadImg(this,'${k}')">
+        </div><div class="idim" id="dim_${k}"></div>
+      </div></div>`;
+  }).join('')}</div>`;
+}
+function inputImgUrl(name){ return '/file/input/' + encodeURIComponent(name); }
+function rebuildImgDD(key){
+  const sel=document.getElementById('f_'+key), menu=document.getElementById('ddm_'+key);
+  if(!sel||!menu) return;
+  const cur=sel.value;
+  const known=new Set((D.inputs||[]).map(x=>x.name));
+  const list=(D.inputs||[]).map(x=>({name:x.name,url:inputImgUrl(x.name)}));
+  if(cur && !known.has(cur)) list.unshift({name:cur,url:inputImgUrl(cur)});
+  let html = `<div class="imgdd-item ${cur===''?'on':''}" data-name="" onclick="pickImg('${key}','')">
+    <span class="mini">—</span><span class="itxt">— 不选择 —</span>${cur===''?'<span class="ck">✓</span>':''}</div>`;
+  html += list.map(x=>`<div class="imgdd-item ${x.name===cur?'on':''}" data-name="${esc(x.name)}" onclick="pickImg('${key}',this.dataset.name)">
+    <span class="mini"><img src="${x.url}" loading="lazy" data-hsrc="${x.url}" data-htitle="${esc(x.name)}" data-hmeta="输入图片 · ${esc(x.name)}" alt="" onerror="this.style.visibility='hidden'"></span>
+    <span class="itxt" title="${esc(x.name)}">${esc(x.name)}</span>${x.name===cur?'<span class="ck">✓</span>':''}</div>`).join('');
+  menu.innerHTML = html;
+}
+function closeImgDDs(){ document.querySelectorAll('.imgdd-menu.open').forEach(m=>m.classList.remove('open')); document.querySelectorAll('.imgdd-btn.open').forEach(b=>b.classList.remove('open')); }
+function toggleImgDD(key,e){
+  e.stopPropagation();
+  const menu=document.getElementById('ddm_'+key), btn=document.getElementById('ddb_'+key);
+  const willOpen = !menu.classList.contains('open');
+  closeImgDDs(); hideHover();
+  if(willOpen){ rebuildImgDD(key); menu.classList.add('open'); btn.classList.add('open'); }
+}
+function pickImg(key,name){
+  const sel=document.getElementById('f_'+key); if(!sel) return;
+  sel.value=name; closeImgDDs(); hideHover(); refreshInputPreview(key);
+}
+function refreshInputPreview(key){
+  const sel=document.getElementById('f_'+key), box=document.getElementById('prev_'+key), dim=document.getElementById('dim_'+key);
+  if(!sel||!box) return;
+  const name=sel.value;
+  const ddn=document.getElementById('ddn_'+key), ddt=document.getElementById('ddt_'+key);
+  if(ddn) ddn.textContent = name || '— 请选择 —';
+  if(ddt) ddt.innerHTML = name ? `<img src="${inputImgUrl(name)}" alt="" onerror="this.parentNode.textContent='?'">` : '—';
+  if(!name){ box.innerHTML='<span>未选择</span>'; if(dim)dim.textContent=''; return; }
+  const url=inputImgUrl(name);
+  box.innerHTML=`<img class="preview-img" src="${url}" data-src="${url}" data-title="${esc(name)}" data-meta="输入图片 · ${esc(name)}" alt="输入预览" onerror="this.parentNode.innerHTML='<span>图片不存在</span>'">`;
+  if(dim){
+    dim.textContent='读取尺寸…';
+    const probe=new Image();
+    probe.onload=()=>{ dim.textContent = probe.naturalWidth+'×'+probe.naturalHeight+' · '+name; };
+    probe.onerror=()=>{ dim.textContent = name+'（文件缺失）'; };
+    probe.src=url;
+  }
+}
+function refreshAllInputPreviews(){
+  ['image','ref_image','start_image','end_image'].forEach(k=>{ if(document.getElementById('f_'+k)) refreshInputPreview(k); });
+}
+async function uploadImg(inp,key){
+  const file = inp.files[0]; if(!file) return;
+  const b64 = await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result.split(',')[1]);fr.readAsDataURL(file);});
+  try{
+    const r = await (await fetch('/api/upload',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({filename:file.name,data:b64})})).json();
+    if(r.ok){
+      D.inputs = await (await fetch('/api/inputs')).json().then(x=>x.inputs);
+      const sel = document.getElementById('f_'+key);
+      if(![...sel.options].some(o=>o.value===r.name)) sel.innerHTML += `<option value="${esc(r.name)}">${esc(r.name)}</option>`;
+      sel.value = r.name;
+      rebuildImgDD(key);
+      refreshInputPreview(key);
+      toast('已上传 '+r.name);
+    }
+    else toast(r.error);
+  }catch(e){toast(e.message)}
+}
+
+// ---- 种子随机开关 / 批量 ----
+function onSeedInput(){
+  const el = document.getElementById('f_seed'); if(!el) return;
+  const v = String(el.value).trim();
+  if(v === '-1'){ seedRandom = true; seedLast = null; }
+  else if(seedRandom && v !== ''){ seedRandom = false; }
+  syncSeedUI();
+}
+function syncSeedUI(){
+  const btn = document.getElementById('seedRndBtn'), st = document.getElementById('seedState'), el = document.getElementById('f_seed');
+  if(btn){ btn.classList.toggle('on', seedRandom); btn.textContent = '🎲 随机' + (seedRandom?' ✓':''); }
+  if(st) st.textContent = seedRandom ? '· 每次生成都用 -1，全新随机' : (seedLast!=null ? '· 沿用上次种子 '+seedLast : '· 固定不变');
+  if(el) el.style.opacity = seedRandom ? '.6' : '';
+}
+function restoreSeedFromLast(){
+  const el = document.getElementById('f_seed');
+  if(!el) return;
+  if(seedLast!=null) el.value = seedLast;
+}
+function toggleSeedRandom(){
+  seedRandom = !seedRandom;
+  if(seedRandom){ seedLast = null; }
+  else restoreSeedFromLast();
+  syncSeedUI();
+}
+function seedForNextRun(randomize){
+  const r = R(recipeId), el = document.getElementById('f_seed');
+  if(!r || !r.fields?.seed) return null;
+  if(randomize || seedRandom) return -1;
+  const v = el ? el.value : r.defaults.seed;
+  return (v === '' || v == null) ? -1 : v;
+}
+
+function collectFields(override){
+  const r = R(recipeId); if(!r) return {};
+  const out = {};
+  for(const k of Object.keys(r.fields)){
+    const el = document.getElementById('f_'+k); if(!el) continue;
+    out[k] = el.type==='checkbox' ? el.checked : el.value;
+  }
+  if(override) Object.assign(out, override);
+  return out;
+}
+
+async function genJSON(fieldOverride, quiet){
+  const disabled = [...disabledKeys].map(k=>k.split('/').slice(1).join('/'));
+  const overs = {};
+  for(const [k,v] of Object.entries(modelOverrides)) if(v) overs[k] = v;
+  const res = await (await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({recipe:recipeId,fields:collectFields(fieldOverride),disabled,extra:extraNames,overrides:overs})})).json();
+  if(res.error){toast(res.error);return null;}
+  lastAPI = res.api; lastUI = res.ui || null;
+  if(!quiet){
+    document.getElementById('jsonView').textContent = JSON.stringify(res.api,null,2);
+    const am = res.applied_models || {};
+    const parts = ['已生成 '+Object.keys(res.api).length+' 个节点'];
+    if(am.disabled?.length) parts.push('已禁用 '+am.disabled.length+' 个');
+    if(am.extra?.length) parts.push('已追加 '+am.extra.length+' 个');
+    if(am.overrides && Object.keys(am.overrides).length) parts.push('已替换模型 '+Object.keys(am.overrides).length+' 个');
+    document.getElementById('jobMsg').textContent = parts.join(' · ');
+    if(res.warnings?.length) toast('提示：'+res.warnings[0]);
+  }
+  return res;
+}
+function downloadJSON(){
+  if(!lastAPI){toast('请先点「生成工作流 JSON」');return;}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(lastAPI,null,2)],{type:'application/json'}));
+  a.download = (R(recipeId)?.name||'workflow')+'.json'; a.click();
+}
+async function jumpToComfy(){
+  const r = R(recipeId);
+  let file = (r?.workflow || '文生图.json').replace(/^（图生图派生）/,'');
+  const comfyBase = (D && (D.comfy_url || D.comfy)) || 'http://127.0.0.1:8188';
+  const w = window.open('about:blank','_blank');
+  if(!w){ toast('弹窗被拦截，请允许后重试'); return; }
+  try{
+    const derived = (r?.workflow||'').startsWith('（图生图派生）') || !!(r && r.i2i_from);
+    if(lastAPI || derived){
+      // 带模型改动 / 派生图生图 / 未生成过模板：把当前 API 转成界面格式再存，
+      // ComfyUI 前端只认 node-graph 格式，直接存 API prompt 会报 setGraph 错
+      let api = lastAPI, ui = lastUI;
+      if(!api){
+        const res = await genJSON();
+        if(res && res.api){ api = res.api; ui = res.ui || null; }
+      }
+      if(api){
+        file = '面板-'+(r?.name||'图生图')+'.json';
+        const sv = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({filename:file,api,ui})})).json();
+        if(!sv.ok){ toast('保存界面工作流失败：'+(sv.error||'未知错误')); w.close(); return; }
+        if(sv.ui_fallback) toast('提示：此工作流含暂未支持的节点，已按兼容格式保存');
+      }
+    } else if(!(D?.workflows||[]).includes(file)){
+      file = (D?.workflows||[]).find(x=>x.endsWith('/'+file)) || '文生图.json';
+    }
+    w.location.href = comfyBase + '/?workflow=' + encodeURIComponent(file);
+    toast('正在打开 ComfyUI 流水线：' + file);
+  }catch(e){ w.close(); toast('跳转失败：'+e.message); }
+}
+async function saveToComfy(){
+  if(!lastAPI){toast('请先点「生成工作流 JSON」');return;}
+  const name = '面板-'+(R(recipeId)?.name||'workflow')+'.json';
+  const r = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({filename:name,api:lastAPI,ui:lastUI})})).json();
+  toast(r.ok?'已保存界面格式到 ComfyUI 工作流目录：'+name+(r.api_path?('（API 版另存 '+r.api_path+'）'):''):r.error);
+}
+
+async function runWorkflowRandom(){ return runWorkflow(true, true); }
+async function runWorkflow(batch, forceRandom){
+  const g = G(groupId), s = groupState(g);
+  if(s.miss.length){toast('还缺 '+s.miss.length+' 个模型，无法运行');return;}
+  if(!D.status.online){toast('ComfyUI 未启动，请先运行 127.0.0.1:8188');return;}
+  const total = batch ? Math.max(1, Math.min(50, parseInt(document.getElementById('batchN')?.value||'1',10)||1)) : 1;
+  const randomize = !!forceRandom;
+  const btns = ['runBtn','batchRunBtn','batchRndBtn'].map(id=>document.getElementById(id)).filter(Boolean);
+  btns.forEach(b=>b.disabled=true);
+  const isRandomMode = randomize || seedRandom;
+  const seedVal = seedForNextRun(randomize);
+  const seedBefore = (seedVal === -1 || seedVal == null) ? null : seedVal;
+  const gen = await genJSON({seed: seedVal});
+  const api = gen && gen.api;
+  if(!api){btns.forEach(b=>b.disabled=false);return;}
+  document.getElementById('jobMsg').textContent = '提交中…';
+  try{
+    // 批量：本地按种子逐份生成 API（沿用种子就是同一套，随机就是每次 -1）再分别排队
+    const apis = [];
+    for(let i=0;i<total;i++){
+      const useSeed = isRandomMode ? -1 : seedVal;   // 随机模式每次都是 -1；沿用模式全部用同一个种子
+      const r = i===0 ? gen : await genJSON({seed: useSeed}, true);
+      apis.push({api: (r && r.api) || api, seed: useSeed});
+    }
+    const pids = [], seeds = [], seedList = [];
+    for(let i=0;i<apis.length;i++){
+      const rr = await (await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({api: apis[i].api})})).json();
+      if(rr.ok){ pids.push(rr.prompt_id); seeds.push(rr.seeds||{}); seedList.push(apis[i].seed); } else { toast('第 '+(i+1)+' 个提交失败：'+(rr.error||'')); }
+    }
+    if(!pids.length){document.getElementById('jobMsg').textContent='提交失败';btns.forEach(b=>b.disabled=false);return;}
+    // 记住首个任务实际使用的种子（随机模式为后端替换后的真实随机值），供之后「沿用」使用
+    let firstSeed = seedList[0] === -1 ? Object.values(seeds[0]||{})[0] : seedList[0];
+    if(firstSeed!=null && firstSeed!==-1) seedLast = firstSeed;
+    if(!isRandomMode && seedBefore != null) seedLast = seedBefore;
+    // 快照下单时的分类/模型组/配方/提示词/字段：批量任务排队期间切换页面也不会串
+    batchInfo = { total: pids.length, done: 0, pids, seeds, seedList, results: [], errors: [],
+      random: isRandomMode, seed: firstSeed ?? seedVal,
+      snap: { cat, group: groupId, recipe: recipeId, promptId: activePromptId||'', fields: collectFields() } };
+    jobStartAt = Date.now(); lastPct = 0;
+    document.getElementById('jobMsg').textContent = '队列 '+pids.length+' 个 · 执行中 '+pids[0].slice(0,8);
+    document.getElementById('resultBox').className='';
+    document.getElementById('resultBox').innerHTML = `<div style="padding:20px;color:var(--tx2)">ComfyUI 已排队 ${pids.length} 个任务，将按顺序生成。${isRandomMode?'<br><span style="font-size:11px;color:var(--tx3)">随机模式：每个都是全新种子 (-1)</span>':'<br><span style="font-size:11px;color:var(--tx3)">沿用种子：全部使用同一个种子</span>'}</div>`;
+    showProgress('queued',0,'已提交 '+pids.length+' 个任务，等待 ComfyUI 调度',0);
+    pollBatch();
+  }catch(e){toast(e.message);btns.forEach(b=>b.disabled=false);}
+}
+
+function showProgress(state, pct, label, elapsed, err){
+  if(state!=='done' && state!=='error' && state!=='queued'){
+    pct = Math.max(pct||0, lastPct);
+    if(['图像解码','保存图片','保存视频','合成视频','整理输出'].some(k=>(label||'').includes(k))) pct=Math.max(pct,95);
+    lastPct = pct;
+  } else if(state==='queued') lastPct = 0;
+  const box=document.getElementById('progressBox');
+  box.style.display='block';
+  box.className='pbox'+(err||state==='error'?' err':(state==='done'?' done':''));
+  const fill=document.getElementById('pFill');
+  const indet = !err && state!=='done' && (state==='queued'||!pct);
+  fill.className='pfill'+(indet?' indet':'');
+  if(!indet) fill.style.width=Math.max(3,Math.min(100,pct))+'%';
+  document.getElementById('pState').textContent =
+    err||state==='error' ? '执行出错' : state==='done' ? '生成完成 ✓' :
+    state==='queued' ? '排队等待 ComfyUI' : state==='finishing' ? '整理输出中…' : '正在生成';
+  document.getElementById('pPct').textContent = state==='done' ? '100%' : (indet ? '…' : Math.round(pct)+'%');
+  document.getElementById('pNode').textContent = label || '';
+  const secs = elapsed!=null ? Number(elapsed) : (Date.now()-jobStartAt)/1000;
+  document.getElementById('pTime').textContent = '已用 '+Math.round(secs)+' 秒';
+}
+
+function pollJob(pid){ return pollBatch(); }
+
+function pollBatch(){
+  clearInterval(pollTimer);
+  let ticks=0;
+  const info = batchInfo || {total:1, done:0, pids:[], results:[], errors:[]};
+  pollTimer = setInterval(async ()=>{
+    ticks++;
+    try{
+      let stillRunning = 0, current = null;
+      for(const pid of info.pids){
+        if(info.results.some(r=>r.pid===pid) || info.errors.some(e=>e.pid===pid)) continue;
+        const h = await (await fetch('/api/job/'+pid)).json();
+        const p = h.progress || {};
+        if(h.done){
+          if(h.status==='error'||h.error){ info.errors.push({pid, error:h.error||'执行出错'}); continue; }
+          const imgs = h.outputs||[];
+          const pi = info.pids.indexOf(pid);
+          const realSeed = info.seeds?.[pi] ? Object.values(info.seeds[pi])[0] : (info.seedList?.[pi] ?? info.seed);
+          info.results.push({pid, outputs:imgs, seed: realSeed});
+          const snap = info.snap || {};
+          addHistory({time:new Date().toLocaleString(),
+            cat: snap.cat || cat, group: snap.group || groupId, recipe: snap.recipe || recipeId,
+            promptId: snap.promptId || activePromptId || '',
+            fields: {...(snap.fields || collectFields()), seed: realSeed}, outputs:imgs, prompt_id:pid});
+          lastOutputs = imgs; info.done = info.results.length;
+          if((snap.promptId || activePromptId) && imgs.length) appendPromptImages(snap.promptId || activePromptId, imgs);
+          continue;
+        }
+        stillRunning++;
+        if(!current) current = {h, p};
+      }
+      const finished = info.results.length + info.errors.length;
+      const total = info.pids.length;
+      const label = current ? [current.p.node_label, current.p.max ? `第 ${current.p.value}/${current.p.max} 步` : ''].filter(Boolean).join(' · ') : '';
+      if(finished >= total){
+        clearInterval(pollTimer);
+        ['runBtn','batchRunBtn','batchRndBtn'].forEach(id=>{const b=document.getElementById(id); if(b) b.disabled=false;});
+        const ok = info.results.length, bad = info.errors.length;
+        document.getElementById('jobMsg').textContent = `批量完成 ${ok}/${total}` + (bad?` · 失败 ${bad}`:'');
+        showProgress(bad&&!ok?'error':'done', bad&&!ok?0:100, `完成 ${ok}/${total}`, (Date.now()-jobStartAt)/1000, bad&&!ok?info.errors[0].error:null);
+        const allImgs = info.results.flatMap(r=>(r.outputs||[]));
+        document.getElementById('resultBox').innerHTML = allImgs.length
+          ? `<div class="outimgs">${allImgs.map(o=>`<div class="outitem">
+              ${sqMedia(o.url,{kind:o.kind,name:o.name,title:o.name,meta:(G((batchInfo&&batchInfo.snap&&batchInfo.snap.group)||groupId)?.name||'')+' · '+o.name})}
+              <a class="olink" href="${o.url}" target="_blank" title="${esc(o.name)}">${esc(o.name)}</a>
+            </div>`).join('')}</div>`
+          : '<div class="empty">执行完成，但没有返回图片/视频，请查看 ComfyUI 控制台。</div>';
+        if(bad && info.errors.length) document.getElementById('resultBox').innerHTML +=
+          '<div class="alert" style="margin-top:10px"><b>部分任务出错</b>'+esc(info.errors.map(e=>String(i18nErr(e.error)).slice(0,300)).join('；'))+'</div>';
+        if(allImgs.length) document.getElementById('resultBox').scrollIntoView({behavior:'smooth',block:'nearest'});
+        return;
+      }
+      document.getElementById('jobMsg').textContent = `队列 ${finished}/${total} · ` + (stillRunning ? '执行中 '+Math.round((Date.now()-jobStartAt)/1000)+'s' : '排队中');
+      showProgress(stillRunning?'running':'queued', current?(current.p.pct||0):0, label || `队列 ${finished}/${total}`, current?current.p.elapsed:null);
+    }catch(e){}
+    if(ticks>4800){clearInterval(pollTimer);['runBtn','batchRunBtn','batchRndBtn'].forEach(id=>{const b=document.getElementById(id); if(b) b.disabled=false;});document.getElementById('jobMsg').textContent='超时，请到 ComfyUI 查看';}
+  },1500);
+}
+function i18nErr(e){
+  if(e==null) return '未知错误';
+  if(typeof e==='string') return e;
+  try{ return JSON.stringify(e); }catch(_){ return String(e); }
+}
+
+/* ---------------- 提示词库（按风格保存 / 选择） ---------------- */
+const RECIPE_STYLE = {
+  zimage_gufeng:'古风写实', majicmix_real:'写实人像', illu_detail:'二次元动漫',
+  yoake_anime:'二次元动漫', guofeng3_ref:'国风水墨', sd15_quick:'写实人像',
+  i2i_real2anime:'真人转动漫', i2i_anime2real:'动漫转真人', i2i_switch:'真人转动漫',
+  i2i_from_majicmix_real:'写实人像', i2i_from_illu_detail:'二次元动漫',
+  i2i_from_guofeng3_ref:'国风水墨', i2i_from_yoake_anime:'二次元动漫', i2i_from_sd15_quick:'写实人像',
+  flf2v_anime_motion:'视频运镜', flf2v_morph:'视频运镜', flf2v_real_motion:'视频运镜',
+  flf2v_blank:'视频运镜', i2v_wan22_anime:'视频运镜', i2v_wan22_real:'视频运镜', i2v_wan22_continue:'视频运镜'
+};
+async function loadPrompts(){
+  try{ promptsDB = await (await fetch('/api/prompts')).json(); }
+  catch(e){ promptsDB = {styles:[],items:[]}; }
+}
+function promptImgHTML(im, pid, removable, width){
+  const url = im.url, name = im.name || '';
+  const del = removable ? `<button class="pimg-del" title="从这条提示词删除此图" onclick="event.stopPropagation();removePromptImage('${esc(pid)}','${esc(url)}')">×</button>` : '';
+  return `<div style="position:relative;${width?`width:${width}`:'width:64px'}">${sqMedia(url,{kind:im.kind,name,title:name,meta:name+(im.time?' · '+im.time:''),lazy:true})}${del}</div>`;
+}
+function promptImagesStrip(item){
+  const imgs = item?.images || [];
+  if(!imgs.length) return '';
+  return `<div class="pimgs"><span class="lbl">对应出图（${imgs.length}）：</span>
+    ${imgs.slice(0,2).map(im=>promptImgHTML(im,item.id,true)).join('')}
+    <button type="button" class="${imgs.length>2?'pmore':'ghost'}" style="${imgs.length>2?'':'padding:4px 9px;font-size:11px'}" onclick="openPromptImagesModal('${esc(item.id)}')">${imgs.length>2?'打开全部 '+imgs.length+' 张':'打开全部'}</button>
+  </div>`;
+}
+function promptToolsBar(r){
+  const groups = {};
+  (promptsDB.items||[]).forEach(x=>{ (groups[x.style] = groups[x.style]||[]).push(x); });
+  const opts = Object.keys(groups).map(st=>`<optgroup label="${esc(st)}">`+
+    groups[st].map(x=>`<option value="${esc(x.id)}" ${x.id===activePromptId?'selected':''}>${esc(x.name)}${(x.images||[]).length?' · '+x.images.length+' 图':''}</option>`).join('')+'</optgroup>').join('');
+  const cur = (promptsDB.items||[]).find(x=>x.id===activePromptId);
+  return `<div class="ptools">
+    <div class="fld grow"><label>提示词库 · 按风格选已保存内容 <small style="color:var(--tx3)">（${(promptsDB.items||[]).length} 条）</small></label>
+      <select id="savedPromptSel" onchange="applySavedPrompt(this.value)"><option value="">— 选择已保存的提示词 —</option>${opts}</select></div>
+    <button type="button" class="btn sec" onclick="openPromptSave()">＋ 保存提示词（先选风格）</button>
+    <button type="button" class="ghost" onclick="setView('asset','prompts')">管理提示词库</button>
+  </div>` + (cur ? promptImagesStrip(cur) : '');
+}
+function renderPromptToolsBar(){
+  const el=document.getElementById('promptTools'); if(!el) return;
+  el.outerHTML = '<div id="promptTools">' + promptToolsBar(R(recipeId)) + '</div>';
+  const sel=document.getElementById('savedPromptSel');
+  if(sel) sel.value = activePromptId || '';
+}
+function autoMatchPrompt(text){
+  // 根据正面提示词内容反查提示词库：优先完全一致，其次去空白后一致 / 前缀匹配
+  const items = promptsDB.items || [];
+  const norm = s => String(s||'').replace(/\s+/g,' ').trim();
+  const t = norm(text);
+  if(!t) return null;
+  let hit = items.find(x=>norm(x.prompt)===t);
+  if(!hit) hit = items.find(x=>norm(x.prompt).startsWith(t.slice(0,24)) || t.startsWith(norm(x.prompt).slice(0,24)));
+  return hit || null;
+}
+function syncPromptMatch(fields){
+  // 载入历史配置后，把提示词库下拉框同步到对应的已保存提示词
+  const text = fields?.prompt ?? (document.getElementById('f_prompt')?.value || '');
+  const hit = autoMatchPrompt(text);
+  activePromptId = hit ? hit.id : null;
+  renderPromptToolsBar();
+  const sel=document.getElementById('savedPromptSel');
+  if(sel) sel.value = activePromptId || '';
+  return hit;
+}
+function applySavedPrompt(id){
+  const x=(promptsDB.items||[]).find(i=>i.id===id);
+  activePromptId = x ? x.id : null;
+  const p=document.getElementById('f_prompt'); if(p && x) p.value=x.prompt;
+  const n=document.getElementById('f_negative'); if(n && x && x.negative) n.value=x.negative;
+  renderPromptToolsBar();
+  if(x) toast(`已载入「${x.name}」· 风格：${x.style}`);
+}
+function openPromptImagesModal(pid){
+  const item=(promptsDB.items||[]).find(x=>x.id===pid); if(!item) return;
+  const imgs=item.images||[];
+  document.getElementById('pimTitle').innerHTML=`「${esc(item.name)}」对应的出图 <small style="font-weight:400;color:var(--tx3);font-size:12px">· ${imgs.length} 张 · 点图放大，右上角 × 删除单张</small>`;
+  document.getElementById('pimGrid').innerHTML = imgs.length
+    ? imgs.map(im=>`<div style="position:relative">${sqMedia(im.url,{kind:im.kind,name:im.name||'',title:im.name||'',meta:(im.name||'')+(im.time?' · '+im.time:''),lazy:true})}
+        <button class="pimg-del" title="删除这张图" onclick="event.stopPropagation();removePromptImage('${esc(pid)}','${esc(im.url)}')">×</button>
+        <div class="pcap" title="${esc(im.name||'')}">${esc(im.name||'')}</div></div>`).join('')
+    : '<div class="empty">还没有关联图片。用这条提示词生成后，出图会自动追加到这里。</div>';
+  document.getElementById('promptImgModal').style.display='flex';
+}
+function closePromptImagesModal(){ document.getElementById('promptImgModal').style.display='none'; }
+async function removePromptImage(pid, url){
+  try{
+    const r=await (await fetch('/api/prompts/remove_image',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:pid,url})})).json();
+    if(!r.ok){ toast(r.error||'删除失败'); return; }
+    await loadPrompts(); renderPromptToolsBar();
+    if(document.getElementById('promptImgModal').style.display==='flex') openPromptImagesModal(pid);
+    if(assetTab==='prompts') renderAsset();
+    toast('已从这条提示词删除该图片');
+  }catch(e){ toast(e.message); }
+}
+async function appendPromptImages(pid, outputs){
+  if(!pid || !outputs || !outputs.length) return;
+  try{
+    const now=new Date().toLocaleString();
+    const r=await (await fetch('/api/prompts/add_images',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:pid,images:outputs.map(o=>({url:o.url,name:o.name,kind:o.kind,time:now}))})})).json();
+    if(!r.ok) return;
+    await loadPrompts(); renderPromptToolsBar();
+    if(document.getElementById('promptImgModal').style.display==='flex') openPromptImagesModal(pid);
+    if(assetTab==='prompts') renderAsset();
+    toast('已追加 '+outputs.length+' 张出图到「'+r.item.name+'」');
+  }catch(e){}
+}
+function openPromptSave(){
+  const styles = [...(promptsDB.styles||[]), '自定义'];
+  document.getElementById('pmStyle').innerHTML = styles.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  const def = RECIPE_STYLE[recipeId] || RECIPE_STYLE[R(recipeId)?.i2i_from] || styles[0];
+  document.getElementById('pmStyle').value = (promptsDB.styles||[]).includes(def) ? def : styles[0];
+  document.getElementById('pmCustom').style.display = 'none';
+  const cur = (document.getElementById('f_prompt')?.value || '').trim();
+  document.getElementById('pmPreview').textContent = cur || '（当前提示词为空）';
+  document.getElementById('pmName').value = cur.replace(/\s+/g,' ').slice(0,22);
+  const sel=document.getElementById('savedPromptSel');
+  if(sel) sel.value=activePromptId||'';
+  const attach=document.getElementById('pmImgAttach');
+  attach.innerHTML = lastOutputs.length
+    ? `<div class="note" style="margin:0"><b>将附带当前生成的 ${lastOutputs.length} 张图片</b>
+        <div class="pimgs">${lastOutputs.slice(0,2).map(im=>promptImgHTML(im,'',false)).join('')}${lastOutputs.length>2?`<span class="lbl">… 共 ${lastOutputs.length} 张</span>`:''}</div></div>`
+    : '<div style="font-size:11px;color:var(--tx3);margin-top:8px">当前还没有生成图片；之后用这条提示词生成时，出图会自动追加到对应提示词后面。</div>';
+  document.getElementById('promptModal').style.display='flex';
+}
+function closePromptSave(){ document.getElementById('promptModal').style.display='none'; }
+async function confirmPromptSave(){
+  let style = document.getElementById('pmStyle').value;
+  if(style==='自定义'){
+    style = (document.getElementById('pmStyleCustom').value||'').trim();
+    if(!style){ toast('请填写自定义风格名'); return; }
+  }
+  const name = (document.getElementById('pmName').value||'').trim();
+  const prompt = document.getElementById('f_prompt')?.value || '';
+  const negative = document.getElementById('f_negative')?.value || '';
+  if(!prompt.trim()){ toast('当前正面提示词为空，无法保存'); return; }
+  try{
+    const now=new Date().toLocaleString();
+    const r = await (await fetch('/api/prompts',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({style,name,prompt,negative,recipe:recipeId,group:groupId,
+        images:lastOutputs.map(o=>({url:o.url,name:o.name,kind:o.kind,time:now}))})})).json();
+    if(!r.ok){ toast(r.error); return; }
+    activePromptId = r.item.id;
+    await loadPrompts(); renderPromptToolsBar(); closePromptSave();
+    toast('已按「'+style+'」风格保存提示词'+(lastOutputs.length?'，并附带 '+lastOutputs.length+' 张出图':''));
+    if(assetTab==='prompts') renderAsset();
+  }catch(e){ toast(e.message); }
+}
+function loadPromptToWork(id){
+  const x=(promptsDB.items||[]).find(i=>i.id===id); if(!x) return;
+  const r=R(x.recipe), g=G(x.group);
+  if(r && g) jumpTo(r.category,g.id,r.id); else setView('work');
+  setTimeout(()=>applySavedPrompt(id),180);
+}
+async function deleteSavedPrompt(id){
+  await fetch('/api/prompts/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});
+  await loadPrompts(); renderPromptToolsBar(); renderAsset(); toast('已删除');
+}
+async function renameSavedPrompt(id){
+  const x=(promptsDB.items||[]).find(i=>i.id===id); if(!x) return;
+  const cur = x.name || '';
+  const name = (window.prompt('修改提示词名字（最多 60 字）', cur) || '').trim();
+  if(!name || name===cur) return;
+  try{
+    const r = await (await fetch('/api/prompts/rename',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id, name})})).json();
+    if(!r.ok){ toast(r.error||'改名失败'); return; }
+    await loadPrompts(); renderPromptToolsBar(); renderAsset();
+    if(document.getElementById('promptImgModal').style.display==='flex') openPromptImagesModal(id);
+    toast('已改名为「'+name+'」');
+  }catch(e){ toast(e.message); }
+}
+function viewPromptLib(){
+  const items = promptsDB.items||[];
+  if(!items.length) return `<div class="card"><div class="empty">提示词库还是空的。到「配置与运行」填好提示词后，点「＋ 保存提示词（先选风格）」，先选风格再保存，这里就能按风格查找和复用了。</div></div>`;
+  const byStyle = {};
+  items.forEach(x=>{ (byStyle[x.style]=byStyle[x.style]||[]).push(x); });
+  return `<div class="note" style="margin-bottom:14px">所有提示词按保存时选择的风格归类。点「载入到当前配方」即可直接填回配置表单。</div>` +
+    Object.keys(byStyle).map(st=>`<div class="card"><h3>${esc(st)} <small>${byStyle[st].length} 条</small></h3>
+      <div class="plist">${byStyle[st].map(x=>`<div class="pitem">
+        <div class="pt"><span class="pill info">${esc(x.style)}</span><b>${esc(x.name)}</b>
+          <button class="ghost" style="margin-left:auto;padding:3px 9px;font-size:11px" onclick="renameSavedPrompt('${esc(x.id)}')" title="修改提示词名字">✎ 改名</button></div>
+        <div class="pp">${esc(x.prompt)}</div>
+        ${promptImagesStrip(x)}
+        ${x.negative?`<div class="pn">负面：${esc(x.negative.slice(0,140))}</div>`:''}
+        <div class="pn">${esc(x.created_at||'')}${x.recipe?' · 来自 '+esc(R(x.recipe)?.name||x.recipe):''}</div>
+        <div class="pa">
+          <button class="ghost" onclick="loadPromptToWork('${esc(x.id)}')">载入到当前配方</button>
+          <button class="ghost" onclick="renameSavedPrompt('${esc(x.id)}')" title="修改这条提示词的名字">改名</button>
+          <button class="ghost" onclick="deleteSavedPrompt('${esc(x.id)}')">删除</button>
+        </div></div>`).join('')}</div></div>`).join('');
+}
+
+/* ---------------- 资产展示 ---------------- */
+/* ======================= 模型下载页 ======================= */
+let DL = null, dlParsed = null, dlParsedBase = null, dlRec = null, dlPollTimer = null, dlHadActive = false;
+
+function dlVal(id){ const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+function dlSetVal(id, v, force){
+  const el = document.getElementById(id); if(!el) return;
+  if(force || document.activeElement !== el) el.value = (v == null ? '' : v);
+}
+function dlSize(n){
+  n = Number(n) || 0;
+  if(n < 1024) return Math.round(n) + ' B';
+  if(n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  if(n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+  return (n / 1073741824).toFixed(2) + ' GB';
+}
+function dlCurrentView(){
+  const el = document.getElementById('view-dl');
+  return !!el && el.style.display !== 'none';
+}
+function dlInstalledHas(folder, filename){
+  const dirs = (DL && DL.installed) || [];
+  const g = dirs.find(x => x.folder === folder);
+  return !!(g && g.items.some(it => it.name === filename));
+}
+
+async function dlLoad(force){
+  try{
+    const s = await (await fetch('/api/dl/state' + (force ? '?t=' + Date.now() : ''))).json();
+    if(!s || !s.ok) return;
+    DL = s;
+    dlFillCfg();
+    renderDLTasks();
+    dlUpdateTabBadge();
+    renderDLInstalled();
+    if(dlParsed && dlParsed.ok && !dlParsed.needs_pick) renderDLParsed(dlParsed);
+    dlEnsurePoll();
+    if(!dlRec) dlLoadRec(false);
+  }catch(e){ toast('下载中心加载失败：' + e.message); }
+}
+
+function dlFillCfg(){
+  const c = DL && DL.config; if(!c) return;
+  dlSetVal('dlProjectRoot', c.project_root || '');
+  dlSetVal('dlModelsRoot', c.models_root_custom ? (c.models_root || '') : '');
+  const mr = document.getElementById('dlModelsRoot');
+  if(mr) mr.placeholder = '留空 = ' + ((c.project_root || '') + '\\models');
+  const m = document.getElementById('dlMirror'); if(m) m.checked = !!c.hf_mirror;
+  const sh = c.ssh || {};
+  dlSetVal('dlSshHost', sh.host || '');
+  dlSetVal('dlSshPort', sh.port || 22);
+  dlSetVal('dlSshUser', sh.user || '');
+  dlSetVal('dlSshKey', sh.key_path || '');
+  dlSetVal('dlSshDir', sh.remote_dir || '');
+  const hint = document.getElementById('dlSshPwHint');
+  if(hint) hint.textContent = sh.has_password ? '（已保存，留空沿用）' : '（未保存）';
+  const pass = document.getElementById('dlSshPass');
+  if(pass){
+    pass.placeholder = sh.has_password ? '已保存，留空沿用' : 'SSH 密码';
+    if(!sh.has_password) pass.value = '';
+  }
+}
+
+async function dlSaveCfg(){
+  const body = { project_root: dlVal('dlProjectRoot'), models_root: dlVal('dlModelsRoot'),
+                 hf_mirror: !!document.getElementById('dlMirror')?.checked };
+  try{
+    const r = await (await fetch('/api/dl/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})).json();
+    if(r.error){ toast(r.error); return; }
+    if(DL) DL.config = r.config;
+    dlFillCfg();
+    toast('已保存位置：' + r.config.models_root);
+    dlLoad(true);
+  }catch(e){ toast('保存失败：' + e.message); }
+}
+
+function dlCollectSsh(){
+  return {
+    host: dlVal('dlSshHost'),
+    port: parseInt(dlVal('dlSshPort') || '22', 10) || 22,
+    user: dlVal('dlSshUser'),
+    password: dlVal('dlSshPass'),
+    key_path: dlVal('dlSshKey'),
+    remote_dir: dlVal('dlSshDir'),
+  };
+}
+async function dlSaveSsh(){
+  try{
+    const r = await (await fetch('/api/dl/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ssh: dlCollectSsh()})})).json();
+    if(r.error){ toast(r.error); return; }
+    if(DL) DL.config = r.config;
+    const p = document.getElementById('dlSshPass'); if(p) p.value = '';
+    dlFillCfg();
+    toast(r.config.ssh_ready ? 'SSH 配置已保存（可点「测试连接」验证）' : '已保存，但还缺少主机 / 用户名 / 密码或私钥');
+  }catch(e){ toast('保存失败：' + e.message); }
+}
+async function dlTestSsh(){
+  toast('正在测试 SSH 连接…');
+  try{
+    const r = await (await fetch('/api/dl/ssh_test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ssh: dlCollectSsh()})})).json();
+    if(r.ok){ toast(r.message || 'SSH 连接成功'); const p = document.getElementById('dlSshPass'); if(p) p.value = ''; dlLoad(true); }
+    else toast(r.error || 'SSH 连接失败');
+  }catch(e){ toast('测试失败：' + e.message); }
+}
+
+/* ---------- ① 链接解析 ---------- */
+function dlSourceLabel(s){
+  return {huggingface:'HuggingFace', civitai:'Civitai', direct:'直链下载'}[s] || s || '';
+}
+function dlFolderOptions(sel){
+  const dirs = (DL && DL.dirs) || [];
+  return dirs.map(d => `<option value="${esc(d.key)}" ${d.key === sel ? 'selected' : ''}>${esc(d.key)} · ${esc(d.label)}</option>`).join('');
+}
+function dlCandToParsed(c, base){
+  return {
+    ok: true, url: c.url, filename: c.filename, folder: c.folder, type: c.type || '',
+    why: c.why || base.repo || '', size: c.size || 0, size_text: c.size_text || '',
+    source: base.source || 'huggingface', name: base.name || base.repo || c.filename,
+    desc: c.desc || ((base.repo ? 'HuggingFace · ' + base.repo : '') + (c.path ? ' · ' + c.path : '')),
+    page: base.page || '', models_root: (DL && DL.config && DL.config.models_root) || '',
+    candidates: base.candidates || null,
+  };
+}
+function dlPickCand(i){
+  const list = (dlParsedBase && dlParsedBase.candidates) || (dlParsed && dlParsed.candidates) || [];
+  const c = list[i]; if(!c) return;
+  dlParsed = dlCandToParsed(c, dlParsedBase || dlParsed || {});
+  renderDLParsed(dlParsed);
+}
+function dlUsePick(i){
+  const r = dlParsed; if(!r || !r.candidates) return;
+  const c = r.candidates[i]; if(!c) return;
+  dlParsed = dlCandToParsed(c, r);
+  renderDLParsed(dlParsed);
+}
+
+async function dlParse(){
+  const inp = document.getElementById('dlUrlInput');
+  const u = (inp ? inp.value : '').trim();
+  if(!u){ toast('请先粘贴模型下载链接'); return; }
+  const btn = document.getElementById('dlParseBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '解析中…'; }
+  try{
+    const r = await (await fetch('/api/dl/parse', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: u})})).json();
+    dlParsedBase = r;
+    dlParsed = (r && r.ok && !r.needs_pick) ? r : null;
+    renderDLParse(r);
+    if(r.error) toast(r.error);
+  }catch(e){ toast('解析失败：' + e.message); }
+  finally{ if(btn){ btn.disabled = false; btn.textContent = '解析链接'; } }
+}
+function renderDLParse(r){
+  const box = document.getElementById('dlParseResult'); if(!box) return;
+  if(!r){ box.innerHTML = ''; return; }
+  if(r.error){
+    box.innerHTML = `<div class="alert" style="margin-top:10px"><b>解析失败</b>${esc(r.error)}</div>`;
+    return;
+  }
+  if(r.needs_pick){
+    const rows = (r.candidates || []).map((c, i) => `<div class="dlpick-row">
+        <span class="fn" title="${esc(c.path || c.filename)}">${esc(c.filename)}</span>
+        <span class="pill info">${esc(c.folder)}</span>
+        <span style="color:var(--tx3);font-size:11px;flex:none">${esc(c.size_text || '')}</span>
+        <button type="button" class="ghost" style="font-size:11px;padding:3px 8px;flex:none" onclick="dlUsePick(${i})">选择</button>
+      </div>`).join('');
+    box.innerHTML = `<div class="dlres">
+      <div class="dlres-title">${esc(r.repo || r.name || 'HuggingFace 仓库')} <span class="pill warn">请选择要下载的文件</span></div>
+      <div class="dlres-desc">${esc(r.desc || '')} <a href="${esc(r.page || '#')}" target="_blank">打开仓库页面</a></div>
+      <div class="dlpick">${rows}</div>
+    </div>`;
+    return;
+  }
+  // 普通解析结果 / 候选列表
+  const r2 = dlParsed || r;
+  renderDLParsed(r2);
+}
+function renderDLParsed(r){
+  const box = document.getElementById('dlParseResult'); if(!box || !r || !r.ok) return;
+  const exists = r.exists || dlInstalledHas(r.folder, r.filename);
+  const cands = (r.candidates || []);
+  let candHtml = '';
+  if(cands.length){
+    const btn = cands.map((c, i) => {
+      const on = c.url === r.url || (c.filename === r.filename && c.folder === r.folder);
+      return `<button type="button" class="ghost" style="font-size:11px;padding:4px 8px;${on ? 'border-color:var(--pri);color:var(--pri);font-weight:600' : ''}" onclick="dlPickCand(${i})" title="${esc(c.desc || c.filename)}">${esc(c.filename)} · ${esc(c.size_text || '')} · ${esc(c.folder)}</button>`;
+    }).join('');
+    candHtml = `<div class="dlcand"><span class="fhint">同版本共 ${cands.length} 个文件，点击切换：</span>${btn}</div>`;
+  }
+  box.innerHTML = `<div class="dlres">
+    <div class="dlres-title">${esc(r.filename)} <span class="pill ok">${esc(r.type || r.folder)}</span>${exists ? '<span class="pill warn">目标目录已有同名文件</span>' : ''}${r.source === 'civitai' && r.model_type ? `<span class="pill info">Civitai · ${esc(r.model_type)}</span>` : ''}</div>
+    <div class="dlres-meta">来源：${esc(dlSourceLabel(r.source))}${r.name ? ' · ' + esc(r.name) : ''} · 大小：${esc(r.size_text || '未知（开始下载后获取）')}${r.base_model ? ' · 底模：' + esc(r.base_model) : ''}</div>
+    <div class="dlres-desc">${esc(r.desc || '')}${r.why ? '　识别依据：' + esc(r.why) : ''}</div>
+    ${r.trigger_words && r.trigger_words.length ? `<div class="dlres-desc">触发词：${esc(r.trigger_words.join(', '))}</div>` : ''}
+    ${candHtml}
+    <div class="dlres-fields">
+      <div class="fld"><label>放到模型目录 <span class="fhint">（固定文件夹，可改）</span></label><select id="dlPickFolder">${dlFolderOptions(r.folder)}</select></div>
+      <div class="fld grow"><label>保存文件名</label><input id="dlPickName" type="text" value="${esc(r.filename)}" spellcheck="false"></div>
+      <label class="dlchk" style="margin-top:0"><input type="checkbox" id="dlPickOverwrite" ${exists ? '' : ''}> 覆盖同名文件</label>
+      <button type="button" class="btn pri" onclick="dlStartParsed()">开始下载</button>
+    </div>
+    <div class="dlres-desc">将下载到：<code>${esc((DL && DL.config && DL.config.models_root) || r.models_root || '')}\\&lt;所选目录&gt;\\&lt;保存文件名&gt;</code></div>
+  </div>`;
+}
+function dlStartPayloadFromParsed(){
+  const r = dlParsed; if(!r || !r.ok) return null;
+  const folder = dlVal('dlPickFolder') || r.folder;
+  const filename = dlVal('dlPickName') || r.filename;
+  const ow = document.getElementById('dlPickOverwrite');
+  return { url: r.url, filename, folder, size: r.size || 0, type: r.type || '', why: r.why || '',
+           source: r.source || '', overwrite: !!(ow && ow.checked) };
+}
+async function dlStartParsed(){
+  const p = dlStartPayloadFromParsed(); if(!p){ toast('请先解析链接'); return; }
+  const r = await dlStart(p);
+  if(r && r.ok){
+    dlParsed = null; dlParsedBase = null;
+    const box = document.getElementById('dlParseResult'); if(box) box.innerHTML = '';
+    const inp = document.getElementById('dlUrlInput'); if(inp) inp.value = '';
+    dlLoad(true);
+  }
+}
+
+async function dlStart(payload){
+  try{
+    const r = await (await fetch('/api/dl/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
+    if(r.error){ toast(r.error); return r; }
+    toast(r.reused ? '该文件已经在下载队列里' : '已加入下载：' + payload.filename);
+    await dlRefreshLight();
+    return r;
+  }catch(e){ toast('下载请求失败：' + e.message); return {error: e.message}; }
+}
+
+/* ---------- ② 下载任务 & 上传 ---------- */
+function renderDLTasks(){
+  const box = document.getElementById('dlTasksBox'); if(!box || !DL) return;
+  const tasks = DL.tasks || [], ups = DL.uploads || [];
+  const active = tasks.filter(t => t.status === 'queued' || t.status === 'downloading').length;
+  const sum = document.getElementById('dlTaskSummary');
+  if(sum) sum.textContent = tasks.length ? ('共 ' + tasks.length + ' 条' + (active ? ' · 进行中 ' + active : '')) : '';
+  const statusLabel = {queued:'排队中', downloading:'下载中', paused:'已暂停', done:'已完成', error:'出错', canceled:'已取消'};
+  const rows = tasks.map(t => {
+    const st = t.status;
+    const pct = st === 'done' ? 100 : (t.pct || 0);
+    const up = ups.find(u => u.task_id === t.id);
+    let upHtml = '';
+    if(up){
+      if(up.status === 'uploading') upHtml = `<div class="dlup">⇧ 正在上传到远端 ${esc(up.folder)}/${esc(up.filename)}：${Math.round((up.transferred || 0) * 100 / Math.max(1, up.total || 1))}%${up.speed ? ' · ' + dlSize(up.speed) + '/s' : ''}</div>`;
+      else if(up.status === 'done') upHtml = `<div class="dlup" style="color:var(--ok)">✓ 已上传到远端：${esc(up.remote_path || '')}</div>`;
+      else upHtml = `<div class="dlerr">上传失败：${esc(up.error || '')}</div>`;
+    }
+    const pcls = 'dlprog' + (st === 'error' ? ' err' : st === 'done' ? ' ok' : st === 'paused' ? ' pause' : '');
+    const sz = st === 'done' ? esc(t.size_text || dlSize(t.size)) : (esc(dlSize(t.downloaded || 0)) + ' / ' + esc(t.size_text || '未知'));
+    const acts = [];
+    acts.push(`<button class="ghost" onclick="dlOpenDir({task_id:'${escAttr(t.id)}'})" title="在资源管理器打开该任务对应的下载目录">📂 打开目录</button>`);
+    if(st === 'downloading' || st === 'queued') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','pause')">暂停</button>`);
+    if(st === 'paused' || st === 'error' || st === 'canceled') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','resume')">${st === 'error' ? '重试 / 继续' : '继续'}</button>`);
+    if(st === 'queued' || st === 'downloading' || st === 'paused') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','cancel')">取消</button>`);
+    if(st === 'done') acts.push(`<button class="ghost" onclick="dlUploadTask('${escAttr(t.id)}')">上传到远端</button>`);
+    if(st === 'done') acts.push(`<button class="ghost" style="color:var(--err)" onclick="dlDeleteTask('${escAttr(t.id)}')">删除文件</button>`);
+    else acts.push(`<button class="ghost" style="color:var(--err)" onclick="dlDeleteTask('${escAttr(t.id)}')">删除</button>`);
+    if(st === 'done') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','remove')">仅移除记录</button>`);
+    return `<div class="dltask">
+      <div class="dlhead">
+        <b title="${esc(t.filename)}">${esc(t.folder)}/${esc(t.filename)}</b>
+        <span class="pill ${st === 'error' ? 'miss' : st === 'done' ? 'ok' : st === 'paused' ? 'warn' : 'info'}">${statusLabel[st] || st}</span>
+        ${st === 'downloading' && t.speed ? `<span class="spd">↓ ${dlSize(t.speed)}/s</span>` : ''}
+        <span class="sz">${sz}</span>
+      </div>
+      <div class="${pcls}"><i style="width:${pct}%"></i><span>${pct}%</span></div>
+      ${t.error ? `<div class="dlerr">${esc(t.error)}</div>` : ''}
+      ${upHtml}
+      <div class="dlacts">${acts.join('')}</div>
+    </div>`;
+  }).join('');
+  // 已装模型直接上传（没有对应下载任务的上传记录）
+  const loose = ups.filter(u => !u.task_id || !tasks.some(t => t.id === u.task_id));
+  const looseHtml = loose.map(u => {
+    const line = u.status === 'uploading'
+      ? `⇧ 上传中 ${Math.round((u.transferred || 0) * 100 / Math.max(1, u.total || 1))}%${u.speed ? ' · ' + dlSize(u.speed) + '/s' : ''}`
+      : (u.status === 'done' ? '✓ 已上传：' + (u.remote_path || '') : '上传失败：' + (u.error || ''));
+    return `<div class="dltask"><div class="dlhead"><b>${esc(u.folder)}/${esc(u.filename)}</b>
+        <span class="pill ${u.status === 'done' ? 'ok' : u.status === 'error' ? 'miss' : 'info'}">${u.status === 'done' ? '已上传' : u.status === 'error' ? '上传失败' : '上传中'}</span></div>
+      <div class="dlup" style="${u.status === 'error' ? 'color:var(--err)' : u.status === 'done' ? 'color:var(--ok)' : ''}">${esc(line)}</div></div>`;
+  }).join('');
+  box.innerHTML = (rows + looseHtml) || '<div class="combo-tip">暂无下载任务。在上方解析链接，或从下方推荐模型里点「下载」即可开始。</div>';
+}
+async function dlCtl(id, action){
+  try{
+    const r = await (await fetch('/api/dl/control', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, action})})).json();
+    if(r.error) toast(r.error);
+    if(action === 'remove' && !r.error) dlLoad(true); else dlRefreshLight();
+  }catch(e){ toast(e.message); }
+}
+async function dlUploadTask(id){
+  try{
+    const r = await (await fetch('/api/dl/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({task_id: id})})).json();
+    if(r.error) toast(r.error); else { toast('开始上传到远端…'); dlRefreshLight(); }
+  }catch(e){ toast(e.message); }
+}
+async function dlUploadInstalled(folder, filename){
+  try{
+    const r = await (await fetch('/api/dl/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({folder, filename})})).json();
+    if(r.error) toast(r.error); else { toast('开始上传 ' + folder + '/' + filename + ' 到远端…'); dlRefreshLight(); }
+  }catch(e){ toast(e.message); }
+}
+
+async function dlOpenDir(payload){
+  try{
+    const r = await (await fetch('/api/dl/open_dir', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload || {})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast(r.note || '已打开目录');
+  }catch(e){ toast('打开目录失败：' + e.message); }
+}
+async function dlDeleteTask(id){
+  const t = (DL && DL.tasks || []).find(x => x.id === id); if(!t) return;
+  let msg;
+  if(t.status === 'downloading' || t.status === 'queued'){
+    msg = '删除任务「' + t.filename + '」？\n正在下载：会立即停止并删除临时文件（.part）。';
+  } else if(t.status === 'done'){
+    msg = '删除已下载的模型文件？\n\n' + (t.dest || (t.folder + '/' + t.filename)) + '\n\n会从磁盘删除这个文件并移除任务记录，不可恢复。';
+  } else {
+    msg = '删除任务「' + t.filename + '」及其临时文件？';
+  }
+  if(!confirm(msg)) return;
+  try{
+    const r = await (await fetch('/api/dl/control', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, action:'delete'})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast(r.pending ? '正在停止下载并删除…' : (r.deleted_file ? '已删除本地文件' : '已删除任务'));
+    dlLoad(true);
+  }catch(e){ toast('删除失败：' + e.message); }
+}
+async function dlDeleteModel(folder, filename){
+  const ok = confirm('删除本地模型文件？\n\n' + folder + '/' + filename + '\n\n会从磁盘删除该文件（不可恢复），不影响远端已上传的副本。');
+  if(!ok) return;
+  try{
+    const r = await (await fetch('/api/dl/delete_model', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({folder, filename})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast('已删除 ' + folder + '/' + filename + '（释放 ' + (r.freed_text || '') + '）');
+    dlLoad(true);
+  }catch(e){ toast('删除失败：' + e.message); }
+}
+function dlUpdateTabBadge(){
+  const tb = document.getElementById('tab-dl'); if(!tb) return;
+  const tasks = (DL && DL.tasks) || [], ups = (DL && DL.uploads) || [];
+  const act = tasks.find(t => t.status === 'downloading' || t.status === 'queued');
+  const up = ups.find(u => u.status === 'uploading');
+  let txt = '⤓ 模型下载';
+  if(act){
+    txt = '⤓ 下载 ' + (act.status === 'queued' ? '排队' : Math.round(act.pct || 0) + '%');
+  } else if(up){
+    txt = '⤓ 上传 ' + Math.round((up.transferred || 0) * 100 / Math.max(1, up.total || 1)) + '%';
+  }
+  tb.textContent = txt;
+}
+function dlInitBadge(){
+  dlUpdateTabBadge();
+  dlEnsurePoll();
+  if(DL && Array.isArray(DL.tasks)) return;
+  fetch('/api/dl/state?light=1').then(r => r.json()).then(s => {
+    if(!s || !s.ok) return;
+    DL = DL || {};
+    DL.tasks = s.tasks || []; DL.uploads = s.uploads || []; DL.config = s.config || {};
+    DL.paramiko = s.paramiko;
+    dlUpdateTabBadge();
+    if(dlCurrentView() && DL.config) dlLoad(true);
+  }).catch(() => {});
+}
+
+async function dlRefreshLight(){
+  try{
+    const s = await (await fetch('/api/dl/state?light=1')).json();
+    if(!s || !s.ok) return;
+    if(!DL) DL = {};
+    const prevDone = (DL && DL.tasks ? DL.tasks : []).filter(t => t.status === 'done').length;
+    const prevUp = (DL && DL.uploads ? DL.uploads : []).filter(u => u.status === 'done').length;
+    DL.tasks = s.tasks || []; DL.uploads = s.uploads || []; DL.config = s.config || DL.config;
+    DL.paramiko = s.paramiko; DL.models_root_exists = s.models_root_exists;
+    renderDLTasks();
+    dlUpdateTabBadge();
+    const nowDone = DL.tasks.filter(t => t.status === 'done').length;
+    const nowUp = DL.uploads.filter(u => u.status === 'done').length;
+    const active = DL.tasks.some(t => t.status === 'queued' || t.status === 'downloading') || DL.uploads.some(u => u.status === 'uploading');
+    if(nowDone !== prevDone || nowUp !== prevUp || (dlHadActive && !active)) dlLoad(true);
+    dlHadActive = active;
+  }catch(e){}
+}
+function dlEnsurePoll(){
+  if(dlPollTimer) return;
+  dlPollTimer = setInterval(() => {
+    if(document.hidden) return;
+    const active = DDlActive();
+    if(dlCurrentView() || active) dlRefreshLight();
+  }, 1000);
+}
+function DDlActive(){
+  if(!DL) return false;
+  return (DL.tasks || []).some(t => t.status === 'queued' || t.status === 'downloading')
+      || (DL.uploads || []).some(u => u.status === 'uploading');
+}
+
+/* ---------- 推荐模型 ---------- */
+async function dlLoadRec(force){
+  const box = document.getElementById('dlRecBox');
+  if(force && box) box.innerHTML = '<div class="combo-tip">正在从 HuggingFace 接口获取推荐列表…</div>';
+  try{
+    const r = await (await fetch('/api/dl/recommend')).json();
+    if(r.error){ if(box) box.innerHTML = `<div class="alert">${esc(r.error)}</div>`; return; }
+    dlRec = r;
+    renderDLRec();
+  }catch(e){ if(box) box.innerHTML = `<div class="alert">获取推荐失败：${esc(e.message)}</div>`; }
+}
+function renderDLRec(){
+  const box = document.getElementById('dlRecBox'); if(!box || !dlRec) return;
+  const meta = document.getElementById('dlRecMeta');
+  if(meta) meta.textContent = '共 ' + (dlRec.items || []).length + ' 个文件 · 更新于 ' + (dlRec.fetched_at || '');
+  const groups = dlRec.groups || [];
+  if(!groups.length){
+    box.innerHTML = `<div class="alert">暂时取不到推荐列表（网络可能不通），也可以直接把模型链接粘到上方「解析链接」。${dlRec.errors && dlRec.errors.length ? '<br>' + esc(dlRec.errors.join('；')) : ''}</div>`;
+    return;
+  }
+  const items = dlRec.items || [];
+  box.innerHTML = `<div class="combo-tip" style="margin:0 0 6px">文件体积与可用性实时取自 HuggingFace 接口；点击「下载」会直接开始下载到对应模型目录（可再改目录/文件名）。</div>` +
+    groups.map(g => {
+      const rows = items.map((it, i) => ({it, i})).filter(x => x.it.group === g).map(({it, i}) => {
+        const exists = dlInstalledHas(it.folder, it.filename);
+        return `<div class="rec-item">
+          <div class="rec-main">
+            <div class="rec-title">${esc(it.filename)} <span class="pill info">${esc(it.folder)}</span><span class="pill ok">${esc(it.size_text || '')}</span>${exists ? '<span class="pill warn">已存在</span>' : ''}</div>
+            <div class="rec-desc">${esc(it.desc || '')}</div>
+            <div class="fhint">来源：<a href="${esc(it.page || '#')}" target="_blank">${esc(it.repo)}</a>${it.path ? ' · ' + esc(it.path) : ''}</div>
+          </div>
+          <button type="button" class="btn sec" onclick="dlStartRec(${i})">${exists ? '重新下载' : '下载'}</button>
+        </div>`;
+      }).join('');
+      return `<div class="recgroup"><h4>${esc(g)}</h4>${rows}</div>`;
+    }).join('');
+}
+function dlStartRec(i){
+  const it = dlRec && dlRec.items && dlRec.items[i]; if(!it) return;
+  const exists = dlInstalledHas(it.folder, it.filename);
+  if(exists && !confirm('目标位置已有同名文件：\n' + it.folder + '/' + it.filename + '\n\n继续会覆盖它，确定吗？')) return;
+  dlStart({ url: it.url, filename: it.filename, folder: it.folder, size: it.size || 0,
+            type: it.type || '', why: '推荐模型', source: 'huggingface', overwrite: exists });
+}
+
+/* ---------- 已有模型 ---------- */
+function renderDLInstalled(){
+  const box = document.getElementById('dlInstalledBox'); if(!box || !DL) return;
+  const groups = DL.installed || [];
+  const total = groups.reduce((a, g) => a + (g.count || 0), 0);
+  const meta = document.getElementById('dlInstalledMeta');
+  if(meta) meta.textContent = total + ' 个模型文件 · ' + ((DL.config && DL.config.models_root) || '') + (DL.paramiko ? '' : ' · 未装 paramiko，无法上传');
+  if(!groups.length){ box.innerHTML = '<div class="combo-tip">当前项目位置的 models 目录里还没有模型文件（下载后会自动出现在这里）。</div>'; return; }
+  box.innerHTML = `<div class="dlgroups">` + groups.map(g => `<div class="dlgroup">
+      <div class="dlgroup-h"><b>${esc(g.folder)}</b><span class="fhint">${esc(g.label || '')} · ${g.count} 个</span></div>
+      <div class="dlfiles">${g.items.map(it => `<div class="dlfile">
+          <span title="${esc(it.name)}">${esc(it.name)}</span><em>${esc(it.size_text || '')}</em>
+          <button type="button" class="ghost" onclick="dlOpenDir({folder:'${escAttr(it.folder)}',filename:'${escAttr(it.name)}'})" title="在资源管理器中定位这个模型文件">📂 打开目录</button>
+          <button type="button" class="ghost" onclick="dlUploadInstalled('${escAttr(it.folder)}','${escAttr(it.name)}')">上传远端</button>
+          <button type="button" class="ghost" style="color:var(--err)" onclick="dlDeleteModel('${escAttr(it.folder)}','${escAttr(it.name)}')">删除</button>
+        </div>`).join('')}</div>
+    </div>`).join('') + `</div>`;
+}
+
+function savePageState(){
+  try{
+    localStorage.setItem('comfy_panel_page', JSON.stringify({
+      view: (document.getElementById('view-dl') && document.getElementById('view-dl').style.display !== 'none') ? 'dl'
+        : (document.getElementById('view-asset').style.display === 'none' ? 'work' : 'asset'),
+      assetTab, cat, groupId, recipeId,
+      disabled: [...disabledKeys], extra: extraNames,
+      overrides: modelOverrides
+    }));
+  }catch(e){}
+}
+function restorePageState(){
+  let s = {};
+  try{ s = JSON.parse(localStorage.getItem('comfy_panel_page')||'{}'); }catch(e){}
+  // URL 深链：?view=work|asset|dl（也方便直接打开模型下载页）
+  try{ const q = new URLSearchParams(location.search); const qv = q.get('view'); if(qv === 'work' || qv === 'asset' || qv === 'dl') s.view = qv; }catch(e){}
+  if((D.categories||[]).some(c=>c.id===s.cat)) cat = s.cat;
+  if(['samples','prompts','models','combos','history'].includes(s.assetTab)) assetTab = s.assetTab;
+  const cobj = D.categories.find(x=>x.id===cat);
+  if(cobj){ document.getElementById('catTitle').textContent=cobj.name; document.getElementById('catSub').textContent=cobj.sub; }
+  const gs = groupsForCat(cat);
+  groupId = gs.some(g=>g.id===s.groupId) ? s.groupId : (gs[0]?.id || null);
+  const wantRecipe = s.recipeId || null;
+  disabledKeys = new Set(Array.isArray(s.disabled) ? s.disabled : []);
+  extraNames = Array.isArray(s.extra) ? s.extra : [];
+  setView(s.view==='asset' ? 'asset' : (s.view==='dl' ? 'dl' : 'work'), assetTab);
+  onGroupChange();
+  if(wantRecipe && G(groupId)?.recipes.includes(wantRecipe)){
+    const sel = document.getElementById('recipeSel');
+    if([...sel.options].some(o=>o.value===wantRecipe)){ sel.value=wantRecipe; onRecipeChange(); }
+  }
+  // onRecipeChange 会清空覆盖，这里再把刷新前保存的自由组合恢复回来
+  if(s.overrides && typeof s.overrides==='object'){
+    modelOverrides = {main:'',vae:'',clip:'',clip_vision:''};
+    for(const k of ['main','vae','clip','clip_vision']) if(s.overrides[k]) modelOverrides[k] = s.overrides[k];
+  }
+  pruneModelSelection(); renderGroupInfo();
+  savePageState();
+  let y = 0; try{ y = Number(localStorage.getItem('comfy_panel_scroll')||0); }catch(e){}
+  if(y>0) setTimeout(()=>window.scrollTo(0,y), 60);
+}
+window.addEventListener('beforeunload', ()=>{ try{ localStorage.setItem('comfy_panel_scroll', String(window.scrollY||0)); }catch(e){} });
+function setAssetTab(t){ assetTab=t; ['samples','prompts','models','combos','history'].forEach(x=>document.getElementById('atab-'+x).classList.toggle('on',x===t)); renderAsset(); syncQuickNav(); savePageState(); }
+function renderAsset(){
+  const el = document.getElementById('assetContent');
+  if(assetTab==='samples') el.innerHTML = viewSamples();
+  else if(assetTab==='prompts') el.innerHTML = viewPromptLib();
+  else if(assetTab==='models') el.innerHTML = viewModels();
+  else if(assetTab==='combos') el.innerHTML = viewCombos();
+  else el.innerHTML = viewHistory();
+}
+function viewSamples(){
+  return `<div class="note" style="margin-bottom:14px">以下是你本机 ComfyUI 真实跑出来的成图效果。悬浮放大、点击查看大图；「实测出图」为该配方直接产出，「同风格参考」为同底模/同题材效果参考。</div>
+  <div class="cos">${D.recipes.map(r=>{
+    const arr = samplesOfRecipe(r.id); if(!arr.length) return '';
+    return `<div class="co">
+      <div class="t"><span>${esc(r.name)}</span><span class="pill info">${esc(r.speed)}</span></div>
+      <div class="d">${esc(r.workflow)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${arr.map((s,i)=>`<div style="width:140px">
+          ${sqSample(s)}
+          <div style="font-size:11px;color:var(--tx2);margin-top:4px">${esc(s.caption)}</div>
+          <button type="button" class="ghost" style="margin-top:5px;padding:3px 6px;font-size:10px;width:100%" onclick="event.stopPropagation();useSample('${r.id}',${i})">▶ 用这张生成</button>
+        </div>`).join('')}
+      </div>
+      <div class="recs"><button onclick="useRecipePreset('${r.id}')">▶ 用这套配置生成</button></div>
+    </div>`;
+  }).join('')}</div>`;
+}
+function viewModels(){
+  const dirs = ['checkpoints','diffusion_models','unet','text_encoders','vae','loras','clip_vision','controlnet'];
+  let out = '';
+  for(const d of dirs){
+    const arr = D.models[d]||[];
+    const groups = (D.groups||[]).filter(g=>g.models.some(m=>m[0]===d)).map(g=>g.name);
+    out += `<div class="card"><h3>${d} <small>${arr.length} 个 · ${groups.length?groups.join(' / '):''}</small></h3>`;
+    if(!arr.length){ out += `<div class="empty" style="padding:14px">目录为空${d==='controlnet'?' · 装好 ControlNet 模型后可启用控图功能':''}</div>`; }
+    else out += `<div class="acards">${arr.map(m=>{
+      const gs=(D.groups||[]).filter(g=>g.models.some(x=>x[0]===d&&x[1]===m.name)).map(g=>g.name).join(' / ')||'未编入模型组';
+      const info = [m.size,d,gs].filter(Boolean).join(' · ');
+      const sm = sampleForModel(d,m.name);
+      const cover = sm
+        ? mediaTag(sm.url,{kind:sm.kind,title:m.name,meta:info+' · 效果参考',lazy:true})
+        : `<span class="big">${d==='vae'?'▣':d==='loras'?'✦':'◈'}</span>`;
+      return `<div class="acard">
+      <div class="cover">${cover}${m.preview?`<button type="button" class="specbtn" onclick="event.stopPropagation();openLBUrl('${m.preview}','${esc(m.name)}','${esc(info)} · 中文规格卡')">规格卡</button>`:''}</div>
+      <div class="body"><div class="fn" title="${esc(m.name)}">${esc(m.name)}</div><div class="meta">${esc(m.size)} · ${d}</div>
+      <div class="tags"><span class="pill info">${esc(gs)}</span></div>
+      </div></div>`;}).join('')}</div>`;
+    out += '</div>';
+  }
+  return `<div class="models-mini"><div class="note" style="margin-bottom:10px;font-size:11.5px">封面为同组模型的真实出图效果参考；悬浮或点击大图显示对应模型信息，点封面右上角「规格卡」可看该模型的中文规格说明。</div>${out}</div>`;
+}
+function viewCombos(){
+  return `<div class="note" style="margin-bottom:14px">这一页告诉你「哪些组件是一组、怎么组合」：按功能选一组模型，再选其中具体配方；每个配方已固定好主干、编码器、VAE、可选 LoRA 与采样参数，点配方即可切回配置台直接运行。</div>
+  <div class="cos">${D.groups.map(g=>{
+    const s = groupState(g);
+    const chain = ['输入', g.models.find(m=>m[2].includes('主干')||m[2].includes('底模'))?.[2]||'主模型',
+      '文本提示词 → Conditioning', g.models.some(m=>m[2].includes('编码器'))?'文本编码器':'内置 CLIP',
+      g.models.some(m=>m[2].includes('VAE'))?'VAE 解码':'内置 VAE',
+      (g.optional||[]).length?'可选 LoRA':'', '输出'].filter(Boolean);
+    return `<div class="co">
+      <div class="t"><span>${esc(g.name)}</span><span class="pill ${s.ready?(g.recipes.length?'ok':'warn'):'miss'}">${s.ready?(g.recipes.length?'齐全':'待补模型'):'缺 '+s.miss.length+' 个'}</span></div>
+      <div class="d">${esc(g.desc)}</div>
+      ${samplesOfGroup(g.id).length?`<div style="display:flex;gap:6px;margin-bottom:8px">${samplesOfGroup(g.id).slice(0,3).map(s=>`<div style="width:66px;flex:none">${sqSample(s)}</div>`).join('')}</div>`:''}
+      <div class="chain">${chain.map((c,i)=>`${i?'<em>→</em>':''}<span>${esc(c)}</span>`).join('')}</div>
+      <div class="slots">${g.models.map(m=>{
+        const ok = hasModel(m[0],m[1]);
+        return `<div class="slot"><span class="role">${esc(m[2])}</span><span class="fn" title="${esc(m[1])}">${esc(m[1])}</span><span class="pill ${ok?'ok':'miss'}">${ok?'已装':'缺'}</span></div>`;
+      }).join('')}${(g.optional||[]).map(m=>{
+        const ok = hasModel(m[0],m[1]);
+        return `<div class="slot"><span class="role">可选·${esc(m[2])}</span><span class="fn" title="${esc(m[1])}">${esc(m[1])}</span><span class="pill ${ok?'ok':'warn'}">${ok?'已装':'未装'}</span></div>`;
+      }).join('')}</div>
+      ${s.miss.length?`<div class="hint" style="font-size:11px;color:var(--err);margin-top:8px">下载：${s.miss.map(m=>esc(m[3])).join('；')}</div>`:''}
+      ${g.recipes.length?`<div class="recs">${g.recipes.map(id=>{const r=R(id);return `<button onclick="jumpTo('${g.category}','${g.id}','${id}')">▶ ${esc(r.name)}</button>`}).join('')}</div>`:''}
+    </div>`;
+  }).join('')}</div>`;
+}
+function jumpTo(c,gid,rid){
+  // 容错：分类/模型组/配方缺失或失效时，从配方定义反推，避免旧记录载入崩掉
+  const rr = rid ? R(rid) : null;
+  const gg = gid ? G(gid) : null;
+  if(!c || !D.categories.some(x=>x.id===c)) c = rr?.category || gg?.category || gg?.categories?.[0] || (D.categories[0]&&D.categories[0].id);
+  const cobj=D.categories.find(x=>x.id===c) || D.categories[0];
+  cat=cobj.id; groupId=null; recipeId=null; setView('work');
+  renderNav();
+  document.getElementById('catTitle').textContent=cobj.name; document.getElementById('catSub').textContent=cobj.sub;
+  // 组/配方不在本分类下时，退到本分类的第一个可用项
+  const gs = groupsForCat(cat);
+  let g = gs.find(x=>x.id===gid) || (rr ? gs.find(x=>(x.recipes||[]).includes(rid)) : null) || gs[0] || null;
+  groupId = g ? g.id : null;
+  onGroupChange();
+  if(rid){
+    const sel=document.getElementById('recipeSel');
+    const has = sel && (([...(sel.options||[])].some(o=>o.value===rid)) || (sel.innerHTML||'').includes('value="'+rid+'"'));
+    if(has && recipeId!==rid){ sel.value=rid; onRecipeChange(); }
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function applyFields(fields){
+  if(!fields) return;
+  for(const [k,v] of Object.entries(fields)){
+    const e=document.getElementById('f_'+k); if(!e) continue;
+    if(e.type==='checkbox') e.checked=!!v; else e.value = v==null?'':v;
+  }
+  if(fields.seed!==undefined){ seedRandom = String(fields.seed)==='-1'; if(seedRandom) seedLast=null; syncSeedUI(); }
+  const w=Number(document.getElementById('f_width')?.value), h=Number(document.getElementById('f_height')?.value);
+  document.querySelectorAll('.presets button').forEach(b=>{
+    const m=(b.getAttribute('onclick')||'').match(/applySize\((\d+),(\d+)/);
+    b.classList.toggle('on', !!m && Number(m[1])===w && Number(m[2])===h);
+  });
+  updateRatio(); refreshAllInputPreviews();
+}
+function useRecipePreset(rid){
+  const r=R(rid); if(!r) return;
+  jumpTo(r.category, r.group, rid);
+  applyFields(r.defaults);
+  toast('已载入「'+r.name+'」完整配置与提示词');
+}
+function useSample(rid,i){
+  const r=R(rid), s=samplesOfRecipe(rid)[i]; if(!r||!s) return;
+  jumpTo(r.category, r.group, rid);
+  applyFields(s.fields || r.defaults);
+  sampleIdx=i; renderSampleBox(r);
+  toast('已载入「'+s.caption+'」的配置与提示词');
+}
+let histSheet = 'ALL', histQuery = '', histSel = new Set(), histDragId = null, selState = null;
+function histId(x){ if(!x.id) x.id = 'h_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,7); return x.id; }
+let histPushTimer = null, histQuiet = false;
+function saveHistory(h){
+  const arr = h.slice(0,150);
+  try{ localStorage.setItem('comfy_panel_hist', JSON.stringify(arr)); }catch(e){}
+  if(histQuiet) return;
+  clearTimeout(histPushTimer);
+  histPushTimer = setTimeout(()=>{
+    fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:arr})}).catch(()=>{});
+  }, 300);
+}
+function mergeHistoryLists(local, extra){
+  const seen = new Set(local.map(x=>x && x.id).filter(Boolean));
+  const merged = local.slice(); let added = 0;
+  for(const it of extra){ if(it && it.id && !seen.has(it.id)){ merged.push(it); seen.add(it.id); added++; } }
+  return {merged, added};
+}
+async function recoverHistoryFromOutput(silent){
+  // 从 ComfyUI 输出目录的 PNG 元数据重建记录（浏览器存储被清空后的兜底恢复）
+  try{
+    if(!silent) toast('正在扫描输出目录恢复历史记录…');
+    const r = await (await fetch('/api/history/rebuild?limit=150')).json();
+    const arr = Array.isArray(r.items) ? r.items : [];
+    if(!arr.length){ if(!silent) toast('输出目录里没有可恢复的图片记录'); return 0; }
+    const {merged, added} = mergeHistoryLists(getHistory(), arr);
+    histQuiet = true; saveHistory(merged); histQuiet = false;
+    await fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,150)})}).catch(()=>{});
+    if(added || !silent) toast('已从输出目录恢复 '+added+' 条生成记录');
+    const at = document.getElementById('atab-history');
+    if(at && at.classList.contains('on')) renderAsset();
+    return added;
+  }catch(e){ if(!silent) toast('恢复失败：'+e.message); return 0; }
+}
+async function syncHistoryFromServer(){
+  // 生成记录同时存到服务端 history.json：浏览器本地存储被清/换浏览器也能从服务端恢复
+  try{
+    const r = await (await fetch('/api/history')).json();
+    const srv = Array.isArray(r.items) ? r.items : [];
+    const local = getHistory();
+    if(!srv.length && !local.length){
+      // 本地和服务端都没有：尝试从 ComfyUI 输出目录恢复
+      await recoverHistoryFromOutput(true);
+      return;
+    }
+    if(!srv.length){
+      if(local.length) fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:local.slice(0,150)})}).catch(()=>{});
+      return;
+    }
+    const {merged, added} = mergeHistoryLists(local, srv);
+    if(added || local.length !== merged.length || !local.length){
+      histQuiet = true; saveHistory(merged); histQuiet = false;
+      fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,150)})}).catch(()=>{});
+      if(added) toast('已从服务端恢复 '+added+' 条生成记录');
+      const at = document.getElementById('atab-history');
+      if(at && at.classList.contains('on')) renderAsset();
+    }
+  }catch(e){}
+}
+function getHistory(){
+  let h=[]; try{ h=JSON.parse(localStorage.getItem('comfy_panel_hist')||'[]'); }catch(e){}
+  if(!Array.isArray(h)) h=[];
+  let fixed=false;
+  h.forEach(x=>{ if(!x.id){ histId(x); fixed=true; } });
+  if(fixed) saveHistory(h);
+  return h;
+}
+function addHistory(item){ const h=getHistory(); histId(item); h.unshift(item); saveHistory(h); histSel.clear(); if(assetTab==='history') renderAsset(); }
+function delHistory(id){ saveHistory(getHistory().filter(x=>x.id!==id)); histSel.delete(id); renderAsset(); }
+function histAutoTitle(x){
+  // 记录自动标题：模型组中文名 → 配方名 → 未分组
+  const g = G(x.group);
+  return g?.name || (x.group && x.group !== '未分组' ? x.group : '未分组');
+}
+function histTitle(x){
+  // 显示标题：用户手动改过就用改过的，否则用自动标题
+  return (x && x.title) ? x.title : histAutoTitle(x || {});
+}
+function histSetTitle(id, title){
+  const h=getHistory(); const x=h.find(v=>v.id===id); if(!x) return;
+  if(title){ x.title = title; } else { delete x.title; }
+  saveHistory(h);
+  if(assetTab==='history') renderAsset();
+  toast(title ? ('已把模型标题改为「'+title+'」') : '已恢复自动模型标题');
+}
+function histGroups(){
+  const counts={};
+  getHistory().forEach(x=>{ const k=histTitle(x); counts[k]=(counts[k]||0)+1; });
+  return Object.keys(counts).map(id=>({id, name: id, n: counts[id]}));
+}
+function histFiltered(){
+  const q=histQuery.trim().toLowerCase();
+  return getHistory().filter(x=>{
+    if(histSheet!=='ALL' && histTitle(x)!==histSheet) return false;
+    if(q){
+      const f=x.fields||{};
+      const txt=[x.time, histTitle(x), G(x.group)?.name, x.recipe, R(x.recipe)?.name, f.prompt, f.negative,
+        (x.outputs||[]).map(o=>o.name).join(' ')].join(' ').toLowerCase();
+      if(!txt.includes(q)) return false;
+    }
+    return true;
+  });
+}
+function setHistSheet(s){ histSheet=s; histSel.clear(); renderAsset(); }
+function onHistQuery(v){
+  histQuery=v;
+  const el=document.getElementById('histQuery'), pos=el?el.selectionStart:v.length;
+  renderAsset();
+  const ne=document.getElementById('histQuery');
+  if(ne){ ne.focus(); ne.setSelectionRange(pos,pos); }
+}
+function toggleHistSel(id, force){
+  if(force===undefined) histSel.has(id)?histSel.delete(id):histSel.add(id);
+  else force?histSel.add(id):histSel.delete(id);
+  updateHistSelUI();
+}
+function updateHistSelUI(){
+  document.querySelectorAll('#hgrid .hcard').forEach(c=>{
+    const on=histSel.has(c.dataset.id); c.classList.toggle('sel',on);
+    const ck=c.querySelector('.hcheck'); if(ck) ck.textContent=on?'✓':'';
+  });
+  const b=document.getElementById('hbulk');
+  if(b){
+    b.classList.toggle('on',histSel.size>0);
+    const sp=b.querySelector('span'); if(sp) sp.innerHTML='已选 <b>'+histSel.size+'</b> 项';
+    const dl=b.querySelector('button.danger'); if(dl) dl.textContent='删除所选 ('+histSel.size+')';
+  }
+}
+function clearHistSel(){ histSel.clear(); updateHistSelUI(); }
+function delHistSelected(){
+  if(!histSel.size) return;
+  const n=histSel.size;
+  saveHistory(getHistory().filter(x=>!histSel.has(x.id)));
+  histSel.clear(); renderAsset(); toast('已删除 '+n+' 条生成记录');
+}
+function moveHistOrder(srcId, tgtId, after){
+  const h=getHistory(), si=h.findIndex(x=>x.id===srcId);
+  if(si<0 || !h.some(x=>x.id===tgtId) || si===h.findIndex(x=>x.id===tgtId)) return;
+  const [it]=h.splice(si,1), nt=h.findIndex(x=>x.id===tgtId);
+  h.splice(after?nt+1:nt,0,it);
+  saveHistory(h); renderAsset(); toast('已更新排序');
+}
+function viewHistory(){
+  const h=getHistory(), gs=histGroups();
+  if(!h.length) return '<div class="card"><div class="empty">还没有生成记录。每次点「生成并运行」完成后，模型、提示词、参数和输出会自动记在这里。</div></div>';
+  if(histSheet!=='ALL' && !gs.some(g=>g.id===histSheet)) histSheet='ALL';
+  const arr=histFiltered();
+  const tabs=`<button class="${histSheet==='ALL'?'on':''}" onclick="setHistSheet('ALL')">全部<span class="n">${h.length}</span></button>`+
+    gs.map(g=>`<button class="${histSheet===g.id?'on':''}" onclick="setHistSheet('${esc(g.id)}')">${esc(g.name)}<span class="n">${g.n}</span></button>`).join('');
+  const opts=`<option value="ALL">全部模型（${h.length}）</option>`+
+    gs.map(g=>`<option value="${esc(g.id)}" ${histSheet===g.id?'selected':''}>${esc(g.name)}（${g.n}）</option>`).join('');
+  return `<div class="sheetbar">${tabs}</div><div class="sheetpanel">
+    <div class="histtools">
+      <div class="fld"><label>按模型筛选</label><select onchange="setHistSheet(this.value)">${opts}</select></div>
+      <div class="fld grow"><label>搜索提示词 / 文件名</label><input type="text" id="histQuery" value="${esc(histQuery)}" placeholder="输入关键词筛选…" oninput="onHistQuery(this.value)"></div>
+      <button class="ghost" onclick="clearHistSel()">取消多选</button>
+      <button class="ghost" onclick="recoverHistoryFromOutput()" title="扫描 ComfyUI 输出目录里的图片元数据，把历史记录补回来">从输出目录恢复记录</button>
+    </div>
+    <div class="hbulk ${histSel.size?'on':''}" id="hbulk"><span>已选 <b>${histSel.size}</b> 项</span>
+      <button class="ghost" onclick="clearHistSel()">取消选择</button>
+      <button class="danger" onclick="delHistSelected()">删除所选 (${histSel.size})</button>
+    </div>
+    ${arr.length?`<div class="hgrid" id="hgrid">${arr.map(x=>{
+      const r=R(x.recipe), g=G(x.group), f=x.fields||{}, o=(x.outputs||[])[0], id=histId(x);
+      const ourl=o?.url, okind=o?.kind||'image';
+      const curTitle = histTitle(x);
+      const title= curTitle+' · '+(o?.name||r?.name||'');
+      const meta=[curTitle,x.time,(f.prompt||'').slice(0,80),
+        f.width?f.width+'×'+f.height:''].filter(Boolean).join(' · ');
+      // 模型标题下拉：全部模型组 + 未分组 + 恢复自动
+      const gopts = (D?.groups||[]).map(gg=>`<option value="${esc(gg.name)}" ${gg.name===curTitle?'selected':''}>${esc(gg.name)}</option>`).join('');
+      const curIsGroup = (D?.groups||[]).some(gg=>gg.name===curTitle);
+      return `<div class="hcard ${histSel.has(id)?'sel':''}" data-id="${esc(id)}" draggable="true">
+        <span class="hcheck" title="点击多选" onclick="event.stopPropagation();toggleHistSel('${esc(id)}')">${histSel.has(id)?'✓':''}</span>
+        ${ourl?sqMedia(ourl,{kind:okind,name:o.name,title,meta}):'<div class="sqbox"><span style="color:var(--tx3);font-size:11px">无输出</span></div>'}
+        <select class="htitle" title="修改这条记录的模型标题" onclick="event.stopPropagation()" onchange="histSetTitle('${esc(id)}', this.value)">
+          ${x.title?`<option value="${esc(x.title)}" selected>${esc(x.title)}</option>`:''}
+          ${gopts}
+          <option value="未分组" ${curTitle==='未分组'?'selected':''}>未分组</option>
+          ${!curIsGroup && curTitle!=='未分组' && !x.title ? `<option value="${esc(curTitle)}" selected>${esc(curTitle)}</option>`:''}
+          ${x.title?`<option value="">↺ 恢复自动标题（${esc(histAutoTitle(x))}）</option>`:''}
+        </select>
+        <div class="hsub">${esc(r?.name||x.recipe||'')} · ${esc(x.time||'')}</div>
+        <div class="hprompt" title="${esc(f.prompt||'')}">${esc(f.prompt||'（无提示词）')}</div>
+        <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button><button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
+      </div>`;
+    }).join('')}</div>`:'<div class="empty">当前筛选下没有记录</div>'}
+    <div class="hist-tip">拖动卡片可调整排序（顺序自动保存）· 在空白处按住鼠标拖出选框可批量多选 · 点左上角方框或 Ctrl/Shift+点击多选 · 悬浮图片放大，点击查看大图</div>
+  </div>`;
+}
+function loadHist(id){
+  const x=getHistory().find(v=>v.id===id); if(!x){ toast('找不到这条生成记录'); return; }
+  const r = R(x.recipe);
+  const g = G(x.group);
+  // 旧记录可能缺 cat / group / recipe：按配方或模型组反推
+  let c = x.cat, gid = x.group, rid = x.recipe;
+  if(r){ c = c || r.category; gid = gid || r.group; rid = rid || r.id; }
+  if(!rid && g && g.recipes && g.recipes.length) rid = g.recipes[0];
+  if(!c){ const gg = G(gid); c = r?.category || gg?.category || gg?.categories?.[0]; }
+  if(!c || !D.categories.some(cc=>cc.id===c)){
+    toast('这条历史记录的配方已不存在，无法载入配置'); return;
+  }
+  jumpTo(c, gid, rid);
+  // 历史记录里的配方已不存在时，仍把参数填进当前表单，并明确提示
+  const missingRecipe = !!rid && !R(rid);
+  setTimeout(()=>{
+    applyFields(x.fields||{});
+    // 优先用记录里的 promptId（提示词库仍在），否则按提示词内容反查
+    const byId = x.promptId ? (promptsDB.items||[]).find(i=>i.id===x.promptId) : null;
+    if(byId){
+      activePromptId = byId.id;
+      renderPromptToolsBar();
+      const sel=document.getElementById('savedPromptSel'); if(sel) sel.value = byId.id;
+    } else {
+      syncPromptMatch(x.fields||{});
+    }
+    const hit = (promptsDB.items||[]).find(i=>i.id===activePromptId);
+    toast(hit ? ('已载入这套配置 · 提示词库已同步「'+hit.name+'」') :
+      (missingRecipe ? '原配方已不存在，已按参数填入当前配方' : '已载入这套配置（提示词库未匹配到，可手动选择）'));
+  },220);
+}
+async function openHistDir(id){
+  const x=getHistory().find(v=>v.id===id); if(!x){ toast('找不到这条生成记录'); return; }
+  const o=(x.outputs||[])[0];
+  const url = o?.url || '';
+  if(url.startsWith('/api/view')){ toast('该记录来自远程 ComfyUI，输出文件在远端，无法在本地资源管理器打开'); return; }
+  try{
+    const r=await (await fetch('/api/open_dir',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({url, kind:o?.kind||'image'})})).json();
+    if(r.ok){
+      toast(r.note || ('已打开目录'+(o?.name?'：'+o.name:'')));
+    } else {
+      toast('打开目录失败：'+(r.error||'未知错误'));
+    }
+  }catch(e){ toast('打开目录失败：'+e.message); }
+}
+
+/* ---------------- 生成记录：拖拽排序 / 框选多选 ---------------- */
+document.addEventListener('dragstart', e=>{
+  const c=e.target.closest('#hgrid .hcard'); if(!c) return;
+  histDragId=c.dataset.id; c.classList.add('dragging');
+  e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',histDragId);
+});
+document.addEventListener('dragover', e=>{
+  if(!histDragId) return;
+  const c=e.target.closest('#hgrid .hcard');
+  document.querySelectorAll('#hgrid .hcard').forEach(x=>x.classList.remove('drop-before','drop-after'));
+  if(!c || c.dataset.id===histDragId) return;
+  e.preventDefault();
+  const r=c.getBoundingClientRect();
+  c.classList.add((e.clientX-r.left)<r.width/2?'drop-before':'drop-after');
+});
+document.addEventListener('drop', e=>{
+  if(!histDragId) return;
+  const c=e.target.closest('#hgrid .hcard');
+  if(c && c.dataset.id!==histDragId){
+    e.preventDefault();
+    const r=c.getBoundingClientRect();
+    moveHistOrder(histDragId, c.dataset.id, (e.clientX-r.left)>=r.width/2);
+  }
+  histDragId=null;
+  document.querySelectorAll('#hgrid .hcard').forEach(x=>x.classList.remove('dragging','drop-before','drop-after'));
+});
+document.addEventListener('dragend', ()=>{
+  histDragId=null;
+  document.querySelectorAll('#hgrid .hcard').forEach(x=>x.classList.remove('dragging','drop-before','drop-after'));
+});
+const selRect = document.getElementById('selRect');
+document.addEventListener('mousedown', e=>{
+  if(e.button!==0 || !document.getElementById('hgrid')) return;
+  if(e.target.closest('.hcard, button, select, input, textarea, a, .imgdd, #hoverBox, #lightbox')) return;
+  if(!e.target.closest('.sheetpanel')) return;
+  selState={x:e.clientX, y:e.clientY, add:e.ctrlKey||e.metaKey||e.shiftKey, base:new Set(histSel)};
+  if(!selState.add){ histSel.clear(); updateHistSelUI(); }
+  selRect.style.display='block';
+  updateSelRect(e.clientX, e.clientY);
+  hideHover();
+});
+function updateSelRect(x,y){
+  if(!selState) return;
+  const l=Math.min(selState.x,x), t=Math.min(selState.y,y), w=Math.abs(x-selState.x), h=Math.abs(y-selState.y);
+  Object.assign(selRect.style,{left:l+'px',top:t+'px',width:w+'px',height:h+'px'});
+  const set=new Set(selState.base);
+  document.querySelectorAll('#hgrid .hcard').forEach(c=>{
+    const cr=c.getBoundingClientRect();
+    if(cr.left<l+w && cr.right>l && cr.top<t+h && cr.bottom>t) set.add(c.dataset.id);
+  });
+  histSel=new Set(set); updateHistSelUI();
+}
+document.addEventListener('mousemove', e=>{ if(selState) updateSelRect(e.clientX,e.clientY); });
+document.addEventListener('mouseup', ()=>{ if(selState){ selRect.style.display='none'; selState=null; } });
+
+/* ---------------- 预览图悬浮放大 / 点击小窗 ---------------- */
+const hb = document.getElementById('hoverBox');
+const hbi = hb.querySelector('img'), hbv = document.getElementById('hbVid'), hbc = hb.querySelector('.cap');
+function showHover(im, e, wide){
+  if(selState) return;
+  const isV = im.dataset.kind === 'video' || im.tagName === 'VIDEO';
+  const src = im.dataset.src || im.dataset.hsrc || im.currentSrc || im.src;
+  hbi.style.display = isV ? 'none' : 'block';
+  hbv.style.display = isV ? 'block' : 'none';
+  if(isV){ if(hbv.getAttribute('src') !== src) hbv.src = src; hbv.play().catch(()=>{}); }
+  else { if(hbi.getAttribute('src') !== src) hbi.src = src; hbv.pause(); }
+  hbc.textContent = im.dataset.title || im.dataset.htitle || '';
+  hb.classList.toggle('wide', !!wide);
+  hb.style.display = 'block';
+  moveHover(e);
+}
+function moveHover(e){
+  if(hb.style.display === 'none') return;
+  const w = hb.offsetWidth || 250, h = hb.offsetHeight || 330;
+  let x = e.clientX + 20, y = e.clientY + 20;
+  if(x + w > window.innerWidth - 12) x = Math.max(8, e.clientX - w - 20);
+  if(y + h > window.innerHeight - 12) y = Math.max(8, window.innerHeight - h - 12);
+  hb.style.left = x + 'px'; hb.style.top = y + 'px';
+}
+function hideHover(){ hb.style.display = 'none'; hbv.pause(); }
+function openLB(im){
+  const isV = im.dataset.kind === 'video' || im.tagName === 'VIDEO';
+  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
+  li.style.display = isV ? 'none' : 'block';
+  lv.style.display = isV ? 'block' : 'none';
+  const src = im.dataset.src || im.currentSrc || im.src;
+  if(isV){ if(lv.getAttribute('src') !== src) lv.src = src; lv.play().catch(()=>{}); }
+  else li.src = src;
+  document.getElementById('lbName').textContent = im.dataset.title || '';
+  document.getElementById('lbMeta').textContent = im.dataset.meta || '';
+  document.getElementById('lightbox').style.display = 'flex';
+  hideHover();
+}
+function openLBUrl(url,title,meta){
+  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
+  li.style.display = 'block'; lv.style.display = 'none';
+  li.src = url;
+  document.getElementById('lbName').textContent = title || '';
+  document.getElementById('lbMeta').textContent = meta || '';
+  document.getElementById('lightbox').style.display = 'flex';
+  hideHover();
+}
+function closeLB(){
+  document.getElementById('lightbox').style.display = 'none';
+  document.getElementById('lbVid').pause();
+}
+document.addEventListener('mouseover', e=>{
+  const it = e.target.closest('.imgdd-item');
+  if(it){
+    const im = it.querySelector('img[data-hsrc]');
+    if(im) showHover(im, e, true); else hideHover();
+    return;
+  }
+  const im = e.target.closest('.preview-img');
+  if(im) showHover(im, e);
+});
+document.addEventListener('mousemove', moveHover);
+document.addEventListener('mouseout', e=>{
+  if(e.target.closest('.imgdd-item') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.imgdd-item'))) hideHover();
+  const im = e.target.closest('.preview-img'); if(im) hideHover();
+});
+document.addEventListener('click', e=>{
+  const card = e.target.closest('#hgrid .hcard');
+  if(card && (e.ctrlKey||e.metaKey||e.shiftKey) && !e.target.closest('button, .preview-img')){
+    e.preventDefault(); toggleHistSel(card.dataset.id); return;
+  }
+  const im = e.target.closest('.preview-img'); if(im && !e.target.closest('.imgdd-item')) openLB(im);
+  if(!e.target.closest('.imgdd')) closeImgDDs();
+});
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape'){ closeLB(); closeImgDDs(); closePromptSave(); closePromptImagesModal(); hideHover(); clearHistSel(); }
+  if((e.key === 'Delete' || e.key === 'Backspace') && histSel.size && !e.target.closest('input,textarea,select')){
+    e.preventDefault(); delHistSelected();
+  }
+});
+
+function toggleSide(force){
+  const wrap = document.querySelector('.wrap');
+  const off = force == null ? !wrap.classList.contains('side-off') : !!force;
+  wrap.classList.toggle('side-off', off);
+  const b = document.getElementById('sideToggleBtn');
+  if(b) b.textContent = off ? '▶' : '◀';
+  try{ localStorage.setItem('comfy_panel_sideoff', off ? '1' : '0'); }catch(e){}
+}
+try{ toggleSide(localStorage.getItem('comfy_panel_sideoff') === '1'); }catch(e){}
+document.addEventListener('click', e=>{ if(!e.target || !e.target.closest || !e.target.closest('#statusDD')) closeUrlDD(); });
+
+loadBootstrap();
+</script>
+</body>
+</html>

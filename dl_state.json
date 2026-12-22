@@ -1,0 +1,51 @@
+{
+  "tasks": [
+    {
+      "id": "dl_8af10881c8",
+      "url": "https://liblibai-online.liblib.cloud/web/model/95d5d6bc8bbe462ebefe6d95b9a16c0c/daed36f02ca92db9ad154d0a6b5d981d380586d337a4a5b03dde82c0e89b1308.safetensors?auth_key=1797917474-b76a68f66b2647519202cb60bb9f4102-0-25ea3646f7356361388d431dd145db52&attname=Axsneg-minNG_XL.safetensors",
+      "filename": "Axsneg-minNG_XL.safetensors",
+      "folder": "checkpoints",
+      "rel": "checkpoints/Axsneg-minNG_XL.safetensors",
+      "dest": "C:\\soft\\ComfyUI-aki-v3\\ComfyUI\\models\\checkpoints\\Axsneg-minNG_XL.safetensors",
+      "size": 6938043502,
+      "downloaded": 6938043502,
+      "status": "done",
+      "speed": 0,
+      "error": "",
+      "source": "direct",
+      "type": "底模 Checkpoint（单文件全模型）",
+      "why": "safetensors 未匹配到专用关键字，默认按 Checkpoint 底模处理（可在下拉里改）",
+      "overwrite": false,
+      "created_at": 1797915740.8283641,
+      "updated_at": 1797916659.8716686,
+      "finished_at": 1797916659.8716512,
+      "size_text": "6.46 GB",
+      "downloaded_text": "6.46 GB",
+      "pct": 100
+    },
+    {
+      "id": "dl_f6e480eecb",
+      "url": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors",
+      "filename": "v1-5-pruned-emaonly-fp16.safetensors",
+      "folder": "checkpoints",
+      "rel": "checkpoints/v1-5-pruned-emaonly-fp16.safetensors",
+      "dest": "C:\\soft\\ComfyUI-aki-v3\\ComfyUI\\models\\checkpoints\\v1-5-pruned-emaonly-fp16.safetensors",
+      "size": 2132696762,
+      "downloaded": 2132696762,
+      "status": "done",
+      "speed": 0,
+      "error": "",
+      "source": "huggingface",
+      "type": "SD1.5 底模（fp16）",
+      "why": "推荐模型",
+      "overwrite": false,
+      "created_at": 1797915134.1849065,
+      "updated_at": 1797915372.29537,
+      "finished_at": 1797915372.2953568,
+      "size_text": "1.99 GB",
+      "downloaded_text": "1.99 GB",
+      "pct": 100
+    }
+  ],
+  "uploads": []
+}

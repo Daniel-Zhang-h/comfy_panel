@@ -1,0 +1,43 @@
+{
+  "items": [
+    {
+      "id": "grp_custom_026bb130",
+      "category": "t2i",
+      "categories": [
+        "t2i"
+      ],
+      "name": "夜明-动漫",
+      "tag": "自定义模型组",
+      "accent": "green",
+      "desc": "自定义模型组：保存自「夜明 Yoake 动漫画质」的页面配置（主干 / VAE / 编码器覆盖、LoRA 禁用与追加都会保留）。选中即按保存时配置生效，可改名或删除。",
+      "models": [
+        [
+          "checkpoints",
+          "夜明Yoake-Illustrious_V4.safetensors",
+          "配方模型",
+          ""
+        ],
+        [
+          "loras",
+          "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
+          "配方模型",
+          ""
+        ]
+      ],
+      "optional": [],
+      "recipes": [
+        "yoake_anime"
+      ],
+      "custom": true,
+      "created_at": "2026-12-22 11:03:34",
+      "snapshot": {
+        "recipe": "yoake_anime",
+        "overrides": {},
+        "disabled": [
+          "loras/细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors"
+        ],
+        "extra": []
+      }
+    }
+  ]
+}
