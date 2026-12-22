@@ -881,6 +881,16 @@ def iter_workflow_paths():
                 if os.path.isfile(p): out[f] = p
     return out
 
+def safe_wf_filename(name, default="面板生成.json"):
+    """清洗工作流文件名：Windows 下 ':' 会变成 NTFS 数据流（基准文件 0 字节，前端读不到内容）"""
+    name = os.path.basename(str(name or "").replace("\\", "/")).strip()
+    repl = {":": "：", "/": "-", "\\": "-", "*": "_", "?": "_", '"': "'", "<": "_", ">": "_", "|": "_"}
+    for k, v in repl.items(): name = name.replace(k, v)
+    name = "".join(ch for ch in name if ord(ch) >= 32).strip(" .")
+    if not name: name = default
+    if not name.lower().endswith(".json"): name += ".json"
+    return name
+
 def current_models():
     c = load_sync_cache()
     if c and isinstance(c.get("models"), dict):
@@ -1250,6 +1260,9 @@ def check_group(group):
 # ---------------------------------------------------------------------------
 BYPASSABLE_TYPES = {"LoraLoader": {0: "model", 1: "clip"},
                     "LoraLoaderModelOnly": {0: "model"}}
+# 核心模型加载器：工作流没有它们就无法运行，不能从工作流去掉（只能在自由组合里换成别的模型）
+CORE_LOADER_TYPES = {"CheckpointLoaderSimple", "UNETLoader", "UnetLoaderGGUF", "UnetLoaderGGUFAdvanced",
+                     "CLIPLoader", "CLIPLoaderGGUF", "VAELoader", "CLIPVisionLoader"}
 MAIN_DIRS = {"checkpoints", "unet", "diffusion_models"}
 WAN_ARCH = {"wan", "wan21", "wan22"}
 
@@ -1384,31 +1397,130 @@ def find_model_nodes(api, name):
     return [nid for nid, e in api.items()
             if any(isinstance(v, str) and v == name for v in e["inputs"].values())]
 
+def _passthrough_map(api, nid, e):
+    """计算节点被旁路时「输出槽 -> 上游来源连线」的映射。
+    返回 (mapping, ok)：ok=False 表示有下游用到了无法旁路的输出槽（该节点不能去掉）。
+    无下游引用时返回 ({}, True)，直接删除即可。"""
+    t = e["class_type"]
+    in_defs, out_defs = NODE_PORT_DEFS.get(t, ([], []))
+    inputs = e["inputs"]
+    used_slots = set()
+    for other_nid, other in api.items():
+        if other_nid == nid: continue
+        for v in other["inputs"].values():
+            if isinstance(v, list) and len(v) == 2 and str(v[0]) == str(nid):
+                used_slots.add(int(v[1]))
+    if not used_slots:
+        return {}, True
+    if t in BYPASSABLE_TYPES:
+        m = {}
+        for out_port, in_name in BYPASSABLE_TYPES[t].items():
+            src = inputs.get(in_name)
+            if isinstance(src, list) and len(src) == 2: m[out_port] = list(src)
+        return m, all(s in m for s in used_slots)
+    mapping = {}
+    for slot in used_slots:
+        if slot >= len(out_defs): return {}, False
+        oname, otype = out_defs[slot]
+        src = None
+        for in_name, itype in in_defs:
+            if itype != otype: continue
+            v = inputs.get(in_name)
+            if isinstance(v, list) and len(v) == 2:
+                src = list(v); break
+        if src is None: return {}, False
+        mapping[slot] = src
+    return mapping, True
+
+def prune_orphan_nodes(api):
+    """删除不再被任何输出节点（Save/Preview/VHS）依赖的孤立节点"""
+    if not isinstance(api, dict) or not api: return []
+    targets = [nid for nid, e in api.items() if any(k in e.get("class_type", "") for k in ("Save", "Preview", "VHS_"))]
+    if not targets: return []
+    reach, stack = set(), list(targets)
+    while stack:
+        nid = stack.pop()
+        if nid in reach or nid not in api: continue
+        reach.add(nid)
+        for v in api[nid].get("inputs", {}).values():
+            if isinstance(v, list) and len(v) == 2:
+                stack.append(str(v[0]))
+    dead = [nid for nid in list(api) if nid not in reach]
+    for nid in dead: del api[nid]
+    return dead
+
+def _cascade_remove(api, root_nid):
+    """删除 root_nid；其下游节点能旁路（同类型输入直通）就旁路，不能旁路的随根一起删并继续向下传播。
+    用于细节控检测器这类没有输入源头的可选分支。返回 (删除的节点, 被旁路的节点)"""
+    remove = [root_nid]
+    bypassed = []
+    qi = 0
+    while qi < len(remove):
+        rid = remove[qi]; qi += 1
+        consumers = []
+        for cid, ce in api.items():
+            if cid in remove: continue
+            for v in ce.get("inputs", {}).values():
+                if isinstance(v, list) and len(v) == 2 and str(v[0]) == str(rid):
+                    consumers.append(cid); break
+        for cid in consumers:
+            if cid in remove: continue
+            ce = api.get(cid)
+            if not ce: continue
+            mapping, ok = _passthrough_map(api, cid, ce)
+            if ok:
+                rset = {str(x) for x in remove}
+                for slot, src in mapping.items():
+                    if str(src[0]) in rset: ok = False; break
+            if ok:
+                for other_nid, other in api.items():
+                    if other_nid == cid: continue
+                    for k, v in other.get("inputs", {}).items():
+                        if isinstance(v, list) and len(v) == 2 and str(v[0]) == str(cid) and int(v[1]) in mapping:
+                            other["inputs"][k] = list(mapping[int(v[1])])
+                bypassed.append((cid, ce.get("class_type", "")))
+                del api[cid]
+            else:
+                remove.append(cid)
+    for rid in remove:
+        if rid in api: del api[rid]
+    return remove, bypassed
+
 def disable_models(api, disabled, warnings):
-    """把可旁路的 LoRA 节点摘掉，下游连线自动接回上游"""
+    """把模型从本次调用的工作流中去掉（不改动磁盘文件）：
+    - LoRA：摘掉 LoraLoader 并把上下游接回；
+    - 细节控 / IPAdapter / 放大 等带同类型直通输入的节点：通用旁路（输出直接接上游同类型输入），并清理孤立分支；
+    - 主干/VAE/编码器等必需 loader 无法旁路：保留并给出提示（可在自由组合里换模型）。"""
     done = []
     for name in (disabled or []):
         nids = find_model_nodes(api, name)
         if not nids:
-            warnings.append(f"模型 {name} 不在当前工作流中，无需禁用"); continue
-        for nid in nids:
+            continue  # 不在当前工作流 / 已被覆盖替换：无需处理，也不算错误
+        removed_any = False
+        for nid in list(nids):
             e = api.get(nid)
             if not e: continue
             t = e["class_type"]
-            if t not in BYPASSABLE_TYPES:
-                warnings.append(f"{name} 属于必需节点 {t}，不能单独禁用"); continue
-            mapping = {}
-            for out_port, in_name in BYPASSABLE_TYPES[t].items():
-                src = e["inputs"].get(in_name)
-                if isinstance(src, list) and len(src) == 2: mapping[out_port] = list(src)
-            if not mapping:
-                warnings.append(f"{name} 无可旁路连线，跳过禁用"); continue
-            for other_nid, other in api.items():
-                if other_nid == nid: continue
-                for k, v in other["inputs"].items():
-                    if isinstance(v, list) and len(v) == 2 and v[0] == nid and v[1] in mapping:
-                        other["inputs"][k] = list(mapping[v[1]])
-            del api[nid]
+            mapping, ok = _passthrough_map(api, nid, e)
+            if ok:
+                for other_nid, other in api.items():
+                    if other_nid == nid: continue
+                    for k, v in other["inputs"].items():
+                        if isinstance(v, list) and len(v) == 2 and str(v[0]) == str(nid) and int(v[1]) in mapping:
+                            other["inputs"][k] = list(mapping[int(v[1])])
+                del api[nid]
+                removed_any = True
+                continue
+            if t in CORE_LOADER_TYPES:
+                msg = f"「{name}」是必需节点（{t}），无法从本次工作流去掉；想换掉它请在「全部模型 · 自由组合」里选其他已装模型"
+                if msg not in warnings: warnings.append(msg)
+                continue
+            # 可选分支源头（如细节控检测器 UltralyticsDetectorProvider）：连带清理整条分支，
+            # 中间节点能旁路的（DetailerForEach 等）自动旁路接回主链
+            rmv, _byp = _cascade_remove(api, nid)
+            if rmv: removed_any = True
+        if removed_any:
+            prune_orphan_nodes(api)
             if name not in done: done.append(name)
     return done
 
@@ -2037,7 +2149,22 @@ def load_custom_groups():
         return []
     items = d.get("items") if isinstance(d, dict) else (d if isinstance(d, list) else [])
     if not isinstance(items, list): return []
-    return [g for g in items if isinstance(g, dict) and g.get("id")]
+    out = [g for g in items if isinstance(g, dict) and g.get("id")]
+    # 兼容修复：曾保存过的自定义组若 snapshot.removed 里的模型被从 models 列表剔除，
+    # 补回 models（选中该组时前端仍会按 removed 隐藏它们，但会出现在「已移除的模型」里可「＋ 添加」回来）
+    for g in out:
+        sn = g.get("snapshot") if isinstance(g.get("snapshot"), dict) else {}
+        rem = sn.get("removed") if isinstance(sn.get("removed"), list) else []
+        if not rem: continue
+        models = g.get("models") if isinstance(g.get("models"), list) else []
+        have = {str(m[0]) + "/" + str(m[1]) for m in models if isinstance(m, (list, tuple)) and len(m) >= 2}
+        for k in rem:
+            if not isinstance(k, str) or k in have or "/" not in k: continue
+            d, nm = k.split("/", 1)
+            models.append([d, nm, "配方模型", ""])
+            have.add(k)
+        g["models"] = models
+    return out
 
 def save_custom_groups(items):
     tmp = CUSTOM_GROUPS_FILE + ".tmp"
@@ -2080,7 +2207,7 @@ def effective_groups():
     out.extend(load_custom_groups())
     return out
 
-def build_custom_group(name, category, recipe, overrides, disabled, extra):
+def build_custom_group(name, category, recipe, overrides, disabled, extra, removed=None):
     cm = combos()["models"]
     recipe_models = combos()["recipe_models"].get(recipe, [])
     models, seen = [], set()
@@ -2090,6 +2217,8 @@ def build_custom_group(name, category, recipe, overrides, disabled, extra):
         seen.add(key)
         models.append([dir_, nm, role, ""])
     for k in recipe_models:
+        # 模型列表保留配方全部模型；被「移除」的记在 snapshot.removed 里，
+        # 选中该组时上方列表自动隐藏它们（只显示实际使用的），下方「已移除的模型」可随时「＋ 添加」回来
         m = cm.get(k)
         if m: add(m["dir"], m["name"], "配方模型")
     role_label = {"main": "覆盖主干", "vae": "覆盖 VAE", "clip": "覆盖文本编码器", "clip_vision": "覆盖 CLIP Vision"}
@@ -2117,6 +2246,7 @@ def build_custom_group(name, category, recipe, overrides, disabled, extra):
         "snapshot": {"recipe": recipe,
                      "overrides": {k: v for k, v in (overrides or {}).items() if v},
                      "disabled": list(disabled or []),
+                     "removed": list(removed or []),
                      "extra": list(extra or [])},
     }
 
@@ -2985,6 +3115,10 @@ def dl_start_task(body):
             DL_QUEUE.append(task["id"])
         DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
         out = dl_task_public(task)
+    try:
+        dl_remember_link(folder, filename, url, "download")
+    except Exception:
+        pass
     dl_save_state()
     dl_ensure_worker()
     return {"ok": True, "task": out}
@@ -3230,6 +3364,89 @@ def dl_upload_worker(uid):
         dl_save_state()
 
 
+# ---- 已装模型的「当时下载链接」记录（分享给别人用） ----
+MODEL_LINKS_FILE = os.path.join(HERE, "model_links.json")
+# 历史已装模型的原始下载来源（按本机 2026-12-22 之前安装时用过的链接整理，均验证可访问）
+DL_KNOWN_LINKS = {
+    "checkpoints/SD1.5通用底模-fp16.safetensors": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors",
+    "checkpoints/v1-5-pruned-emaonly-fp16.safetensors": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors",
+    "checkpoints/国风3_v34-国风水墨-SD1.5.safetensors": "https://modelscope.cn/models/mixLine/Guofeng3/resolve/master/3Guofeng3_v34.safetensors",
+    "checkpoints/动漫通用底模-IllustriousXL_v2-SDXL.safetensors": "https://hf-mirror.com/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors",
+    "checkpoints/麦橘写实v2-威力加强典藏版-SD1.5.safetensors": "https://www.liblib.art/modelinfo/bced6d7ec1460ac7b923fc5bc95c4540",
+    "diffusion_models/文生图底模-ZImageTurbo-int8-古风写实.safetensors": "https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+    "diffusion_models/首尾帧模型-Wan2.1-14B-Q3.gguf": "https://modelscope.cn/models/city96/Wan2.1-FLF2V-14B-720P-gguf/resolve/master/wan2.1-flf2v-14b-720p-Q3_K_S.gguf",
+    "unet/图生视频主模型-Wan2.2-5B-Q4.gguf": "https://modelscope.cn/models/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/master/Wan2.2-TI2V-5B-Q4_K_M.gguf",
+    "text_encoders/文本编码器-Qwen3-4B-ZImage专用.safetensors": "https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+    "text_encoders/文本编码器-UMT5-XXL-Q4.gguf": "https://modelscope.cn/models/city96/umt5-xxl-encoder-gguf/resolve/master/umt5-xxl-encoder-Q4_K_M.gguf",
+    "vae/VAE-ZImage-FLUX兼容.safetensors": "https://hf-mirror.com/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+    "vae/VAE-Wan2.1视频.safetensors": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/vae/wan_2.1_vae.safetensors",
+    "vae/VAE-Wan2.2视频.safetensors": "https://modelscope.cn/models/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/master/split_files/vae/wan2.2_vae.safetensors",
+    "loras/Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors": "https://hf-mirror.com/UnifiedHorusRA/wan2.2_5B_lora_lab/resolve/main/wan_2.2_B_anime_v01_000153000.safetensors",
+    "clip_vision/clip_vision_h.safetensors": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/clip_vision/clip_vision_h.safetensors",
+    "clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/clip_vision/clip_vision_h.safetensors",
+    "ipadapter/ip-adapter_sd15.safetensors": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter_sd15.safetensors",
+    "ipadapter/ip-adapter-plus_sd15.safetensors": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter-plus_sd15.safetensors",
+    "ipadapter/ip-adapter-plus-face_sd15.safetensors": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter-plus-face_sd15.safetensors",
+    "ultralytics/bbox/face_yolov8m.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+    "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
+    "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
+}
+
+
+def load_model_links():
+    links = {}
+    try:
+        d = json.load(open(MODEL_LINKS_FILE, encoding="utf-8"))
+        raw = d.get("links") if isinstance(d, dict) else {}
+        if isinstance(raw, dict):
+            for k, v in raw.items():
+                if isinstance(v, str): links[k] = {"url": v, "source": "manual"}
+                elif isinstance(v, dict) and v.get("url"): links[k] = dict(v)
+    except Exception:
+        pass
+    for k, v in DL_KNOWN_LINKS.items():
+        links.setdefault(k, {"url": v, "source": "recorded"})
+    return links
+
+
+def save_model_links(links):
+    tmp = MODEL_LINKS_FILE + ".tmp"
+    json.dump({"links": links}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, MODEL_LINKS_FILE)
+
+
+def dl_remember_link(folder, rel, url, source="download"):
+    """下载时记住 模型相对路径 -> 原始下载链接（供「已有模型」复制分享）"""
+    if not url or not folder or not rel: return
+    key = folder + "/" + str(rel).replace("\\", "/")
+    links = load_model_links()
+    cur = links.get(key)
+    if cur and cur.get("source") == "manual": return
+    links[key] = {"url": url, "source": source, "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    try:
+        save_model_links(links)
+        _DL_INSTALLED_CACHE["ts"] = 0.0
+    except Exception:
+        pass
+
+
+def dl_set_link(body):
+    folder = str(body.get("folder") or "").strip()
+    filename = str(body.get("filename") or "").replace("\\", "/").strip()
+    url = str(body.get("url") or "").strip()
+    if folder not in DL_FOLDER_KEYS:
+        return {"error": "目录不在允许列表内"}
+    if not filename or filename.startswith("/") or ".." in filename.split("/"):
+        return {"error": "文件名不合法"}
+    if not re.match(r"^https?://", url, re.I):
+        return {"error": "链接需要以 http:// 或 https:// 开头"}
+    links = load_model_links()
+    links[folder + "/" + filename] = {"url": url, "source": "manual", "at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    save_model_links(links)
+    _DL_INSTALLED_CACHE["ts"] = 0.0
+    return {"ok": True, "url": url}
+
+
 # ---- 已有模型扫描 & 状态汇总 ----
 def dl_scan_installed(force=False):
     root = dl_models_root()
@@ -3238,6 +3455,7 @@ def dl_scan_installed(force=False):
     if not force and c["root"] == root and c["data"] and now - c["ts"] < 5:
         return c["data"]
     out = []
+    links = load_model_links()
     if os.path.isdir(root):
         for folder in DL_FOLDER_KEYS:
             d = os.path.join(root, folder)
@@ -3251,7 +3469,9 @@ def dl_scan_installed(force=False):
                         try: sz = os.path.getsize(full)
                         except OSError: sz = 0
                         rel = os.path.relpath(full, d).replace("\\", "/")
-                        items.append({"name": rel, "folder": folder, "size": sz, "size_text": dl_human(sz)})
+                        lk = links.get(folder + "/" + rel)
+                        items.append({"name": rel, "folder": folder, "size": sz, "size_text": dl_human(sz),
+                                      "url": (lk or {}).get("url", "")})
             items.sort(key=lambda x: x["name"])
             if items:
                 out.append({"folder": folder, "label": DL_FOLDER_LABELS.get(folder, folder),
@@ -3405,6 +3625,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         if not getattr(self, "head_only", False): self.wfile.write(body)
 
+    def send_raw(self, body, ctype="application/octet-stream"):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        if not getattr(self, "head_only", False): self.wfile.write(body)
+
     def read_json(self):
         n = int(self.headers.get("Content-Length", 0))
         return json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
@@ -3497,11 +3726,23 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/inputs":
                 self.send_json({"inputs": list_inputs()}); return
             if path.startswith("/api/workflow_json/"):
-                name = path[len("/api/workflow_json/"):]
+                name = urllib.parse.unquote(path[len("/api/workflow_json/"):])
                 fp = wf_template_path(name)
-                if fp and fp.endswith(".json"):
-                    self.send_file(fp); return
-                self.send_json({"error": "工作流不存在"}, 404); return
+                if not fp or not fp.endswith(".json"):
+                    self.send_json({"error": "工作流不存在"}, 404); return
+                try:
+                    raw = open(fp, "rb").read()
+                except Exception as ex:
+                    self.send_json({"error": "读取工作流失败：" + str(ex)}, 500); return
+                if not raw.strip():
+                    self.send_json({"error": "工作流文件为空（文件名可能含非法字符），请在配置台重新点击「跳转对应流水线」生成"}, 422); return
+                try:
+                    wf_obj = json.loads(raw.decode("utf-8"))
+                except Exception as ex:
+                    self.send_json({"error": "工作流 JSON 解析失败：" + str(ex)}, 422); return
+                if not (isinstance(wf_obj, dict) and isinstance(wf_obj.get("nodes"), list) and wf_obj.get("nodes")):
+                    self.send_json({"error": "工作流不是界面格式（缺少 nodes），无法在 ComfyUI 前端打开"}, 422); return
+                self.send_raw(raw, "application/json; charset=utf-8"); return
             if path == "/api/prompts":
                 self.send_json(load_prompts()); return
             if path == "/api/history":
@@ -3586,8 +3827,9 @@ class Handler(BaseHTTPRequestHandler):
                 ov = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
                 ov = {k: str(v) for k, v in ov.items() if k in ("main", "vae", "clip", "clip_vision") and v}
                 dis = [str(x) for x in (body.get("disabled") or []) if x]
+                rem = [str(x) for x in (body.get("removed") or []) if x]
                 ext = [str(x) for x in (body.get("extra") or []) if x]
-                g = build_custom_group(name, str(body.get("category") or ""), recipe, ov, dis, ext)
+                g = build_custom_group(name, str(body.get("category") or ""), recipe, ov, dis, ext, rem)
                 items = load_custom_groups(); items.append(g); save_custom_groups(items)
                 self.send_json({"ok": True, "group": g, "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
             if path == "/api/groups/rename":
@@ -3653,6 +3895,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/control":
                 res = dl_control_task(body)
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/set_link":
+                res = dl_set_link(body if isinstance(body, dict) else {})
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/open_dir":
                 res = dl_open_dir(body if isinstance(body, dict) else {})
@@ -3907,18 +4152,19 @@ class Handler(BaseHTTPRequestHandler):
                 open(dst, "wb").write(data)
                 self.send_json({"ok": True, "name": name, "url": "/file/input/" + urllib.parse.quote(name)}); return
             if path == "/api/save_workflow":
-                name = os.path.basename(body.get("filename", "面板生成.json"))
+                name = safe_wf_filename(body.get("filename", "面板生成.json"))
                 api = body.get("api")
                 ui = body.get("ui")
                 if not ui and api:
                     try: ui = api_to_ui_wf(api)
                     except Exception as ex: ui = None
-                payload = ui if ui else api
+                if not (isinstance(ui, dict) and isinstance(ui.get("nodes"), list) and ui.get("nodes")):
+                    self.send_json({"error": "界面格式工作流生成失败（缺少 nodes），无法保存；请重新点击「生成工作流 JSON」后重试"}, 422); return
+                payload = ui
                 unknown = []
-                if ui:
-                    for n in ui.get("nodes", []):
-                        if n.get("type") not in NODE_PORT_DEFS and n.get("type") not in SKIP_TYPES:
-                            unknown.append(n.get("type"))
+                for n in ui.get("nodes", []):
+                    if n.get("type") not in NODE_PORT_DEFS and n.get("type") not in SKIP_TYPES:
+                        unknown.append(n.get("type"))
                 if not is_local_comfy():
                     # 远程 ComfyUI：走 userdata 接口保存到远端的 workflows 目录，同时本地缓存一份
                     try:
@@ -3930,18 +4176,27 @@ class Handler(BaseHTTPRequestHandler):
                         json.dump(payload, open(os.path.join(TPL_CACHE_DIR, name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                     except Exception:
                         pass
-                    res = {"ok": True, "remote": True, "path": COMFY + "/userdata/workflows/" + name}
+                    res = {"ok": True, "name": name, "remote": True, "path": COMFY + "/userdata/workflows/" + name}
                     if unknown:
                         res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
                     self.send_json(res); return
                 dst = os.path.join(WF_DIR, name)
                 # ComfyUI 前端只能读 node-graph 界面格式；API prompt 单独另存，避免跳转报 setGraph 错
-                json.dump(payload, open(dst, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-                res = {"ok": True, "path": dst}
+                with open(dst, "w", encoding="utf-8") as f:
+                    json.dump(payload, f, ensure_ascii=False, indent=2)
+                res = {"ok": True, "name": name, "path": dst}
                 if api and ui:
+                    # API prompt 副本放到配置台自己的目录，不要放进 ComfyUI workflows 目录：
+                    # 否则会出现在 ComfyUI 工作流列表里，点开是 API 格式，前端会报 setGraph 错
                     api_name = os.path.splitext(name)[0] + ".api.json"
-                    json.dump(api, open(os.path.join(WF_DIR, api_name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-                    res["api_path"] = api_name
+                    try:
+                        api_dir = os.path.join(HERE, "wf_api")
+                        os.makedirs(api_dir, exist_ok=True)
+                        with open(os.path.join(api_dir, api_name), "w", encoding="utf-8") as f:
+                            json.dump(api, f, ensure_ascii=False, indent=2)
+                        res["api_path"] = "wf_api/" + api_name
+                    except Exception:
+                        pass
                 if unknown:
                     res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
                 self.send_json(res); return
@@ -3964,20 +4219,42 @@ JUMP_HOOK = '''/* === comfy_panel_jump: ?workflow= 打开对应流水线 === */
     var n = 0;
     var iv = setInterval(async function(){
       n++;
-      var input = document.getElementById('comfy-file-input');
-      if(!input){ if(n > 120) clearInterval(iv); return; }
+      var app = window.app, input = document.getElementById('comfy-file-input');
+      // 关键：必须等 app 初始化完成（canvas/graph 就绪）再触发加载。
+      // 旧钩子只等文件输入框出现，此时 app.canvas 还没赋值，会报 Cannot read properties of undefined (reading 'setGraph')
+      if(!(app && app.canvas && app.graph && input)){
+        if(n > 240) clearInterval(iv);
+        return;
+      }
       clearInterval(iv);
-      try{
-        var url = 'http://127.0.0.1:%d/api/workflow_json/' + encodeURIComponent(file);
-        var resp = await fetch(url);
-        if(!resp.ok) throw new Error('HTTP ' + resp.status);
-        var text = await resp.text();
-        var f = new File([text], file, {type:'application/json'});
-        var dt = new DataTransfer();
-        dt.items.add(f);
-        input.files = dt.files;
-        input.dispatchEvent(new Event('change', {bubbles:true}));
-      }catch(err){ console.warn('[comfy_panel_jump]', err); }
+      setTimeout(async function(){
+        try{
+          var url = 'http://127.0.0.1:%d/api/workflow_json/' + encodeURIComponent(file) + '?t=' + Date.now();
+          var resp = await fetch(url);
+          var text = await resp.text();
+          if(!resp.ok){
+            var msg = text;
+            try{ msg = JSON.parse(text).error || text; }catch(e){}
+            throw new Error(msg || ('HTTP ' + resp.status));
+          }
+          var data = JSON.parse(text);
+          if(!data || !Array.isArray(data.nodes) || !data.nodes.length) throw new Error('工作流不是界面格式（缺少 nodes）');
+          var f = new File([text], file, {type:'application/json'});
+          var dt = new DataTransfer(); dt.items.add(f);
+          input.files = dt.files;
+          input.dispatchEvent(new Event('change', {bubbles:true}));
+          console.log('[comfy_panel_jump] loaded', file, data.nodes.length, 'nodes');
+        }catch(err){
+          console.warn('[comfy_panel_jump]', err);
+          try{
+            var d = document.createElement('div');
+            d.textContent = '跳转工作流失败：' + (err && err.message || err);
+            d.style.cssText = 'position:fixed;left:50%%;top:14px;transform:translateX(-50%%);z-index:99999;background:#9b2226;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+            document.body.appendChild(d);
+            setTimeout(function(){ d.remove(); }, 6000);
+          }catch(e){}
+        }
+      }, 900);
     }, 250);
   }catch(e){}
 })();
@@ -3987,7 +4264,13 @@ def ensure_jump_hook():
     try:
         if not os.path.isfile(JUMP_JS): return "未找到 ComfyUI-Manager 前端脚本，跳过"
         with open(JUMP_JS, encoding="utf-8") as f: s = f.read()
-        if JUMP_TAG in s: return "已就绪"
+        idx = s.find(JUMP_TAG)
+        if idx >= 0:
+            head = s[:idx].rstrip()
+            new_s = head + "\n" + JUMP_HOOK.strip() + "\n"
+            if new_s == s: return "已就绪"
+            with open(JUMP_JS, "w", encoding="utf-8") as f: f.write(new_s)
+            return "已升级为修复版（等待 app 就绪后再载入）"
         bak = JUMP_JS + ".comfy_panel_bak"
         if not os.path.isfile(bak): shutil.copyfile(JUMP_JS, bak)
         with open(JUMP_JS, "a", encoding="utf-8") as f: f.write("\n" + JUMP_HOOK.strip() + "\n")
@@ -3995,13 +4278,38 @@ def ensure_jump_hook():
     except Exception as ex:
         return "恢复失败: %s" % ex
 
+def migrate_api_workflows():
+    """把之前误存在 ComfyUI workflows 目录里的 *.api.json 移到 配置台/wf_api/，
+    避免它们出现在 ComfyUI 工作流列表里（点开是 API 格式会报 setGraph 错）"""
+    moved = 0
+    try:
+        api_dir = os.path.join(HERE, "wf_api")
+        if not os.path.isdir(WF_DIR): return 0
+        for f in os.listdir(WF_DIR):
+            if not f.endswith(".api.json"): continue
+            src = os.path.join(WF_DIR, f)
+            if not os.path.isfile(src): continue
+            os.makedirs(api_dir, exist_ok=True)
+            dst = os.path.join(api_dir, f)
+            try:
+                if os.path.exists(dst): os.remove(src)
+                else: shutil.move(src, dst)
+                moved += 1
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return moved
+
 if __name__ == "__main__":
     init_comfy_settings()
     dl_resume_boot()
+    _mig = migrate_api_workflows()
     print(f"ComfyUI 配置台已启动: http://{HOST}:{PORT}")
     print(f"本机访问: http://127.0.0.1:{PORT}/  ·  模型下载页: http://127.0.0.1:{PORT}/?view=dl")
     print(f"ComfyUI 根目录: {ROOT}")
     print(f"ComfyUI 地址: {COMFY}")
+    if _mig: print(f"已归档 {_mig} 个 API 副本到 wf_api/（从 ComfyUI 工作流列表移出）")
     print("流水线跳转钩子: " + ensure_jump_hook())
     sys.stdout.flush()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

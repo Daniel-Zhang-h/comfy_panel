@@ -1,6 +1,108 @@
 {
   "items": [
     {
+      "time": "2026/12/22 15:30:23",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 367022788,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00145_.png",
+          "url": "/file/output/ComfyUI_00145_.png"
+        }
+      ],
+      "prompt_id": "8b422bfe-f8f2-4055-9f3a-e9ff849c78d3",
+      "id": "h_mxydwdza_dm2q6"
+    },
+    {
+      "time": "2026/12/22 15:29:48",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1429739959,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00144_.png",
+          "url": "/file/output/ComfyUI_00144_.png"
+        }
+      ],
+      "prompt_id": "0a03023d-afec-494b-888e-9de71cff5e7e",
+      "id": "h_mxydvmx3_n12l2"
+    },
+    {
+      "time": "2026/12/22 15:22:34",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00143_.png",
+          "url": "/file/output/ComfyUI_00143_.png"
+        }
+      ],
+      "prompt_id": "effd88c9-1398-40f7-bc1a-5aa5effaae7d",
+      "id": "h_mxydmc3r_5xlgs"
+    },
+    {
+      "time": "2026/12/22 15:18:47",
+      "cat": "t2i",
+      "group": "grp_custom_56cbf577",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design, 1girl, long flowing hair, detailed eyes",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00142_.png",
+          "url": "/file/output/ComfyUI_00142_.png"
+        }
+      ],
+      "prompt_id": "47993627-f478-45c6-bd09-3c1ff5e342e9",
+      "id": "h_mxydhhei_ennxy"
+    },
+    {
       "time": "2026/12/22 13:16:15",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -121,31 +223,6 @@
           "kind": "image",
           "name": "illu_lora_t2i_00009_.png",
           "url": "/file/output/illu_lora_t2i_00009_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_b702a018ea43",
-      "time": "2026-12-21 16:56",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "1girl,shopping cart,stuffed,sweets,wing hair accessory,stuffed lollipop,searching,thighs,food,blue eyes,holding,holding a plush toy,white thighs,holding_lollipop,solo,blue hair,food,bell,holding ears,holding candy,in the audience,\nhair dress,cat collar,sleeve accessories,cat_ears,stuffed,blusher,bow,vortex lollipop,necktie,shoes,loose socks,long hair,cat tail,tail,hair between eyes,hairpin,:3,jingling bell,blue footwear,closed mouth,blue dress,smile,tiff,leiddy bear,blue bow,sneakers,haimtheme,accessories,heater,hood,box,pastel colors,sitting,cat hood,ruffled dress,double parted bangs,2024,2023,(quasarcake:0.7),best quality,excellent,news,new,2024,very beautiful,interesting,influential image,official art,movie perspective,ultra high definition,8k resolution,sharp focus,delicate details,high-end texture,double exposure,intense shooting,sharp focus,emotion,innovative masterpiece,delicate details,gentle and generous,fashion photography style,(visual impact:1.2),official art,movie perspective,backlit,ethereal atmosphere,delicate details,magical atmosphere,concept art,high detail,absurd art,32k ultra high definition,sharp focus,best quality,outstanding,golden hour,unconventional supreme masterpiece,exquisite details,gentle and elegant,high-end texture,fashion photography,magazine cover style,dynamic_angle,dynamic pose,magazine cover,dynamic_angle,dynamic pose,perspective,semi-transparent,gloss,steam rotation,iridescent texture,appropriate body proportions,(thigh thickness:1),amazing,textured skin,soft,expressive,art,good composition,ultimate aesthetics,(Mei Shan Zhen:0.8),(artist: quasarcake:0.7),(wlop:0.6),(honjou raita, lack, rella, wanke:0.5),excellent,best quality,good quality,new",
-        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "seed": 3019692965,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 576
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00137_.png",
-          "url": "/file/output/ComfyUI_00137_.png"
         }
       ],
       "prompt_id": "",
@@ -2481,31 +2558,6 @@
       "recovered": true
     },
     {
-      "id": "r_adfb5d5372dd",
-      "time": "2026-12-07 16:37",
-      "cat": "t2i",
-      "group": "grp_guofeng",
-      "recipe": "guofeng3_ref",
-      "fields": {
-        "prompt": "风中回眸转身,惊艳的容貌,蓬松刘海,动态模糊街景,蓝衫随风起皱,发丝分离,面对镜头,情绪感染力,向镜头伸出手,脸上带着甜蜜笑容,超现实主义,细节丰富 色彩 生动完美 杰作精致的细节,黑白淡彩,暗调,氛围低光,浓浓的氛围感拉满,暗朦,overexposure,景深,高噪点,强烈的胶片颗粒质感,光的美学,概念艺术,超现实,富士胶片,",
-        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "seed": 246093775528453,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00074_.png",
-          "url": "/file/output/ComfyUI_00074_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
       "id": "r_ce4f53466d61",
       "time": "2026-12-07 16:36",
       "cat": "t2i",
@@ -3671,56 +3723,6 @@
           "kind": "image",
           "name": "ComfyUI_00036_.png",
           "url": "/file/output/ComfyUI_00036_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_973362c5dfc8",
-      "time": "2026-11-27 22:39",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A slender and elegant and young woman with platinum white hair styled into two long braids and straight bangs poses with both arms raised, hands gracefully extended. She wears a soft flower hair accessory and a delicate white lace choker. Her makeup features pale skin, rosy cheeks, and pink lips, giving a doll-like appearance. She is dressed in an elaborate Lolita-style gown and cream, adorned with abundant ruffles, lace trim, satin ribbons, and floral appliqués across the bodice and tiered skirt. Sheer, flowing white sleeves drape from her shoulders like wings, adding an ethereal, fairy-tale quality. The background is simple, showing a closed wooden door and a plain light-colored wall, which keeps the focus on her ornate outfit and whimsical pose. The overall mood is dreamy and romantic, evoking cosplay or fantasy fashion photography.",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face\n",
-        "seed": 480225969647236,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00035_.png",
-          "url": "/file/output/ComfyUI_00035_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_804b8a0bf524",
-      "time": "2026-11-27 22:38",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A young woman with platinum white hair styled into two long braids and straight bangs poses with both arms raised, hands gracefully extended. She wears a soft flower hair accessory and a delicate white lace choker. Her makeup features pale skin, rosy cheeks, and pink lips, giving a doll-like appearance. She is dressed in an elaborate Lolita-style gown and cream, adorned with abundant ruffles, lace trim, satin ribbons, and floral appliqués across the bodice and tiered skirt. Sheer, flowing white sleeves drape from her shoulders like wings, adding an ethereal, fairy-tale quality. The background is simple, showing a closed wooden door and a plain light-colored wall, which keeps the focus on her ornate outfit and whimsical pose. The overall mood is dreamy and romantic, evoking cosplay or fantasy fashion photography.",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face\n",
-        "seed": 987568865495072,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00034_.png",
-          "url": "/file/output/ComfyUI_00034_.png"
         }
       ],
       "prompt_id": "",

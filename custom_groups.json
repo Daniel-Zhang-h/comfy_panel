@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "id": "grp_custom_026bb130",
+      "id": "grp_custom_56cbf577",
       "category": "t2i",
       "categories": [
         "t2i"
@@ -16,12 +16,6 @@
           "夜明Yoake-Illustrious_V4.safetensors",
           "配方模型",
           ""
-        ],
-        [
-          "loras",
-          "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
-          "配方模型",
-          ""
         ]
       ],
       "optional": [],
@@ -29,11 +23,14 @@
         "yoake_anime"
       ],
       "custom": true,
-      "created_at": "2026-12-22 11:03:34",
+      "created_at": "2026-12-22 15:11:47",
       "snapshot": {
         "recipe": "yoake_anime",
         "overrides": {},
         "disabled": [
+          "loras/细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors"
+        ],
+        "removed": [
           "loras/细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors"
         ],
         "extra": []
