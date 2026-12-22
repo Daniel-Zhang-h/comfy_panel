@@ -1,0 +1,92 @@
+{
+  "links": {
+    "checkpoints/SD1.5通用底模-fp16.safetensors": {
+      "url": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors",
+      "source": "recorded"
+    },
+    "checkpoints/v1-5-pruned-emaonly-fp16.safetensors": {
+      "url": "https://huggingface.co/Comfy-Org/stable-diffusion-v1-5-archive/resolve/main/v1-5-pruned-emaonly-fp16.safetensors",
+      "source": "recorded"
+    },
+    "checkpoints/国风3_v34-国风水墨-SD1.5.safetensors": {
+      "url": "https://modelscope.cn/models/mixLine/Guofeng3/resolve/master/3Guofeng3_v34.safetensors",
+      "source": "recorded"
+    },
+    "checkpoints/动漫通用底模-IllustriousXL_v2-SDXL.safetensors": {
+      "url": "https://hf-mirror.com/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors",
+      "source": "recorded"
+    },
+    "checkpoints/麦橘写实v2-威力加强典藏版-SD1.5.safetensors": {
+      "url": "https://www.liblib.art/modelinfo/bced6d7ec1460ac7b923fc5bc95c4540",
+      "source": "recorded"
+    },
+    "diffusion_models/文生图底模-ZImageTurbo-int8-古风写实.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+      "source": "recorded"
+    },
+    "diffusion_models/首尾帧模型-Wan2.1-14B-Q3.gguf": {
+      "url": "https://modelscope.cn/models/city96/Wan2.1-FLF2V-14B-720P-gguf/resolve/master/wan2.1-flf2v-14b-720p-Q3_K_S.gguf",
+      "source": "recorded"
+    },
+    "unet/图生视频主模型-Wan2.2-5B-Q4.gguf": {
+      "url": "https://modelscope.cn/models/QuantStack/Wan2.2-TI2V-5B-GGUF/resolve/master/Wan2.2-TI2V-5B-Q4_K_M.gguf",
+      "source": "recorded"
+    },
+    "text_encoders/文本编码器-Qwen3-4B-ZImage专用.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "source": "recorded"
+    },
+    "text_encoders/文本编码器-UMT5-XXL-Q4.gguf": {
+      "url": "https://modelscope.cn/models/city96/umt5-xxl-encoder-gguf/resolve/master/umt5-xxl-encoder-Q4_K_M.gguf",
+      "source": "recorded"
+    },
+    "vae/VAE-ZImage-FLUX兼容.safetensors": {
+      "url": "https://hf-mirror.com/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
+      "source": "recorded"
+    },
+    "vae/VAE-Wan2.1视频.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/vae/wan_2.1_vae.safetensors",
+      "source": "recorded"
+    },
+    "vae/VAE-Wan2.2视频.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/master/split_files/vae/wan2.2_vae.safetensors",
+      "source": "recorded"
+    },
+    "loras/Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors": {
+      "url": "https://hf-mirror.com/UnifiedHorusRA/wan2.2_5B_lora_lab/resolve/main/wan_2.2_B_anime_v01_000153000.safetensors",
+      "source": "recorded"
+    },
+    "clip_vision/clip_vision_h.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/clip_vision/clip_vision_h.safetensors",
+      "source": "recorded"
+    },
+    "clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors": {
+      "url": "https://modelscope.cn/models/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/master/split_files/clip_vision/clip_vision_h.safetensors",
+      "source": "recorded"
+    },
+    "ipadapter/ip-adapter_sd15.safetensors": {
+      "url": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter_sd15.safetensors",
+      "source": "recorded"
+    },
+    "ipadapter/ip-adapter-plus_sd15.safetensors": {
+      "url": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter-plus_sd15.safetensors",
+      "source": "recorded"
+    },
+    "ipadapter/ip-adapter-plus-face_sd15.safetensors": {
+      "url": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/models/ip-adapter-plus-face_sd15.safetensors",
+      "source": "recorded"
+    },
+    "ultralytics/bbox/face_yolov8m.pt": {
+      "url": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+      "source": "recorded"
+    },
+    "ultralytics/bbox/hand_yolov8s.pt": {
+      "url": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
+      "source": "recorded"
+    },
+    "ultralytics/bbox/yolov8m.pt": {
+      "url": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
+      "source": "recorded"
+    }
+  }
+}
