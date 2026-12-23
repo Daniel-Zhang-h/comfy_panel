@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-  "synced_at": "2026-12-23 15:52:52",
+  "synced_at": "2026-12-23 16:26:28",
   "models": {
     "checkpoints": [
       {
@@ -240,6 +240,8 @@
   "workflows_remote": [
     "面板-写实美女 · 手脸自动修复.json",
     "面板-真人 → 动漫.json",
+    "面板-动漫纯运镜.json",
+    "面板-Wan2.2-5B 动漫图生视频.json",
     "面板-夜明 Yoake 动漫画质.json"
   ],
   "workflows_fetched": []

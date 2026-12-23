@@ -2405,7 +2405,7 @@ function renderMyWf(){
     let h = ds.length
       ? '读取目录：' + ds.map(d => `<code style="font-size:11px">${esc(d)}</code>`).join(' 、 ')
       : '没有找到 config 工作流目录（ComfyUI 项目位置/user/default/workflows）';
-    h += '<br>别人分享的 JSON 工作流：点右上角「⬆ 导入 JSON 文件」，或直接复制到上面的目录后点「⟳ 重新读取」；界面格式（有 nodes）和 API 格式（class_type）都能识别并运行。';
+    h += '<br>别人分享的 JSON 工作流：点右上角「⬆ 导入 JSON 文件」，或直接复制到上面的目录后点「⟳ 重新读取」；界面格式（有 nodes）和 API 格式（class_type）都能识别并运行。<b>点卡片上的「⤓ 载入到配置台」</b>会把工作流映射成模型组 + 配置表单，跳到「配置与运行」里，缺失的模型可直接点「⬇ 下载」补充。';
     if(MYWF && MYWF.remote) h += '<br>当前连接的是远程 ComfyUI：同时读取了远端 workflows 目录（标「远端」的条目）。';
     if(MYWF && MYWF.errors && MYWF.errors.length) h += `<br><span style="color:#a04a4a">有 ${MYWF.errors.length} 个文件无法识别：${esc(MYWF.errors.slice(0, 3).join('；'))}</span>`;
     dirsEl.innerHTML = h;
@@ -2430,7 +2430,8 @@ function renderMyWf(){
       ${models.length ? `<div class="mywf-models">${models.slice(0, 4).map(m => `<span class="pill ${m.exists ? 'ok' : 'miss'}" title="${esc((m.dir ? m.dir + '/' : '') + m.name)}">${m.exists ? '' : '缺 '}${esc(m.name.length > 26 ? m.name.slice(0, 24) + '…' : m.name)}</span>`).join('')}${models.length > 4 ? `<span class="pill">+${models.length - 4}</span>` : ''}</div>` : ''}
       ${miss.length ? `<div class="mywf-miss" title="缺失的模型（ComfyUI 运行时会报缺模型；可在「模型下载」页补充）">缺少模型：${miss.slice(0, 4).map(esc).join('、')}${miss.length > 4 ? ' 等 ' + miss.length + ' 个' : ''}</div>` : ''}
       <div class="mywf-acts">
-        <button type="button" class="btn pri" onclick="mywfRun('${idA}')">▶ 运行</button>
+        <button type="button" class="btn pri" onclick="mywfLoadToPanel('${idA}')" title="把这份工作流载入到「配置与运行」：自动映射成模型组（缺失模型可点「⬇ 下载」），并按工作流里的节点生成可编辑的配置表单">⤓ 载入到配置台</button>
+        <button type="button" class="btn sec" onclick="mywfRun('${idA}')" title="不改参数，直接按原工作流转成 API 提交运行">▶ 直接运行</button>
         <button type="button" class="btn sec" onclick="mywfViewJson('${idA}')" title="把这一个工作流转成 API JSON 并在下方展示">查看 JSON</button>
         ${!isRemote ? `<button type="button" class="btn sec" onclick="mywfOpenInComfy('${idA}')" title="在 ComfyUI 界面里打开这个工作流">↗ ComfyUI 打开</button>` : ''}
         <button type="button" class="btn sec" style="color:var(--err)" onclick="mywfDelete('${idA}')" title="${isRemote ? '远端工作流请在 ComfyUI 里删除' : '从 config 工作流目录删除这个 JSON 文件'}">删除</button>
@@ -2501,6 +2502,21 @@ async function mywfCopyJson(){
 async function mywfRunJson(){
   if(!mywfLast || !mywfLast.item){ toast('请先点某个工作流的「查看 JSON」'); return; }
   mywfRun(mywfLast.id, mywfLast.res);
+}
+
+/* 把 config 工作流载入到「配置与运行」：自动生成自定义模型组 + 配方（模型映射、缺失可下载）并跳转选中 */
+async function mywfLoadToPanel(id){
+  const w = mywfItem(id); if(!w) return;
+  toast('正在把「' + w.title + '」载入到配置台…');
+  try{
+    const r = await (await fetch('/api/user_workflows/load_to_panel', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})})).json();
+    if(!r || !r.ok){ toast('载入失败：' + ((r && r.error) || '未知错误')); return; }
+    await loadBootstrap(false);
+    jumpTo(r.category, r.group_id, r.recipe_id);
+    const missN = (r.missing || []).length;
+    toast('已载入「' + r.title + '」：模型组「我的工作流 · ' + r.title + '」' +
+      (missN ? ('，缺 ' + missN + ' 个模型，可点「⬇ 下载」补充') : ('（' + (r.models || 0) + ' 个模型均已安装）')));
+  }catch(e){ toast('载入失败：' + e.message); }
 }
 
 async function mywfRun(id, pre){

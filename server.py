@@ -1478,8 +1478,9 @@ def build_api_dynamic(wf, object_info=None):
         if not t or t in SKIP_TYPES or t in _SKIP_NODE_TYPES or t.startswith("Note"):
             continue
         mode = n.get("mode", 0)
-        if mode == 2: continue             # 禁用的节点不提交
-        if mode == 4: bypassed.append(t)
+        if mode == 2: continue             # muted：不执行
+        if mode == 4:                      # bypass：不提交执行，输出按其输入透传
+            bypassed.append(t); continue
         info = object_info.get(t) if isinstance(object_info, dict) else None
         e_inputs = {}
         # 1) 连线输入（含被转成输入的 widget）
@@ -1879,6 +1880,481 @@ def delete_config_workflow(wf_id):
         _CONFIG_WF_CACHE["ts"] = 0.0
     return {"ok": True, "deleted": rel}
 
+# ---------------------------------------------------------------------------
+# 把 config 工作流「载入到配置台」：映射成自定义模型组 + 自定义配方
+# （出现在左侧「功能类型」对应分类下，模型缺失可点「⬇ 下载」，表单可改参数并运行）
+# ---------------------------------------------------------------------------
+WF_RECIPE_FILE = os.path.join(HERE, "wf_recipes.json")
+
+_LOADER_MODEL_INPUTS = {
+    "CheckpointLoaderSimple": [("ckpt_name", "checkpoints", "底模 Checkpoint")],
+    "CheckpointLoader": [("ckpt_name", "checkpoints", "底模 Checkpoint")],
+    "ImageOnlyCheckpointLoader": [("ckpt_name", "checkpoints", "底模 Checkpoint")],
+    "UNETLoader": [("unet_name", "diffusion_models", "扩散主模型")],
+    "UnetLoaderGGUF": [("unet_name", "diffusion_models", "扩散主模型")],
+    "UnetLoaderGGUFAdvanced": [("unet_name", "diffusion_models", "扩散主模型")],
+    "CLIPLoader": [("clip_name", "text_encoders", "文本编码器")],
+    "CLIPLoaderGGUF": [("clip_name", "text_encoders", "文本编码器")],
+    "DualCLIPLoader": [("clip_name1", "text_encoders", "文本编码器1"), ("clip_name2", "text_encoders", "文本编码器2")],
+    "DualCLIPLoaderGGUF": [("clip_name1", "text_encoders", "文本编码器1"), ("clip_name2", "text_encoders", "文本编码器2")],
+    "VAELoader": [("vae_name", "vae", "VAE")],
+    "CLIPVisionLoader": [("clip_name", "clip_vision", "CLIP Vision")],
+    "LoraLoader": [("lora_name", "loras", "LoRA")],
+    "LoraLoaderModelOnly": [("lora_name", "loras", "LoRA")],
+    "ControlNetLoader": [("control_net_name", "controlnet", "ControlNet")],
+    "DiffControlNetLoader": [("control_net_name", "controlnet", "ControlNet")],
+    "IPAdapterModelLoader": [("ipadapter_file", "ipadapter", "IPAdapter")],
+    "StyleModelLoader": [("style_model_name", "style_models", "Style Model")],
+    "UltralyticsDetectorProvider": [("model_name", "ultralytics", "检测模型")],
+}
+_GENERIC_MODEL_INPUTS = {
+    "ckpt_name": ("checkpoints", "底模 Checkpoint"),
+    "unet_name": ("diffusion_models", "扩散主模型"),
+    "clip_name": ("text_encoders", "文本编码器"),
+    "clip_name1": ("text_encoders", "文本编码器1"),
+    "clip_name2": ("text_encoders", "文本编码器2"),
+    "vae_name": ("vae", "VAE"),
+    "lora_name": ("loras", "LoRA"),
+    "control_net_name": ("controlnet", "ControlNet"),
+    "ipadapter_file": ("ipadapter", "IPAdapter"),
+    "style_model_name": ("style_models", "Style Model"),
+}
+_MAIN_MODEL_LOADERS = {"CheckpointLoaderSimple", "CheckpointLoader", "ImageOnlyCheckpointLoader",
+                       "UNETLoader", "UnetLoaderGGUF", "UnetLoaderGGUFAdvanced"}
+
+def load_wf_recipes():
+    """已载入到配置台的自定义工作流配方（保存在 wf_recipes.json）"""
+    try:
+        d = json.load(open(WF_RECIPE_FILE, encoding="utf-8"))
+    except Exception:
+        return []
+    items = d.get("items") if isinstance(d, dict) else (d if isinstance(d, list) else [])
+    return [r for r in items if isinstance(r, dict) and r.get("id")] if isinstance(items, list) else []
+
+def save_wf_recipes(items):
+    tmp = WF_RECIPE_FILE + ".tmp"
+    json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, WF_RECIPE_FILE)
+
+def all_recipes():
+    return list(RECIPES) + load_wf_recipes()
+
+def _wf_find_recipe(recipe_id):
+    return next((r for r in load_wf_recipes() if r.get("id") == recipe_id), None)
+
+def _wf_model_refs_for_panel(api, title=""):
+    """从转换后的 API prompt 里找出加载的模型，并按「节点类型/输入名」归到 models 子目录。
+    返回 [{dir,name,role,exists,hint,key}]（改名前旧名自动映射到已装新名）"""
+    try: models_map = current_models()
+    except Exception: models_map = {}
+    by_base = {}
+    for d, arr in (models_map or {}).items():
+        for it in arr or []:
+            nm = it.get("name") if isinstance(it, dict) else None
+            if not nm: continue
+            by_base.setdefault(nm.replace("\\", "/").split("/")[-1], []).append((d, nm))
+    try: alias = installed_alias_basename_map()
+    except Exception: alias = {}
+    out, seen = [], set()
+
+    def add_ref(val, guess_dir, role):
+        if not isinstance(val, str): return
+        s = val.strip()
+        if not s or len(s) > 260: return
+        s = s.replace("\\", "/")
+        b = s.split("/")[-1]
+        found = None
+        cand_names = [b]
+        if b in alias and alias[b] not in cand_names:
+            cand_names.insert(0, alias[b])     # 改名后的当前文件名优先
+        for nb in cand_names:
+            hits = by_base.get(nb) or []
+            for d, nm in hits:
+                if d == guess_dir: found = (d, nm); break
+            if not found and hits: found = hits[0]
+            if found: break
+        if found:
+            d, nm = found
+            key = d + "/" + nm
+            if key in seen: return
+            seen.add(key)
+            out.append({"dir": d, "name": nm, "role": role, "exists": True, "hint": "", "key": key})
+        else:
+            key = guess_dir + "/" + s
+            if key in seen: return
+            seen.add(key)
+            out.append({"dir": guess_dir, "name": s, "role": role, "exists": False,
+                        "hint": "工作流「" + title + "」用到的模型；点「⬇ 下载」补充（有记录链接会自动填入，没有则粘贴下载链接）",
+                        "key": key})
+
+    for nid in sorted(api.keys(), key=lambda x: (0, int(x)) if str(x).isdigit() else (1, str(x))):
+        e = api.get(nid) or {}
+        t = str(e.get("class_type") or "")
+        ins = e.get("inputs") or {}
+        mapping = _LOADER_MODEL_INPUTS.get(t)
+        done_inputs = set()
+        if mapping:
+            for inp, fdir, role in mapping:
+                done_inputs.add(inp)
+                add_ref(ins.get(inp), fdir, role)
+        # 通用兜底：未知/自定义加载节点里出现常见模型输入名
+        for inp, v in ins.items():
+            if inp in done_inputs: continue
+            if inp in _GENERIC_MODEL_INPUTS and isinstance(v, str) and v.lower().endswith(_MODEL_EXTS):
+                fdir, role = _GENERIC_MODEL_INPUTS[inp]
+                if t == "CLIPVisionLoader": fdir, role = "clip_vision", "CLIP Vision"
+                add_ref(v, fdir, role)
+    prio = {"checkpoints": 0, "diffusion_models": 1, "unet": 1, "vae": 2, "text_encoders": 3,
+            "clip_vision": 4, "loras": 5, "controlnet": 6, "ipadapter": 7, "ultralytics": 8, "style_models": 9}
+    out.sort(key=lambda m: (prio.get(m["dir"], 20), m["name"]))
+    return out
+
+def _wf_analyze_fields(api, oi, title):
+    """从 API prompt 里识别可编辑参数（提示词/负面/种子/步数/CFG/尺寸/帧数/输入图/LoRA 强度/开关），
+    返回 (category, fields, defaults, size_presets, img_found)"""
+    ids = sorted(api.keys(), key=lambda x: (0, int(x)) if str(x).isdigit() else (1, str(x)))
+    is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    fields, defaults = {}, {}
+
+    def trace_text(link, depth=0, seen=None):
+        if not (isinstance(link, list) and len(link) >= 2): return None
+        sid = str(link[0])
+        try: slot = int(link[1])
+        except Exception: slot = 0
+        if depth > 20 or sid not in api: return None
+        seen = seen or set()
+        if (sid, slot) in seen: return None
+        seen = seen | {(sid, slot)}
+        e = api[sid]; t = str(e["class_type"]); ins = e["inputs"]
+        if "CLIPTextEncode" in t:
+            tx = ins.get("text")
+            return (sid, "text", tx) if isinstance(tx, str) else None
+        if t == "ConditioningZeroOut": return None
+        info = oi.get(t) if isinstance(oi, dict) else None
+        cands = []
+        on = (info or {}).get("output_name") or []
+        if slot < len(on) and isinstance(on[slot], str): cands.append(on[slot])
+        for k in ("conditioning", "positive", "negative", "cond", "conditioning_to", "conditioning_1", "conditioning_2"):
+            if k in ins and k not in cands: cands.append(k)
+        if info:
+            try:
+                for nm, kind, _o in _obj_input_specs(info):
+                    if kind == "CONDITIONING" and nm not in cands: cands.append(nm)
+            except Exception:
+                pass
+        for k in cands:
+            v = ins.get(k)
+            if isinstance(v, list) and len(v) >= 2:
+                r = trace_text(v, depth + 1, seen)
+                if r: return r
+        return None
+
+    # --- 采样器参数 ---
+    smp = [n for n in ids if "KSampler" in str(api[n]["class_type"])]
+    sn = None
+    for n in smp:
+        e = api[n]["inputs"]
+        if ("seed" in e or "noise_seed" in e) and "steps" in e:
+            sn = n; break
+    if sn is None and smp: sn = smp[0]
+    pos = neg = None
+    neg_link_existed = False
+    if sn:
+        e = api[sn]["inputs"]
+        pos = trace_text(e.get("positive"))
+        neg = trace_text(e.get("negative"))
+        neg_link_existed = isinstance(e.get("negative"), list)
+        if neg and pos and neg[0] == pos[0]: neg = None
+        sk = "seed" if "seed" in e else ("noise_seed" if "noise_seed" in e else None)
+        if sk and not isinstance(e[sk], list):
+            fields["seed"] = ["wf", sn, sk]; defaults["seed"] = e[sk]
+        for k in ("steps", "cfg", "denoise"):
+            if k in e and not isinstance(e[k], list):
+                fields[k] = ["wf", sn, k]; defaults[k] = e[k]
+    # --- LoRA 强度 / IPAdapter 权重 / 合并开关 ---
+    for n in ids:
+        t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+        if t in ("LoraLoader", "LoraLoaderModelOnly") and not isinstance(ins.get("strength_model"), list):
+            fields["lora"] = ["wf", n, "strength_model"]; defaults["lora"] = ins.get("strength_model"); break
+    for n in ids:
+        t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+        if "IPAdapterAdvanced" in t and not isinstance(ins.get("weight"), list):
+            fields["ip_weight"] = ["wf", n, "weight"]; defaults["ip_weight"] = ins.get("weight"); break
+    for n in ids:
+        t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+        if t == "ComfySwitchNode" and "switch" in ins and not isinstance(ins["switch"], list):
+            fields["switch"] = ["wf", n, "switch"]; defaults["switch"] = bool(ins["switch"]); break
+    # --- 正/负面提示词 ---
+    if pos:
+        fields["prompt"] = ["wf", pos[0], pos[1]]; defaults["prompt"] = pos[2]
+    if neg:
+        fields["negative"] = ["wf", neg[0], neg[1]]; defaults["negative"] = neg[2]
+    if "prompt" not in fields or ("negative" not in fields and not neg_link_existed):
+        texts = []
+        for n in ids:
+            if "CLIPTextEncode" in str(api[n]["class_type"]):
+                tx = api[n]["inputs"].get("text")
+                if isinstance(tx, str) and tx.strip(): texts.append((n, tx))
+        used_n = {x[0] for x in (pos, neg) if x}
+        rest = [(n, t) for n, t in texts if n not in used_n]
+        if "prompt" not in fields and rest:
+            n, t = max(rest, key=lambda x: len(x[1]))
+            fields["prompt"] = ["wf", n, "text"]; defaults["prompt"] = t
+            rest = [(a, b) for a, b in rest if a != n]
+        if "negative" not in fields and not neg_link_existed and rest:
+            n, t = max(rest, key=lambda x: len(x[1]))
+            fields["negative"] = ["wf", n, "text"]; defaults["negative"] = t
+    # --- 宽高 / 帧数 ---
+    wh = [n for n in ids if is_num(api[n]["inputs"].get("width")) and is_num(api[n]["inputs"].get("height"))]
+    if wh:
+        pref = [n for n in wh if any(k in str(api[n]["class_type"]) for k in ("Latent", "Wan", "Hunyuan", "Video"))]
+        wn = (pref or wh)[0]
+        ins = api[wn]["inputs"]
+        fields["width"] = ["wf", wn, "width"]; defaults["width"] = int(ins["width"])
+        fields["height"] = ["wf", wn, "height"]; defaults["height"] = int(ins["height"])
+        if is_num(ins.get("length")):
+            fields["length"] = ["wf", wn, "length"]; defaults["length"] = int(ins["length"])
+    # --- 输入图片（首帧/尾帧/图生图/参考图） ---
+    img_found = {}
+
+    def trace_load(link, depth=0):
+        if not (isinstance(link, list) and len(link) >= 2) or depth > 20: return None
+        sid = str(link[0]); e = api.get(sid)
+        if not e: return None
+        t = str(e["class_type"]); ins = e["inputs"]
+        if "LoadImage" in t:
+            v = ins.get("image")
+            return (sid, "image", v) if isinstance(v, str) else None
+        for k, v in ins.items():
+            if k in ("image", "pixels", "images", "video", "start_image", "end_image",
+                     "clip_vision_start_image", "clip_vision_end_image", "frames", "source"):
+                if isinstance(v, list) and len(v) >= 2:
+                    r = trace_load(v, depth + 1)
+                    if r: return r
+        return None
+
+    for n in ids:
+        t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+        if "start_image" in ins and isinstance(ins["start_image"], list):
+            r = trace_load(ins["start_image"])
+            key = "start_image" if "FirstLastFrame" in t else "image"
+            if r and key not in img_found: img_found[key] = r
+        if "end_image" in ins and isinstance(ins["end_image"], list):
+            r = trace_load(ins["end_image"])
+            if r and "end_image" not in img_found: img_found["end_image"] = r
+    if "image" not in img_found:
+        for n in ids:
+            if "VAEEncode" in str(api[n]["class_type"]):
+                r = trace_load(api[n]["inputs"].get("pixels"))
+                if r: img_found["image"] = r; break
+    if "image" not in img_found and "start_image" not in img_found:
+        for n in ids:
+            if "IPAdapter" in str(api[n]["class_type"]) and "image" in api[n]["inputs"]:
+                r = trace_load(api[n]["inputs"].get("image"))
+                if r: img_found["ref_image"] = r; break
+    for k, r in img_found.items():
+        fields[k] = ["wf", r[0], r[1]]; defaults[k] = r[2]
+    # --- 分类 ---
+    types = {str(api[n]["class_type"]) for n in ids}
+    video_out = any(("SaveVideo" in t or t == "CreateVideo" or "VHS_VideoCombine" in t or "SaveAnimated" in t) for t in types)
+    if any(t in ("LoadVideo", "VHS_LoadVideo", "VHS_LoadVideoPath") for t in types):
+        cat = "v2v"
+    elif video_out:
+        if "start_image" in img_found and "end_image" in img_found: cat = "flf2v"
+        elif img_found.get("start_image") or img_found.get("image"): cat = "i2v"
+        else: cat = "t2v"
+    else:
+        cat = "i2i" if img_found.get("image") else "t2i"
+    presets = []
+    if "width" in defaults and "height" in defaults:
+        w0, h0 = int(defaults["width"]), int(defaults["height"])
+        presets.append([w0, h0, "默认 " + str(w0) + "×" + str(h0)])
+        if cat in ("t2i", "i2i"):
+            for w, h, lbl in ((720, 1280, "9:16 竖图"), (1280, 720, "16:9 横图"), (1024, 1024, "1:1 方图"), (768, 1360, "9:16 长图")):
+                if (w, h) != (w0, h0): presets.append([w, h, lbl])
+        elif cat in ("i2v", "flf2v", "t2v"):
+            for w, h, lbl in ((432, 768, "9:16 竖图"), (768, 432, "16:9 横图"), (704, 480, "4:3 横图")):
+                if (w, h) != (w0, h0): presets.append([w, h, lbl])
+    return cat, fields, defaults, presets, img_found
+
+def analyze_workflow_for_panel(wf_id):
+    """分析 config 工作流：分类 / 可编辑字段 / 模型清单（用于载入到配置台）"""
+    obj, fmt, title, meta = load_config_workflow(wf_id)
+    oi = get_object_info()
+    api, warnings, _m = build_api_best(obj, oi)
+    if not api: raise ValueError("工作流里没有可执行的节点")
+    cat, fields, defaults, presets, _img = _wf_analyze_fields(api, oi, title)
+    models = _wf_model_refs_for_panel(api, title)
+    return {"title": title, "rel": meta.get("rel", ""), "source": meta.get("source", "local"), "fmt": fmt,
+            "category": cat, "fields": fields, "defaults": defaults, "size_presets": presets,
+            "models": models, "warnings": warnings or [], "api_nodes": len(api)}
+
+def load_workflow_into_panel(wf_id):
+    """把工作流载入到配置台：新建/更新自定义模型组 + 自定义配方，前端跳转到「功能类型」对应分类并选中它"""
+    a = analyze_workflow_for_panel(wf_id)
+    recs = load_wf_recipes()
+    existing = next((r for r in recs if r.get("wf_source_id") == wf_id
+                     or (r.get("wf_rel") == a["rel"] and r.get("wf_source") == a["source"])), None)
+    rid = existing["id"] if existing else ("wf_" + uuid.uuid4().hex[:8])
+    gid = (existing or {}).get("group") or None
+    groups = load_custom_groups()
+    g_old = next((g for g in groups if g.get("id") == gid), None) if gid else None
+    if not gid: gid = "grp_custom_" + uuid.uuid4().hex[:8]
+    wf_models = [[m["dir"], m["name"], m["role"], m.get("hint", "")] for m in a["models"]]
+    miss = [m["name"] for m in a["models"] if not m["exists"]]
+    desc = ("从 config 工作流「" + a["rel"] + "」载入到配置台：工作流里用到的模型已映射到本组（共 " + str(len(wf_models)) + " 个"
+            + ("，缺 " + str(len(miss)) + " 个，可点「⬇ 下载」补充" if miss else "，全部已装")
+            + "）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。")
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    rec = {
+        "id": rid, "group": gid, "category": a["category"], "name": a["title"],
+        "workflow": a["rel"], "speed": "自定义工作流", "note": desc,
+        "defaults": a["defaults"], "fields": a["fields"], "size_presets": a["size_presets"],
+        "is_workflow_recipe": True, "wf_source_id": wf_id, "wf_source": a["source"], "wf_rel": a["rel"],
+        "wf_models": [[m["dir"], m["name"], m["role"]] for m in a["models"]],
+        "warnings": a["warnings"], "created_at": (existing or {}).get("created_at") or now, "updated_at": now,
+    }
+    grp_new = {
+        "id": gid, "category": a["category"], "categories": [a["category"]],
+        "name": (g_old.get("name") if g_old and g_old.get("workflow_group") else ("我的工作流 · " + a["title"])),
+        "tag": "自定义工作流", "accent": "purple", "desc": desc,
+        "models": wf_models, "optional": [], "recipes": [rid],
+        "custom": True, "workflow_group": True, "wf_source_id": wf_id,
+        "snapshot": {"recipe": rid, "overrides": {}, "disabled": [], "removed": [], "extra": []},
+        "created_at": (g_old or {}).get("created_at") or now, "updated_at": now,
+    }
+    recs = [r for r in recs if r.get("id") != rid] + [rec]
+    save_wf_recipes(recs)
+    groups = [g for g in groups if g.get("id") != gid] + [grp_new]
+    save_custom_groups(groups)
+    try:
+        _COMBOS_CACHE["ts"] = 0.0; _COMBOS_CACHE["data"] = None
+    except Exception:
+        pass
+    return {"ok": True, "recipe_id": rid, "group_id": gid, "category": a["category"],
+            "title": a["title"], "models": len(wf_models), "missing": miss, "warnings": a["warnings"]}
+
+def _wf_next_id(api):
+    mx = 0
+    for k in api:
+        try: mx = max(mx, int(k))
+        except Exception: pass
+    return mx + 1
+
+def generate_wf_workflow(recipe, fields, disabled=None, extra=None, overrides=None):
+    """按「载入到配置台」的自定义工作流配方生成 API prompt：重新读取原工作流 → 转换 → 覆盖表单字段/模型。"""
+    wf_id = recipe.get("wf_source_id") or ("local::" + str(recipe.get("wf_rel") or ""))
+    try:
+        obj, fmt, title, meta = load_config_workflow(wf_id)
+    except Exception as ex:
+        return {"error": "读取工作流失败：" + str(ex)}
+    oi = get_object_info()
+    api, warns, _m = build_api_best(obj, oi)
+    if not api: return {"error": "工作流转换失败：没有可执行节点"}
+    warnings = list(warns or [])
+    applied = {}
+    fmap = recipe.get("fields") or {}
+    for key, val in (fields or {}).items():
+        spec = fmap.get(key)
+        if not spec or len(spec) < 3: continue
+        if val is None or val == "": continue
+        nid, inp = str(spec[1]), spec[2]
+        if nid not in api:
+            warnings.append("字段 " + key + " 对应的节点 " + nid + " 已不在工作流里（文件可能被改过），已跳过")
+            continue
+        try:
+            if key in ("seed", "steps", "width", "height", "length"): val = int(float(val))
+            elif key in ("cfg", "denoise", "lora", "ip_weight"): val = float(val)
+            elif key == "switch" and not isinstance(val, bool):
+                val = str(val).lower() in ("true", "1", "on", "yes")
+        except Exception:
+            pass
+        if key == "lora":
+            for e2 in api.values():
+                if e2["class_type"] in ("LoraLoader", "LoraLoaderModelOnly") and "strength_model" in e2["inputs"]:
+                    e2["inputs"]["strength_model"] = val
+        else:
+            if isinstance(api[nid].get("inputs"), dict):
+                api[nid]["inputs"][inp] = val
+        applied[key] = val
+    # 改名前旧模型名兼容（只处理无子目录的文件名）
+    try:
+        am = installed_alias_basename_map()
+        if am:
+            for e in api.values():
+                for k, v in list(e["inputs"].items()):
+                    if isinstance(v, str) and "/" not in v and "\\" not in v and v in am:
+                        e["inputs"][k] = am[v]
+    except Exception:
+        pass
+    # 模型覆盖：主干 / VAE / 文本编码器 / CLIP Vision
+    ov_applied = []
+    ov = overrides or {}
+    role_dirs = {"main": ("checkpoints", "diffusion_models", "unet"), "vae": ("vae",),
+                 "clip": ("text_encoders",), "clip_vision": ("clip_vision",)}
+    for role, kval in ov.items():
+        if not kval or "/" not in str(kval): continue
+        d_new, nm_new = str(kval).split("/", 1)
+        if role not in role_dirs or d_new not in role_dirs[role]: continue
+        done = 0
+        for e in api.values():
+            t = e.get("class_type")
+            for (inp, fdir, _r) in _LOADER_MODEL_INPUTS.get(t, []):
+                if fdir == d_new and isinstance(e["inputs"].get(inp), str):
+                    e["inputs"][inp] = nm_new; done += 1
+        if done: ov_applied.append(role)
+        else: warnings.append("没有找到可替换的 " + role + " 加载节点，覆盖未生效")
+    # 移除：LoRA 节点旁路掉（主干/VAE/编码器为必需模型，不能移除）
+    dis_applied = []
+    rem_names = []
+    for x in (disabled or []):
+        b = str(x).replace("\\", "/").split("/")[-1]
+        if b and b not in rem_names: rem_names.append(b)
+    if rem_names:
+        changed = True
+        while changed:
+            changed = False
+            for nid in list(api.keys()):
+                e = api.get(nid)
+                if not e or e.get("class_type") not in ("LoraLoader", "LoraLoaderModelOnly"): continue
+                ln = e["inputs"].get("lora_name")
+                if isinstance(ln, str) and ln.replace("\\", "/").split("/")[-1] in rem_names:
+                    mref = e["inputs"].get("model")
+                    cref = e["inputs"].get("clip")
+                    if not (isinstance(mref, list) and len(mref) >= 2): continue
+                    for e2 in api.values():
+                        if e2 is e: continue
+                        for k, v in list(e2["inputs"].items()):
+                            if isinstance(v, list) and len(v) >= 2 and str(v[0]) == str(nid):
+                                if int(v[1]) == 0: e2["inputs"][k] = list(mref)
+                                elif int(v[1]) == 1 and isinstance(cref, list) and len(cref) >= 2: e2["inputs"][k] = list(cref)
+                    api.pop(nid, None); dis_applied.append(ln); changed = True
+        for nm in rem_names:
+            if not any(nm == str(x).replace("\\", "/").split("/")[-1] for x in dis_applied):
+                warnings.append("「" + nm + "」是工作流必需的模型（非 LoRA），已忽略移除请求")
+    # 追加 LoRA：在主模型加载节点后插入 LoraLoaderModelOnly 链
+    extra_applied = []
+    for nm in (extra or []):
+        if not isinstance(nm, str) or not nm: continue
+        main_nid = next((nid for nid, e in api.items() if e.get("class_type") in _MAIN_MODEL_LOADERS), None)
+        if not main_nid:
+            warnings.append("没找到主模型加载节点，无法追加 LoRA：" + nm); continue
+        new_id = str(_wf_next_id(api))
+        api[new_id] = {"class_type": "LoraLoaderModelOnly",
+                       "inputs": {"model": [str(main_nid), 0], "lora_name": nm, "strength_model": 1.0}}
+        for e in api.values():
+            if e is api[new_id]: continue
+            for k, v in list(e["inputs"].items()):
+                if isinstance(v, list) and len(v) >= 2 and str(v[0]) == str(main_nid) and int(v[1]) == 0:
+                    e["inputs"][k] = [new_id, 0]
+        extra_applied.append(nm)
+    res = {"api": api, "warnings": warnings, "applied": applied, "recipe": recipe["id"],
+           "workflow": recipe.get("workflow") or recipe.get("wf_rel") or "",
+           "applied_models": {"disabled": dis_applied, "extra": extra_applied, "overrides": ov_applied}}
+    try: res["ui"] = api_to_ui_wf(api, recipe["id"])
+    except Exception: pass
+    return res
+
 def check_group(group):
     missing, ok = [], []
     for d, name, role, hint in group["models"]:
@@ -2023,6 +2499,23 @@ def build_combos():
                     if not any(v["with"] == y and v["workflow"] == f for v in models[x]["verified"]):
                         models[x]["verified"].append({"with": y, "workflow": f})
     recipe_models = {r["id"]: [x["key"] for x in wf_model_refs(recipe_wf_path(r), known)] for r in RECIPES}
+    # 从 config 工作流载入的自定义配方：模型清单已保存在配方里（wf_models）
+    for r in load_wf_recipes():
+        keys = []
+        for m in (r.get("wf_models") or []):
+            if not isinstance(m, (list, tuple)) or len(m) < 2: continue
+            d0, n0 = str(m[0]), str(m[1])
+            if not d0 or not n0: continue
+            k = model_key(d0, n0)
+            if k not in models:
+                models[k] = {"dir": d0, "name": n0, "arch": model_arch(d0, n0), "installed": False,
+                             "addable": False, "bypassable": d0 == "loras", "verified": [], "workflows": []}
+            elif d0 == "loras":
+                models[k]["bypassable"] = True
+                if k not in known:
+                    models[k]["addable"] = model_arch(d0, n0) != "any"
+            keys.append(k)
+        recipe_models[r["id"]] = keys
     return {"models": models, "by_workflow": by_wf, "recipe_models": recipe_models}
 
 _COMBOS_CACHE = {"ts": 0.0, "data": None}
@@ -2403,6 +2896,9 @@ def api_to_ui_wf(api, recipe_id=None):
             "config": {}, "extra": {}, "version": 0.4}
 
 def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
+    _wf_rec = _wf_find_recipe(recipe_id)
+    if _wf_rec:
+        return generate_wf_workflow(_wf_rec, fields, disabled, extra, overrides)
     recipe = next((r for r in RECIPES if r["id"] == recipe_id), None)
     if not recipe:
         return {"error": "配方不存在"}
@@ -3150,7 +3646,7 @@ def build_effective_models(recipe, overrides, extra):
 
 def build_custom_group(name, category, recipe, overrides, disabled, extra, removed=None):
     models = build_group_models(recipe, overrides, extra)
-    rec = next((r for r in RECIPES if r["id"] == recipe), None)
+    rec = next((r for r in all_recipes() if r["id"] == recipe), None)
     rname = rec["name"] if rec else recipe
     if category:
         cats = [category]
@@ -5401,7 +5897,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "status": status, "categories": CATEGORIES, "groups": effective_groups(),
                     "hidden_groups": load_hidden_groups(),
-                    "recipes": RECIPES, "models": current_models(),
+                    "recipes": all_recipes(), "models": current_models(),
                     # 所连 ComfyUI（可能是另一台服务器）上报的模型清单：仅用于提示「本机已有、远端未装 → 上传」
                     "comfy_models": (None if is_local_comfy() else ((load_sync_cache() or {}).get("models") or {})),
                     "local_models": None,
@@ -5601,7 +6097,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/groups/save":
                 recipe = str(body.get("recipe") or "").strip()
                 _fresh_req = bool(body.get("fresh"))
-                if not recipe or not next((r for r in RECIPES if r["id"] == recipe), None):
+                if not recipe or not next((r for r in all_recipes() if r["id"] == recipe), None):
                     if _fresh_req:
                         recipe = ""  # 全新配置允许模板为空：按主模型自动匹配
                     else:
@@ -5651,7 +6147,7 @@ class Handler(BaseHTTPRequestHandler):
                         else:
                             f_removed.append(k)
                     ext = [n for n in ext if ("loras/" + n) not in recipe_models]  # 模板链路里已有的 LoRA 不重复追加
-                    rec = next((r for r in RECIPES if r["id"] == recipe), None) if recipe else None
+                    rec = next((r for r in all_recipes() if r["id"] == recipe), None) if recipe else None
                     cats = [cat_] if cat_ else list((rec or {}).get("categories") or [(rec or {}).get("category") or "t2i"])
                     tname = (rec["name"] if rec else "无模板（仅模型组合）")
                     g = {"id": "grp_custom_" + uuid.uuid4().hex[:8], "category": cats[0], "categories": cats,
@@ -5684,7 +6180,7 @@ class Handler(BaseHTTPRequestHandler):
                         else:
                             hit["models"] = build_group_models(recipe, ov, ext)
                         hit["snapshot"] = snap_new
-                        rec = next((r for r in RECIPES if r["id"] == recipe), None)
+                        rec = next((r for r in all_recipes() if r["id"] == recipe), None)
                         if rec and not hit.get("recipes"): hit["recipes"] = [recipe]
                         save_custom_groups(items)
                         self.send_json({"ok": True, "saved_to": "custom", "group": hit,
@@ -5902,6 +6398,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(convert_config_workflow(body.get("id"))); return
                 except Exception as ex:
                     self.send_json({"error": str(ex)}, 400); return
+            if path == "/api/user_workflows/load_to_panel":
+                try:
+                    self.send_json(load_workflow_into_panel(str(body.get("id") or ""))); return
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 400); return
             if path == "/api/user_workflows/import":
                 files = body.get("files")
                 if not isinstance(files, list):
