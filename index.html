@@ -426,7 +426,7 @@ input[type=file]{display:none}
     <div class="urldd-menu statusmenu" id="statusDDMenu"></div>
   </div>
   <button class="ghost" onclick="syncComfy()" title="从当前 ComfyUI 接口重新拉取模型与工作流，并更新本地缓存">⟳ 同步模型</button>
-  <button class="ghost" onclick="jumpToComfy()" title="打开当前 ComfyUI 并载入当前配方对应的流水线">↗ ComfyUI</button>
+  <button class="ghost" onclick="jumpToComfy()" title="打开当前连接的 ComfyUI（远程/本机）并载入当前配方对应的流水线">↗ ComfyUI</button>
 </div>
 
 <div class="wrap">
@@ -497,7 +497,7 @@ input[type=file]{display:none}
       <div class="grid2">
         <div class="card">
           <h3>③ 生成的工作流 JSON <small>ComfyUI API prompt 格式，可直接提交</small>
-            <button type="button" class="ghost" style="margin-left:auto;padding:3px 9px;font-size:11px" onclick="jumpToComfy()" title="打开本机 ComfyUI 并自动载入当前配方对应的流水线">↗ 跳转对应流水线</button>
+            <button type="button" class="ghost" style="margin-left:auto;padding:3px 9px;font-size:11px" onclick="jumpToComfy()" title="打开当前连接的 ComfyUI（远程/本机）并自动载入当前配方对应的流水线">↗ 跳转对应流水线</button>
           </h3>
           <pre id="jsonView">选择配方并点「生成工作流 JSON」…</pre>
         </div>
@@ -1772,32 +1772,70 @@ function safeWfName(name, def){
 async function jumpToComfy(){
   const r = R(recipeId);
   let file = (r?.workflow || '文生图.json').replace(/^（图生图派生）/,'');
-  const comfyBase = (D && (D.comfy_url || D.comfy)) || 'http://127.0.0.1:8188';
+  const comfyBase = String((D && (D.comfy_url || D.comfy)) || 'http://127.0.0.1:8188').replace(/\/+$/, '');
+  const remoteMode = isRemoteComfy();
   const w = window.open('about:blank','_blank');
   if(!w){ toast('弹窗被拦截，请允许后重试'); return; }
   try{
     const derived = (r?.workflow||'').startsWith('（图生图派生）') || !!(r && r.i2i_from);
+    let api = null, ui = null;
     if(lastAPI || derived){
       // 带模型改动 / 派生图生图 / 未生成过模板：把当前 API 转成界面格式再存，
       // ComfyUI 前端只认 node-graph 格式，直接存 API prompt 会报 setGraph 错
-      let api = lastAPI, ui = lastUI;
+      api = lastAPI; ui = lastUI;
       if(!api){
         const res = await genJSON();
         if(res && res.api){ api = res.api; ui = res.ui || null; }
       }
+    }
+    if(remoteMode){
+      // ===== 远程 ComfyUI =====
+      // 远程页面里没有本机的 ?workflow= 跳转钩子；改用新版 ComfyUI 前端原生支持的 ?workflows=<文件夹>：
+      // 把界面工作流存到远端 workflows 下的专用文件夹（每个配方一个文件夹，里面只放一个 json），
+      // 远程 ComfyUI 打开该地址会自动载入这个文件夹里的第一个（唯一）工作流，无需改动远端任何文件。
+      file = safeWfName('面板-'+(r?.name||'图生图'));
+      let folder = 'panel_' + String(recipeId || 'jump').replace(/[^A-Za-z0-9_\-]/g, '_').slice(0, 48);
       if(api){
-        file = safeWfName('面板-'+(r?.name||'图生图'));
         const sv = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({filename:file,api,ui})})).json();
-        if(!sv.ok){ toast('保存界面工作流失败：'+(sv.error||'未知错误')); w.close(); return; }
+          body:JSON.stringify({filename:file, api, ui, subfolder:folder})})).json();
+        if(!sv.ok){ toast('保存界面工作流到远程失败：'+(sv.error||'未知错误')); w.close(); return; }
         if(sv.name) file = sv.name;
+        if(sv.subfolder !== undefined) folder = sv.subfolder || '';
         if(sv.ui_fallback) toast('提示：此工作流含暂未支持的节点，已按兼容格式保存');
+      } else {
+        // 模板未改动：从面板的模板缓存读界面工作流 JSON，同样存进远程专用文件夹后再打开
+        if(!(D?.workflows||[]).includes(file)){
+          file = (D?.workflows||[]).find(x=>x.endsWith('/'+file)) || '文生图.json';
+        }
+        try{
+          const tr = await fetch('/api/workflow_json/' + encodeURIComponent(file));
+          if(tr.ok) ui = await tr.json();
+        }catch(e){ ui = null; }
+        if(ui){
+          const sv = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({filename:file, ui, subfolder:folder})})).json();
+          if(sv.ok){ if(sv.subfolder !== undefined) folder = sv.subfolder || ''; if(sv.name) file = sv.name; }
+          else folder = '';
+        } else folder = '';
       }
+      const url = folder ? (comfyBase + '/?workflows=' + encodeURIComponent(folder)) : (comfyBase + '/');
+      w.location.href = url;
+      toast('正在打开远程 ComfyUI（' + comfyBase + '）流水线：' + file + (folder ? '' : '（已打开首页，请在远程左侧工作流列表选择）'));
+      return;
+    }
+    // ===== 本机 ComfyUI：沿用跳转钩子 ?workflow= =====
+    if(api){
+      file = safeWfName('面板-'+(r?.name||'图生图'));
+      const sv = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({filename:file,api,ui})})).json();
+      if(!sv.ok){ toast('保存界面工作流失败：'+(sv.error||'未知错误')); w.close(); return; }
+      if(sv.name) file = sv.name;
+      if(sv.ui_fallback) toast('提示：此工作流含暂未支持的节点，已按兼容格式保存');
     } else if(!(D?.workflows||[]).includes(file)){
       file = (D?.workflows||[]).find(x=>x.endsWith('/'+file)) || '文生图.json';
     }
     w.location.href = comfyBase + '/?workflow=' + encodeURIComponent(file);
-    toast('正在打开 ComfyUI 流水线：' + file);
+    toast('正在打开本机 ComfyUI 流水线：' + file);
   }catch(e){ w.close(); toast('跳转失败：'+e.message); }
 }
 async function saveToComfy(){

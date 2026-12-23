@@ -1,6 +1,31 @@
 {
   "items": [
     {
+      "time": "2026/12/23 13:37:31",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00024_.png",
+          "url": "/api/view?filename=ComfyUI_00024_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "2f17692d-16a5-4568-9a21-af554ce9a5e0",
+      "id": "h_mxzpb3i7_xrpvo"
+    },
+    {
       "time": "2026/12/22 16:59:47",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -3699,31 +3724,6 @@
           "kind": "image",
           "name": "ComfyUI_00053_.png",
           "url": "/file/output/ComfyUI_00053_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_0b465e9e7b6e",
-      "time": "2026-11-27 23:03",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 462679894615937,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00052_.png",
-          "url": "/file/output/ComfyUI_00052_.png"
         }
       ],
       "prompt_id": "",

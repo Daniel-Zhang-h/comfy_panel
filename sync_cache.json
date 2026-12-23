@@ -1,70 +1,26 @@
 {
-  "comfy_url": "http://127.0.0.1:8188",
-  "synced_at": "2026-12-22 10:58:06",
+  "comfy_url": "http://100.99.220.50:8188",
+  "synced_at": "2026-12-23 13:36:54",
   "models": {
     "checkpoints": [
       {
-        "name": "SD1.5通用底模-fp16.safetensors",
+        "name": "majicMIX realistic 麦橘写实_v2威力加强典藏版.safetensors",
         "dir": "checkpoints",
-        "size": "2.0 GB",
-        "preview": "/file/model/checkpoints/SD1.5%E9%80%9A%E7%94%A8%E5%BA%95%E6%A8%A1-fp16.png"
-      },
-      {
-        "name": "动漫通用底模-IllustriousXL_v2-SDXL.safetensors",
-        "dir": "checkpoints",
-        "size": "6.5 GB",
-        "preview": "/file/model/checkpoints/%E5%8A%A8%E6%BC%AB%E9%80%9A%E7%94%A8%E5%BA%95%E6%A8%A1-IllustriousXL_v2-SDXL.png"
-      },
-      {
-        "name": "国风3_v34-国风水墨-SD1.5.safetensors",
-        "dir": "checkpoints",
-        "size": "2.1 GB",
-        "preview": "/file/model/checkpoints/%E5%9B%BD%E9%A3%8E3_v34-%E5%9B%BD%E9%A3%8E%E6%B0%B4%E5%A2%A8-SD1.5.png"
+        "size": "—",
+        "preview": null
       },
       {
         "name": "夜明Yoake-Illustrious_V4.safetensors",
         "dir": "checkpoints",
         "size": "6.5 GB",
         "preview": "/file/model/checkpoints/%E5%A4%9C%E6%98%8EYoake-Illustrious_V4.png"
-      },
-      {
-        "name": "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
-        "dir": "checkpoints",
-        "size": "2.2 GB",
-        "preview": "/file/model/checkpoints/%E9%BA%A6%E6%A9%98%E5%86%99%E5%AE%9Ev2-%E5%A8%81%E5%8A%9B%E5%8A%A0%E5%BC%BA%E5%85%B8%E8%97%8F%E7%89%88-SD1.5.png"
       }
     ],
-    "loras": [
-      {
-        "name": "Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors",
-        "dir": "loras",
-        "size": "307.6 MB",
-        "preview": "/file/model/loras/Wan2.2%E5%AE%98%E6%96%B9%E5%8A%A8%E6%BC%ABLoRA_v01-%E8%A7%86%E9%A2%91%E5%8A%A8%E6%BC%AB%E5%8C%96.png"
-      },
-      {
-        "name": "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
-        "dir": "loras",
-        "size": "188.0 MB",
-        "preview": "/file/model/loras/%E7%BB%86%E8%8A%82%E6%8E%A7-Detail-Monster-LoRA-Illustrious_V1.png"
-      }
-    ],
-    "unet": [
-      {
-        "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
-        "dir": "unet",
-        "size": "3.2 GB",
-        "preview": "/file/model/unet/%E5%9B%BE%E7%94%9F%E8%A7%86%E9%A2%91%E4%B8%BB%E6%A8%A1%E5%9E%8B-Wan2.2-5B-Q4.png"
-      },
-      {
-        "name": "首尾帧模型-Wan2.1-14B-Q3.gguf",
-        "dir": "unet",
-        "size": "—",
-        "preview": null
-      }
-    ],
+    "loras": [],
+    "unet": [],
     "diffusion_models": [
       {
-        "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
+        "name": "z_image_turbo_bf16.safetensors",
         "dir": "diffusion_models",
         "size": "—",
         "preview": null
@@ -74,46 +30,34 @@
         "dir": "diffusion_models",
         "size": "5.8 GB",
         "preview": "/file/model/diffusion_models/%E6%96%87%E7%94%9F%E5%9B%BE%E5%BA%95%E6%A8%A1-ZImageTurbo-int8-%E5%8F%A4%E9%A3%8E%E5%86%99%E5%AE%9E.png"
-      },
-      {
-        "name": "首尾帧模型-Wan2.1-14B-Q3.gguf",
-        "dir": "diffusion_models",
-        "size": "7.4 GB",
-        "preview": "/file/model/diffusion_models/%E9%A6%96%E5%B0%BE%E5%B8%A7%E6%A8%A1%E5%9E%8B-Wan2.1-14B-Q3.png"
       }
     ],
     "text_encoders": [
+      {
+        "name": "qwen_3_4b_fp8_mixed.safetensors",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "文本编码器-Qwen3-4B-ZImage专用.safetensors",
         "dir": "text_encoders",
         "size": "5.2 GB",
         "preview": "/file/model/text_encoders/%E6%96%87%E6%9C%AC%E7%BC%96%E7%A0%81%E5%99%A8-Qwen3-4B-ZImage%E4%B8%93%E7%94%A8.png"
-      },
-      {
-        "name": "文本编码器-UMT5-XXL-Q4.gguf",
-        "dir": "text_encoders",
-        "size": "3.4 GB",
-        "preview": "/file/model/text_encoders/%E6%96%87%E6%9C%AC%E7%BC%96%E7%A0%81%E5%99%A8-UMT5-XXL-Q4.png"
       }
     ],
     "vae": [
-      {
-        "name": "VAE-Wan2.1视频.safetensors",
-        "dir": "vae",
-        "size": "242.1 MB",
-        "preview": "/file/model/vae/VAE-Wan2.1%E8%A7%86%E9%A2%91.png"
-      },
-      {
-        "name": "VAE-Wan2.2视频.safetensors",
-        "dir": "vae",
-        "size": "1.3 GB",
-        "preview": "/file/model/vae/VAE-Wan2.2%E8%A7%86%E9%A2%91.png"
-      },
       {
         "name": "VAE-ZImage-FLUX兼容.safetensors",
         "dir": "vae",
         "size": "319.8 MB",
         "preview": "/file/model/vae/VAE-ZImage-FLUX%E5%85%BC%E5%AE%B9.png"
+      },
+      {
+        "name": "ae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
       }
     ],
     "clip_vision": [
@@ -122,32 +66,14 @@
         "dir": "clip_vision",
         "size": "1.2 GB",
         "preview": null
-      },
-      {
-        "name": "clip_vision_h.safetensors",
-        "dir": "clip_vision",
-        "size": "1.2 GB",
-        "preview": null
       }
     ],
     "controlnet": [],
     "ipadapter": [
       {
-        "name": "ip-adapter-plus-face_sd15.safetensors",
-        "dir": "ipadapter",
-        "size": "93.6 MB",
-        "preview": null
-      },
-      {
         "name": "ip-adapter-plus_sd15.safetensors",
         "dir": "ipadapter",
         "size": "93.6 MB",
-        "preview": null
-      },
-      {
-        "name": "ip-adapter_sd15.safetensors",
-        "dir": "ipadapter",
-        "size": "42.6 MB",
         "preview": null
       }
     ],
@@ -165,57 +91,21 @@
         "preview": null
       },
       {
-        "name": "bbox/yolov8m.pt",
+        "name": "segm/person_yolov8m-seg.pt",
         "dir": "ultralytics",
-        "size": "49.7 MB",
+        "size": "—",
         "preview": null
       }
     ],
     "style_models": []
   },
   "system": {
-    "device": "cuda:0 NVIDIA GeForce RTX 3050 Ti Laptop GPU : cudaMallocAsync",
-    "comfyui_version": "0.47.0"
+    "device": "cuda:0 NVIDIA RTX A2000 Laptop GPU : cudaMallocAsync",
+    "comfyui_version": "0.49.3"
   },
   "workflows_remote": [
-    "出图-国风3-挂参考图.json",
-    "图生图-动漫转真人-ZImage.json",
-    "图生图-双向转换合并版-ZImage.json",
-    "图生图-真人转动漫-ZImage.json",
-    "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
-    "图生视频-Wan2.2-5B-GGUF低显存.json",
-    "夜明-文生图1.json",
-    "文生图-Illustrious-细节控LoRA-16x9.json",
-    "文生图-ZImage创想-古风写实-1比1备份.json",
-    "文生图-ZImage创想-古风写实.json",
-    "文生图-写实美女-麦橘v2.json",
-    "文生图.json",
-    "视频-FLF2V-动漫渐变真人.json",
-    "视频-FLF2V-动漫纯运镜.json",
-    "视频-FLF2V-真人运镜.json",
-    "视频-FLF2V-首尾帧-16x9.json",
-    "视频-Wan22-5B-16x9-自动续接.json",
-    "面板-双向转换ZImage.api.json",
-    "面板-双向转换ZImage.json",
-    "面板-夜明 Yoake 动漫画质.api.json",
+    "面板-写实美女 · 手脸自动修复.json",
     "面板-夜明 Yoake 动漫画质.json"
   ],
-  "workflows_fetched": [
-    "出图-国风3-挂参考图.json",
-    "图生图-动漫转真人-ZImage.json",
-    "图生图-双向转换合并版-ZImage.json",
-    "图生图-真人转动漫-ZImage.json",
-    "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
-    "图生视频-Wan2.2-5B-GGUF低显存.json",
-    "夜明-文生图1.json",
-    "文生图-Illustrious-细节控LoRA-16x9.json",
-    "文生图-ZImage创想-古风写实.json",
-    "文生图-写实美女-麦橘v2.json",
-    "文生图.json",
-    "视频-FLF2V-动漫渐变真人.json",
-    "视频-FLF2V-动漫纯运镜.json",
-    "视频-FLF2V-真人运镜.json",
-    "视频-FLF2V-首尾帧-16x9.json",
-    "视频-Wan22-5B-16x9-自动续接.json"
-  ]
+  "workflows_fetched": []
 }

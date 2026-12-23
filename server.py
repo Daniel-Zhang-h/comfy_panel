@@ -891,6 +891,12 @@ def safe_wf_filename(name, default="面板生成.json"):
     if not name.lower().endswith(".json"): name += ".json"
     return name
 
+def safe_folder_name(name, default=""):
+    """单层文件夹名清洗（用于远程 ComfyUI workflows 下的专用文件夹）"""
+    s = re.sub(r'[^A-Za-z0-9_\-]+', '_', str(name or '').strip()).strip('_')[:60]
+    if not s or s in (".", ".."): return default
+    return s
+
 def current_models():
     c = load_sync_cache()
     if c and isinstance(c.get("models"), dict):
@@ -4582,17 +4588,28 @@ class Handler(BaseHTTPRequestHandler):
                     if n.get("type") not in NODE_PORT_DEFS and n.get("type") not in SKIP_TYPES:
                         unknown.append(n.get("type"))
                 if not is_local_comfy():
-                    # 远程 ComfyUI：走 userdata 接口保存到远端的 workflows 目录，同时本地缓存一份
+                    # 远程 ComfyUI：走 userdata 接口保存到远端的 workflows 目录（可带一层专用子文件夹），同时本地缓存一份
+                    sub = safe_folder_name(body.get("subfolder") or "")
+                    rel = (sub + "/" + name) if sub else name
                     try:
-                        save_workflow_to_remote(name, payload)
+                        save_workflow_to_remote(rel, payload)
                     except Exception as ex:
-                        self.send_json({"error": "保存到远程 ComfyUI 失败：" + str(ex)}, 502); return
+                        if sub:
+                            # 子目录保存失败退回平铺
+                            try:
+                                sub = ""; rel = name
+                                save_workflow_to_remote(rel, payload)
+                            except Exception as ex2:
+                                self.send_json({"error": "保存到远程 ComfyUI 失败：" + str(ex2)}, 502); return
+                        else:
+                            self.send_json({"error": "保存到远程 ComfyUI 失败：" + str(ex)}, 502); return
                     try:
                         os.makedirs(TPL_CACHE_DIR, exist_ok=True)
                         json.dump(payload, open(os.path.join(TPL_CACHE_DIR, name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                     except Exception:
                         pass
-                    res = {"ok": True, "name": name, "remote": True, "path": COMFY + "/userdata/workflows/" + name}
+                    res = {"ok": True, "name": name, "subfolder": sub, "remote": True,
+                           "path": COMFY + "/userdata/workflows/" + rel}
                     if unknown:
                         res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
                     self.send_json(res); return
