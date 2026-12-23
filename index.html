@@ -838,8 +838,30 @@ function groupState(g){
   const miss = g.models.filter(m=>!removedKeys.has(m[0]+'/'+m[1]) && !hasModel(m[0],m[1]));
   return {miss, ok: g.models.length-miss.length, ready: miss.length===0};
 }
-function hasModel(dir,name){ return (D?.models?.[dir]||[]).some(m=>m.name===name); }
-function modelInfo(dir,name){ return (D?.models?.[dir]||[]).find(m=>m.name===name); }
+function _localModels(dir){ return (D && D.local_models && D.local_models[dir]) || []; }
+function _aliasCurName(dir, name){
+  // 改名后的当前文件名（server 返回 "folder/旧名" -> "folder/新名"）
+  const a = D && D.model_aliases || {};
+  const cur = a[dir + '/' + name];
+  return cur ? cur.split('/').slice(1).join('/') : '';
+}
+function hasModel(dir,name){
+  // 远程模式：远程已装；或 本机已装（含改名后文件名）——本机已有不再显示缺失
+  if((D?.models?.[dir]||[]).some(m=>m.name===name)) return true;
+  const loc = _localModels(dir);
+  if(!loc.length) return false;
+  if(loc.some(m=>m.name===name)) return true;
+  const cur = _aliasCurName(dir, name);
+  return !!(cur && loc.some(m=>m.name===cur));
+}
+function remoteHasModel(dir,name){ return (D?.models?.[dir]||[]).some(m=>m.name===name); }
+function modelInfo(dir,name){
+  const a = (D?.models?.[dir]||[]).find(m=>m.name===name);
+  if(a) return a;
+  const loc = _localModels(dir);
+  if(!loc.length) return undefined;
+  return loc.find(m=>m.name===name) || (()=>{ const cur = _aliasCurName(dir,name); return cur ? loc.find(m=>m.name===cur) : undefined; })();
+}
 
 function renderNav(){
   const el = document.getElementById('nav');
@@ -1236,7 +1258,14 @@ function renderGroupInfo(){
     ma.innerHTML = `<div class="alert"><b>⚠ 本组还缺 ${s.miss.length} 个模型，下载安装后点右上角「刷新模型」即可解锁</b><ul>
       ${s.miss.map(m=>`<li><span class="pill miss">缺</span> <b>${m[2]}</b> · <code>${esc(m[1])}</code> <button type="button" class="ghost dlmissbtn" onclick="dlDownloadMissing('${escAttr(m[0])}','${escAttr(m[1])}')">⬇ 下载补充</button><div class="hint">下载：${esc(m[3])}　→ 放入 <code>ComfyUI/models/${m[0]}</code></div></li>`).join('')}
       </ul></div>`;
-  } else ma.innerHTML = `<div class="note">✓ 本组模型已全部就位${g.recipes.length?'，可以直接生成并运行':''}</div>`;
+  } else {
+    const needUp = isRemoteComfy() ? (g.models||[]).filter(m=>!removedKeys.has(m[0]+'/'+m[1]) && !remoteHasModel(m[0],m[1]) && hasModel(m[0],m[1])) : [];
+    if(needUp.length){
+      ma.innerHTML = `<div class="alert warn"><b>⚠ 有 ${needUp.length} 个模型本机已装，但远程 ComfyUI 还没装</b>：${needUp.map(m=>esc(m[1])).join('、')}。在下方模型卡片点「⇧ 上传远端」上传后，点右上角「⟳ 同步」刷新远程模型列表即可在远程生成使用。</div>`;
+    } else {
+      ma.innerHTML = `<div class="note">✓ 本组模型已全部就位${g.recipes.length?'，可以直接生成并运行':''}</div>`;
+    }
+  }
 }
 
 function modelRow(m, bad, optional, inRecipe){
@@ -1247,7 +1276,9 @@ function modelRow(m, bad, optional, inRecipe){
   const canBypass = !bad && cm && cm.bypassable;
   const off = disabledKeys.has(key);      // 仅置灰
   const rm = removedKeys.has(key);        // 从本次工作流移除
-  const st = bad ? (optional?'未装可选':'<span class="pill miss">缺失</span>') : '<span class="pill ok">已装</span>';
+  const localOnly = !bad && isRemoteComfy() && !remoteHasModel(dir, name) && hasModel(dir, name);
+  const st = bad ? (optional?'未装可选':'<span class="pill miss">缺失</span>')
+    : (localOnly ? '<span class="pill warn">本机已装 · 远端未装</span>' : '<span class="pill ok">已装</span>');
   const sm = sampleForModel(dir,name);
   const thumb = sm
     ? `<div class="thumb">${sampleMedia(sm,'','width:100%;height:100%;object-fit:contain')}</div>`
@@ -1255,13 +1286,14 @@ function modelRow(m, bad, optional, inRecipe){
   const disBtn = `<button type="button" class="mtoggle ${off?'on':''}" onclick="toggleDisable('${escJs(key)}')" title="${off?'取消禁用（取消置灰）':'禁用（置灰）：只在界面上标记，不改动工作流'}">${off?'已禁用 ↺':'禁用'}</button>`;
   const rmBtn = `<button type="button" class="mtoggle rm ${rm?'on':''}" onclick="toggleRemove('${escJs(key)}')" title="${rm?'点击加回本次工作流':'从本次调用的工作流中去掉该模型（不删除文件）；LoRA/细节控/IPAdapter 等自动旁路，主干/VAE/编码器无法去掉时会提示'}">${rm?'↺ 恢复':'✕ 移除'}</button>`;
   const dirBtn = `<button type="button" class="mtoggle dirbtn" onclick="dlLocateModel('${escAttr(dir)}','${escAttr(name)}')" title="跳转到模型下载页并定位该模型">📂</button>`;
+  const upBtn = localOnly ? `<button type="button" class="mtoggle dirbtn" onclick="dlUploadInstalled('${escAttr(dir)}','${escAttr(_aliasCurName(dir,name) || name)}')" title="把本机这个模型上传到远程 ComfyUI（通过 SSH），上传完成后点右上角「⟳ 同步」即可在远程使用">⇧ 上传远端</button>` : '';
   const dlBtn = bad ? `<button type="button" class="mtoggle dlmiss" onclick="dlDownloadMissing('${escAttr(dir)}','${escAttr(name)}')" title="下载补充这个缺失模型：有记录链接会自动填入，没有则粘贴下载链接并按映射保存为界面文件名">⬇ 下载</button>` : '';
   const note = rm ? `<span class="pill warn">已移除 · 不在本次工作流</span>` : (off ? `<span class="pill miss">已禁用（置灰）</span>` : (canBypass ? `<span class="pill info">可从工作流移除</span>` : ''));
   return `<div class="mrow ${bad?'bad':''} ${(off||rm)?'off':''}">${thumb}<div class="info">
     <div class="fn" title="${esc(name)}">${esc(name)}</div>
     <div class="sub">${st}<span>${role}</span>${info?`<span>${info.size}</span>`:''}<span>${dir}</span>${note}</div>
     ${bad?`<div class="hint">${esc(hint)}</div>`:''}
-  </div>${dlBtn}${dirBtn}${disBtn}${rmBtn}</div>`;
+  </div>${dlBtn}${upBtn}${dirBtn}${disBtn}${rmBtn}</div>`;
 }
 
 /* 已移除的模型列表：点「＋ 添加」放回本次工作流 */
@@ -2229,6 +2261,7 @@ function dlInstalledHas(folder, filename){
   return !!(g && g.items.some(it => it.name === filename));
 }
 
+let _dlDoneSig = null;
 /* ---------- 模型名映射（英文下载名 → 界面中文名） ---------- */
 let dlNameMap = null;
 async function dlLoadNameMap(notify){
@@ -2290,6 +2323,12 @@ async function dlLoad(force){
     const s = await (await fetch('/api/dl/state' + (force ? '?t=' + Date.now() : ''))).json();
     if(!s || !s.ok) return;
     DL = s;
+    // 有下载任务刚刚完成时静默刷新一次模型列表，回到工作页就不再显示缺失
+    try{
+      const _sig = (s.tasks || []).filter(t => t.status === 'done').map(t => t.id + ':' + t.filename).join('|');
+      if(_dlDoneSig !== null && _dlDoneSig !== _sig) loadBootstrap(false);
+      _dlDoneSig = _sig;
+    }catch(e){}
     dlFillCfg();
     renderDLTasks();
     dlUpdateTabBadge();
@@ -2736,6 +2775,20 @@ async function dlRenameModel(folder, filename){
     try{ await loadBootstrap(false); }catch(e){}
   }catch(e){ toast('改名失败：' + e.message); }
 }
+async function dlResetModelName(folder, filename, original){
+  const ok = confirm('重置名字？\n\n' + folder + '/' + filename + '\n→ 改回：' + original + '\n\n会恢复改名前的文件名，并同步把工作流、模型组、下载链接记录里的引用改回原名。');
+  if(!ok) return;
+  try{
+    const r = await (await fetch('/api/dl/reset_model_name', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({folder, filename})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast('已重置为原名：' + (r.new_name || original).split('/').pop() +
+      (r.renamed_previews && r.renamed_previews.length ? '（预览图已同步）' : '') +
+      (r.updated_refs ? '，同步更新 ' + r.updated_refs + ' 处引用' : ''));
+    await dlLoad(true);
+    try{ await loadBootstrap(false); }catch(e){}
+  }catch(e){ toast('重置名字失败：' + e.message); }
+}
 function isRemoteComfy(){ return !!(D && D.is_local === false); }
 
 /* ---------- 统一下载入口：本地直接下载；远程走下载任务（可暂停/继续/删除） ---------- */
@@ -2968,11 +3021,13 @@ function renderDLInstalled(){
       <div class="dlgroup-h"><b>${esc(g.folder)}</b><span class="fhint">${esc(g.label || '')} · ${g.count} 个</span></div>
       <div class="dlfiles">${g.items.map(it => `<div class="dlfile" data-folder="${esc(it.folder)}" data-name="${esc(it.name)}">
           <div class="dlfile-top"><span class="dlfn" title="${esc(it.name)}">${esc(it.name)}</span><em>${esc(it.size_text || '')}</em></div>
+          ${it.renamed_from ? `<div class="fhint" style="font-size:11px;color:var(--tx3);margin:2px 0 4px">原名：<span title="${esc(it.renamed_from)}">${esc(it.renamed_from)}</span></div>` : ''}
           <div class="dlfile-acts">
             <button type="button" class="ghost" onclick="dlCopyModelLink('${escAttr(it.folder)}','${escAttr(it.name)}')" title="${it.url ? '复制这个模型当时的下载链接，分享给别人' : '暂无记录链接，点击可手动粘贴一个并保存'}">📋 复制链接</button>
             <button type="button" class="ghost" onclick="dlOpenDir({folder:'${escAttr(it.folder)}',filename:'${escAttr(it.name)}'})" title="在资源管理器中定位这个模型文件">📂 打开目录</button>
             <button type="button" class="ghost" onclick="dlUploadInstalled('${escAttr(it.folder)}','${escAttr(it.name)}')" title="通过 SSH 上传到远端 ComfyUI">⇧ 上传远端</button>
             <button type="button" class="ghost" onclick="dlRenameModel('${escAttr(it.folder)}','${escAttr(it.name)}')" title="修改这个模型的文件名（本地文件、预览图和本地工作流引用会一起改）">✎ 改名</button>
+            ${it.renamed_from ? `<button type="button" class="ghost" onclick="dlResetModelName('${escAttr(it.folder)}','${escAttr(it.name)}','${escAttr(it.renamed_from)}')" title="重置为改名前的名字（工作流/模型组/链接引用一起改回）">⟲ 重置名字</button>` : ''}
             <button type="button" class="ghost" style="color:var(--err)" onclick="dlDeleteModel('${escAttr(it.folder)}','${escAttr(it.name)}')" title="删除本地模型文件">🗑 删除</button>
           </div>
         </div>`).join('')}</div>

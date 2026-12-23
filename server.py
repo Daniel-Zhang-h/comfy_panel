@@ -1337,16 +1337,19 @@ def wf_model_refs_all(wf_path, known=None):
         for v in api[nid]["inputs"].values():
             if isinstance(v, list) and len(v) == 2: stack.append(str(v[0]))
     nodes = {str(n["id"]): n for n in wf.get("nodes", [])}
+    # 改名前 / 改名后的模型名都识别：工作流里写旧名时自动解析到当前文件名
+    alias = model_alias_basename_map()
     out, used, unreferenced = [], set(), 0
     for nid, e in api.items():
         t = e["class_type"]
         vals = [v for k, v in e["inputs"].items() if k in (WIDGET_MAP.get(t) or []) and isinstance(v, str)]
         for v in vals:
-            if v in known:
-                k = model_key(known[v], v)
+            vv = v if v in known else alias.get(v, v)
+            if vv in known:
+                k = model_key(known[vv], vv)
                 if nid in seen and k not in used:
                     used.add(k)
-                    out.append({"key": k, "dir": known[v], "name": v, "type": t,
+                    out.append({"key": k, "dir": known[vv], "name": vv, "type": t,
                                 "node": nid, "bypassable": t in BYPASSABLE_TYPES})
                 elif nid not in seen:
                     unreferenced += 1
@@ -1629,6 +1632,16 @@ def override_models(api, overrides, warnings):
 def apply_model_selection(res, recipe_id, disabled, extra, overrides=None):
     if res.get("error"): return res
     warnings = list(res.get("warnings") or [])
+    # 模板里还写着改名前旧名时，自动换成当前文件名（只替换当前已安装的改名后文件名，远程用原名时不受影响）
+    try:
+        _am = installed_alias_basename_map()
+        if _am:
+            for _e in res["api"].values():
+                for _k, _v in list(_e.get("inputs", {}).items()):
+                    if isinstance(_v, str) and _v in _am:
+                        _e["inputs"][_k] = _am[_v]
+    except Exception:
+        pass
     ov = override_models(res["api"], overrides or {}, warnings)
     d = disable_models(res["api"], disabled, warnings)
     a = add_models(res["api"], extra, recipe_id, warnings, overrides=overrides)
@@ -2216,6 +2229,93 @@ def save_group_configs(items):
     json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     os.replace(tmp, GROUP_CONFIG_FILE)
 
+# ---- 模型改名记录与别名：改名前 / 改名后的名字都视为同一个模型 ----
+MODEL_RENAME_FILE = os.path.join(HERE, "model_renames.json")
+
+def load_model_renames():
+    """{ "folder/当前文件名": {"original": "最早的名字(相对文件名)", "renamed_at": ...} }"""
+    try:
+        d = json.load(open(MODEL_RENAME_FILE, encoding="utf-8"))
+        raw = d.get("items") if isinstance(d, dict) else None
+        return {str(k): v for k, v in raw.items() if isinstance(v, dict)} if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+def save_model_renames(items):
+    tmp = MODEL_RENAME_FILE + ".tmp"
+    json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, MODEL_RENAME_FILE)
+
+def model_alias_key_map():
+    """{ "folder/改名前名": "folder/改名后名" }（同时给出纯文件名映射）"""
+    out = {}
+    for k, ent in load_model_renames().items():
+        if "/" not in k: continue
+        f, cur = k.split("/", 1)
+        orig = str((ent or {}).get("original") or "")
+        if orig and orig != cur:
+            out[f + "/" + orig] = f + "/" + cur
+    return out
+
+def model_alias_basename_map():
+    """{ 改名前文件名: 改名后文件名 }（跨目录合并）"""
+    out = {}
+    for ok, nk in model_alias_key_map().items():
+        out[ok.split("/", 1)[1]] = nk.split("/", 1)[1]
+    return out
+
+def installed_model_key_set():
+    out = set()
+    try:
+        for d, items in current_models().items():
+            for it in items:
+                if isinstance(it, dict) and it.get("name"): out.add(d + "/" + it["name"])
+    except Exception:
+        pass
+    return out
+
+def installed_alias_basename_map():
+    """只包含「改名后的文件确实已安装」的别名映射（远程/本地当前模型列表里存在才替换）"""
+    inst = installed_model_key_set()
+    out = {}
+    for ok, nk in model_alias_key_map().items():
+        if nk in inst:
+            out[ok.split("/", 1)[1]] = nk.split("/", 1)[1]
+    return out
+
+def apply_aliases_to_group(g):
+    """把模型组及快照里引用的改名前旧名替换为当前文件名（仅当改名后的文件已安装）。
+    返回新对象，不修改 GROUPS 里的原始定义。"""
+    import copy
+    if not isinstance(g, dict): return g
+    if not load_model_renames(): return g
+    inst = installed_model_key_set()
+    raw_map = model_alias_key_map()
+    amap = {ok: nk for ok, nk in raw_map.items() if nk in inst}
+    if not amap: return g
+    bmap = {ok.split("/", 1)[1]: nk.split("/", 1)[1] for ok, nk in amap.items()}
+    g = copy.deepcopy(g)
+    def fix_key(k):
+        return amap.get(k, k)
+    for field in ("models", "optional"):
+        arr = g.get(field)
+        if isinstance(arr, list):
+            for m in arr:
+                if isinstance(m, list) and len(m) >= 2:
+                    nk = amap.get(str(m[0]) + "/" + str(m[1]))
+                    if nk and "/" in nk: m[1] = nk.split("/", 1)[1]
+    sn = g.get("snapshot")
+    if isinstance(sn, dict):
+        for fld in ("removed", "disabled"):
+            if isinstance(sn.get(fld), list):
+                sn[fld] = [fix_key(str(x)) for x in sn[fld]]
+        if isinstance(sn.get("extra"), list):
+            sn["extra"] = [bmap.get(str(x), str(x)) for x in sn["extra"]]
+        ov = sn.get("overrides")
+        if isinstance(ov, dict):
+            sn["overrides"] = {kk: (fix_key(str(v)) if v else v) for kk, v in ov.items()}
+    return g
+
 def effective_groups():
     """bootstrap 用：内置组（套用改名别名，跳过隐藏的；带「保存到当前组」的快照）+ 自定义组"""
     alias = load_group_aliases()
@@ -2234,6 +2334,8 @@ def effective_groups():
             gg["has_saved_config"] = True
         out.append(gg)
     out.extend(load_custom_groups())
+    # 模型改名前 / 改名后的名字都兼容：组和快照里的旧名映射到当前文件名
+    out = [apply_aliases_to_group(g) for g in out]
     return out
 
 def build_group_models(recipe, overrides, extra):
@@ -3825,6 +3927,13 @@ def dl_find_model_link(body):
     for k, v in load_name_map().items():
         if v == name and k.startswith(folder + "/"):
             cand_keys.append(k)
+    # 改名前后都查：当前名 / 最早原名互为候选
+    for rk, rent in load_model_renames().items():
+        if "/" not in rk: continue
+        rf, rcur = rk.split("/", 1); rorig = str((rent or {}).get("original") or "")
+        if rf != folder or not rorig: continue
+        if rcur == name: cand_keys.append(folder + "/" + rorig)
+        elif rorig == name: cand_keys.append(folder + "/" + rcur)
     url = ""
     key_hit = ""
     for k in cand_keys:
@@ -3906,6 +4015,7 @@ def dl_scan_installed(force=False):
         return c["data"]
     out = []
     links = load_model_links()
+    renames = load_model_renames()
     if os.path.isdir(root):
         for folder in DL_FOLDER_KEYS:
             d = os.path.join(root, folder)
@@ -3920,8 +4030,10 @@ def dl_scan_installed(force=False):
                         except OSError: sz = 0
                         rel = os.path.relpath(full, d).replace("\\", "/")
                         lk = links.get(folder + "/" + rel)
+                        rn = renames.get(folder + "/" + rel) or {}
                         items.append({"name": rel, "folder": folder, "size": sz, "size_text": dl_human(sz),
-                                      "url": (lk or {}).get("url", "")})
+                                      "url": (lk or {}).get("url", ""),
+                                      "renamed_from": str(rn.get("original") or "")})
             items.sort(key=lambda x: x["name"])
             if items:
                 out.append({"folder": folder, "label": DL_FOLDER_LABELS.get(folder, folder),
@@ -4114,9 +4226,43 @@ def dl_rename_model(body):
     except Exception:
         pass
     updated = _rename_model_refs(folder, filename, new_rel, old_path, new_path)
+    # 记录改名历史（保留最早的名字，供「重置名字」与改名前/改名后兼容）
+    original = ""
+    try:
+        renames = load_model_renames()
+        prev = renames.pop(folder + "/" + filename, None)
+        original = str((prev or {}).get("original") or filename)
+        if new_rel == original:
+            original = ""   # 已改回原名：清除记录
+        else:
+            renames[folder + "/" + new_rel] = {"original": original, "renamed_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+        save_model_renames(renames)
+        _COMBOS_CACHE["ts"] = 0.0
+    except Exception:
+        pass
     _DL_INSTALLED_CACHE["ts"] = 0.0
     return {"ok": True, "folder": folder, "old_name": filename, "new_name": new_rel,
-            "renamed_previews": renamed_previews, "updated_refs": updated}
+            "original_name": original, "renamed_previews": renamed_previews, "updated_refs": updated}
+
+
+def dl_reset_model_name(body):
+    """重置名字：把模型改回改名前的原始文件名（工作流/模型组/链接引用同步改回）"""
+    folder = str(body.get("folder") or "").strip()
+    filename = str(body.get("filename") or "").replace("\\", "/").strip()
+    if folder not in DL_FOLDER_KEYS:
+        return {"error": "目录不在允许列表内"}
+    if not filename or filename.startswith("/") or ".." in filename.split("/"):
+        return {"error": "文件名不合法"}
+    renames = load_model_renames()
+    ent = renames.get(folder + "/" + filename)
+    orig = str((ent or {}).get("original") or "")
+    if not orig:
+        return {"error": "这个模型没有改名记录，当前已经是原始文件名"}
+    r = dl_rename_model({"folder": folder, "filename": filename, "new_name": orig})
+    if r.get("error"):
+        return r
+    r["reset"] = True
+    return r
 
 
 def dl_open_explorer(target_path):
@@ -4279,7 +4425,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "status": status, "categories": CATEGORIES, "groups": effective_groups(),
                     "hidden_groups": load_hidden_groups(),
-                    "recipes": RECIPES, "models": current_models(), "inputs": list_inputs(),
+                    "recipes": RECIPES, "models": current_models(),
+                    # 远程模式下工作页按远程模型判断已装；同时带上本机已装模型与改名别名，本机下载/改名后也能识别
+                    "local_models": (None if is_local_comfy() else scan_models()),
+                    "model_aliases": model_alias_key_map(),
+                    "inputs": list_inputs(),
                     "samples": build_samples(),
                     "workflows": sorted(iter_workflow_paths().keys()),
                     "combos": combos(),
@@ -4649,6 +4799,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/rename_model":
                 res = dl_rename_model(body if isinstance(body, dict) else {})
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/reset_model_name":
+                res = dl_reset_model_name(body if isinstance(body, dict) else {})
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/upload":
                 if body.get("task_id"):
