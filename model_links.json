@@ -13,8 +13,9 @@
       "source": "recorded"
     },
     "checkpoints/动漫通用底模-IllustriousXL_v2-SDXL.safetensors": {
-      "url": "https://hf-mirror.com/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors",
-      "source": "recorded"
+      "url": "https://x/y/Illustrious-XL-v2.0.safetensors",
+      "source": "download",
+      "at": "2026-12-23 14:35:41"
     },
     "checkpoints/麦橘写实v2-威力加强典藏版-SD1.5.safetensors": {
       "url": "https://www.liblib.art/modelinfo/bced6d7ec1460ac7b923fc5bc95c4540",

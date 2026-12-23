@@ -549,6 +549,7 @@ input[type=file]{display:none}
 
       <div class="card" id="dlParseCard">
         <h3>① 粘贴模型下载链接 <small>支持 HuggingFace 文件/仓库页、Civitai 模型页或下载链、任意模型直链</small></h3>
+        <div class="note" id="dlRemoteNote" style="display:none;margin-bottom:8px">当前连接的是远程 ComfyUI：模型下载会直接通过 SSH 在远端主机上下载并保存到远端 models 目录（需要先在下方的「SSH 远端配置」填写主机、用户名、密码/私钥和远端 models 目录）；下载完成后自动同步，工作页直接可用。</div>
         <div class="note" id="dlMissingHint" style="display:none;margin-bottom:8px"></div>
         <div class="dlparse">
           <input id="dlUrlInput" type="text" placeholder="https://huggingface.co/.../resolve/main/xxx.safetensors 或 https://civitai.com/models/12345?modelVersionId=67890" spellcheck="false" onkeydown="if(event.key==='Enter')dlParse()">
@@ -2349,7 +2350,13 @@ function dlFillCfg(){
   if(mr) mr.placeholder = '留空 = ' + ((c.project_root || '') + '\\models');
   const m = document.getElementById('dlMirror'); if(m) m.checked = !!c.hf_mirror;
   const sh = c.ssh || {};
-  dlSetVal('dlSshHost', sh.host || '');
+  let shHost = sh.host || '';
+  if(!shHost && isRemoteComfy()){
+    try{ shHost = new URL(D.comfy_url || D.comfy || '').hostname || ''; }catch(e){}
+  }
+  dlSetVal('dlSshHost', shHost);
+  const rn = document.getElementById('dlRemoteNote');
+  if(rn) rn.style.display = isRemoteComfy() ? '' : 'none';
   dlSetVal('dlSshPort', sh.port || 22);
   dlSetVal('dlSshUser', sh.user || '');
   dlSetVal('dlSshKey', sh.key_path || '');
@@ -2564,10 +2571,17 @@ async function dlStartParsed(){
   }
 }
 
+function dlHintNeedSsh(r){
+  if(!r || !r.need_ssh) return false;
+  toast(r.error || '远程下载需要先配置 SSH');
+  const el = document.getElementById('dlSshHost');
+  if(el){ el.scrollIntoView({behavior:'smooth', block:'center'}); try{ el.focus(); }catch(e){} }
+  return true;
+}
 async function dlStart(payload){
   try{
     const r = await (await fetch('/api/dl/start', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
-    if(r.error){ toast(r.error); return r; }
+    if(r.error){ dlHintNeedSsh(r); toast(r.error); return r; }
     toast(r.reused ? '该文件已经在下载队列里' : '已加入下载：' + payload.filename);
     await dlRefreshLight();
     return r;
@@ -2609,7 +2623,7 @@ function renderDLTasks(){
     return `<div class="dltask">
       <div class="dlhead">
         <b title="${esc(t.filename)}">${rk ? esc(rkLabel) + ' / ' + esc(t.filename) : esc(t.folder) + '/' + esc(t.filename)}</b>
-        ${rk ? `<span class="pill info">${esc(rkLabel)}</span>` : ''}
+        ${rk ? `<span class="pill info">${esc(rkLabel)}</span>` : (t.remote ? '<span class="pill info" title="通过 SSH 直接下载到远端主机 models 目录">远端下载</span>' : '')}
         <span class="pill ${st === 'error' ? 'miss' : st === 'done' ? 'ok' : st === 'paused' ? 'warn' : 'info'}">${statusLabel[st] || st}</span>
         ${st === 'downloading' && t.speed ? `<span class="spd">↓ ${dlSize(t.speed)}/s</span>` : ''}
         <span class="sz">${sz}</span>

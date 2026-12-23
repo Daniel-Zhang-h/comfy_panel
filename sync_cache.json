@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-  "synced_at": "2026-12-23 14:05:47",
+    "synced_at": "2026-12-23 14:31:38",
   "models": {
     "checkpoints": [
       {
@@ -24,10 +24,23 @@
         "preview": "/file/model/loras/%E7%BB%86%E8%8A%82%E6%8E%A7-Detail-Monster-LoRA-Illustrious_V1.png"
       }
     ],
-    "unet": [],
+    "unet": [
+      {
+        "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
+        "dir": "unet",
+        "size": "3.2 GB",
+        "preview": "/file/model/unet/%E5%9B%BE%E7%94%9F%E8%A7%86%E9%A2%91%E4%B8%BB%E6%A8%A1%E5%9E%8B-Wan2.2-5B-Q4.png"
+      }
+    ],
     "diffusion_models": [
       {
         "name": "z_image_turbo_bf16.safetensors",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
         "dir": "diffusion_models",
         "size": "—",
         "preview": null

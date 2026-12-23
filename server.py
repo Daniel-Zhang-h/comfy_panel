@@ -3133,6 +3133,8 @@ def dl_run_task(tid):
         _t0 = dl_find_task(tid)
     if _t0 and _t0.get("proto") == "sftp":
         return dl_run_task_sftp(tid)
+    if _t0 and _t0.get("proto") == "ssh":
+        return dl_run_task_ssh(tid)
     with DL_LOCK:
         t = dl_find_task(tid)
         if not t:
@@ -3510,9 +3512,43 @@ def dl_start_task(body):
     if not tlabel:
         folder2, tlabel, why2 = dl_guess_type(filename, url=url)
         why = why or why2
+    overwrite = bool(body.get("overwrite"))
+    # 连接的是远程 ComfyUI：下载直接通过 SSH 在远端主机上完成，保存到远端 models 目录（不动本机）
+    if not is_local_comfy():
+        cfg, err = dl_ssh_ready_for_download()
+        if err:
+            return {"error": err, "need_ssh": True}
+        remote_dir = str(cfg.get("remote_dir") or "").strip().rstrip("/")
+        rfolder = posixpath.join(remote_dir, folder)
+        rpath = posixpath.join(rfolder, filename)
+        with DL_LOCK:
+            for t in DL_TASKS:
+                if t.get("proto") == "ssh" and t.get("dest") == rpath and t.get("status") in ("queued", "downloading"):
+                    return {"ok": True, "task": dl_task_public(t), "reused": True, "remote": True}
+            task = {"id": "dl_" + uuid.uuid4().hex[:10], "url": url, "filename": filename, "folder": folder,
+                    "rel": folder + "/" + filename, "dest": rpath, "size": size,
+                    "downloaded": 0, "status": "queued", "speed": 0, "error": "",
+                    "source": source, "type": tlabel, "why": why, "overwrite": overwrite,
+                    "proto": "ssh", "remote": True, "remote_dir": remote_dir,
+                    "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
+            DL_TASKS.insert(0, task)
+            del DL_TASKS[60:]
+            if task["id"] not in DL_QUEUE:
+                DL_QUEUE.append(task["id"])
+            DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
+            out = dl_task_public(task)
+        try:
+            dl_remember_link(folder, filename, url, "download")
+        except Exception:
+            pass
+        dl_save_state()
+        dl_ensure_worker()
+        res = {"ok": True, "task": out, "remote": True}
+        if mapped_from:
+            res["mapped_from"] = mapped_from
+        return res
     root = dl_models_root()
     dest = os.path.join(root, folder, filename)
-    overwrite = bool(body.get("overwrite"))
     if os.path.isfile(dest) and not overwrite:
         return {"error": "目标位置已有同名文件：" + folder + "/" + filename + "（如需替换请勾选覆盖）", "exists": True, "dest": dest}
     with DL_LOCK:
@@ -3595,6 +3631,27 @@ def dl_control_task(body):
                 return {"ok": True, "task": None, "pending": True}
             if tid in DL_QUEUE:
                 DL_QUEUE.remove(tid)
+            if t.get("remote"):
+                # 远程下载任务：已完成时同时删除远端主机上的模型文件
+                deleted_file = None
+                rdest = str(t.get("dest") or "").strip()
+                if st == "done" and rdest:
+                    err = dl_remote_remove_file(rdest)
+                    if err:
+                        return {"error": "删除远端文件失败：" + err}
+                    deleted_file = rdest
+                    try: sync_from_comfy()
+                    except Exception: pass
+                else:
+                    rpart = rdest + ".part" if rdest else ""
+                    if rpart:
+                        try: dl_remote_remove_file(rpart)
+                        except Exception: pass
+                DL_TASKS.remove(t)
+                DL_PAUSE.discard(tid); DL_CANCEL.discard(tid); DL_DELETE_AFTER.discard(tid)
+                DL_UPLOADS[:] = [u for u in DL_UPLOADS if u.get("task_id") != tid]
+                dl_save_state()
+                return {"ok": True, "deleted_file": deleted_file}
             dl_cleanup_part(t)
             root = os.path.abspath(dl_models_root())
             dlroot = os.path.abspath(dl_downloads_root())
@@ -3621,6 +3678,221 @@ def dl_control_task(body):
     if wake:
         dl_ensure_worker()
     return {"ok": True, "task": out}
+
+
+# ---- 远程下载（SSH 在远端主机上用 curl/wget 直接写入远端 models 目录） ----
+def dl_remote_cfg():
+    """远程下载用 SSH 配置：host 为空时自动采用当前 ComfyUI 主机名"""
+    cfg = dict(dl_ssh_config())
+    if not str(cfg.get("host") or "").strip():
+        try:
+            u = urllib.parse.urlparse(COMFY)
+            if u.hostname: cfg["host"] = u.hostname
+        except Exception:
+            pass
+    return cfg
+
+
+def dl_ssh_ready_for_download():
+    try:
+        import paramiko  # noqa: F401
+    except Exception:
+        return {}, "未安装 paramiko，无法远程下载（pip install paramiko）"
+    cfg = dl_remote_cfg()
+    if not str(cfg.get("host") or "").strip() or not str(cfg.get("user") or "").strip() or not (cfg.get("password") or cfg.get("key_path")):
+        return cfg, "当前连接的是远程 ComfyUI，下载会直接下到远端主机：请先在「SSH 远端配置」填写主机（已按当前 ComfyUI 地址预填）、用户名，以及密码或私钥路径"
+    if not str(cfg.get("remote_dir") or "").strip():
+        return cfg, "请先在「SSH 远端配置」填写「远端 models 目录」（例如 /root/ComfyUI/models），远程下载会直接保存到该目录"
+    return cfg, ""
+
+
+def dl_remote_remove_file(rpath):
+    """通过 SSH 删除远端文件；返回错误文本或空字符串"""
+    try:
+        cfg, err = dl_ssh_ready_for_download()
+        if err:
+            return err
+        client = dl_ssh_connect(cfg, timeout=15)
+        try:
+            sftp = client.open_sftp()
+            try:
+                sftp.remove(rpath)
+            except IOError:
+                pass
+            sftp.close()
+            return ""
+        finally:
+            try: client.close()
+            except Exception: pass
+    except Exception as ex:
+        return str(ex)[:200]
+
+
+def _ssh_pid_alive(client, pid):
+    try:
+        if not pid: return False
+        _, so, _ = client.exec_command("kill -0 %d 2>/dev/null && echo 1 || echo 0" % int(pid), timeout=8)
+        return so.read().decode("utf-8", "replace").strip().endswith("1")
+    except Exception:
+        return False
+
+
+def dl_run_task_ssh(tid):
+    """SSH 远程下载：在远端主机用 curl / wget / python3 断点续传下载到远端 models 目录"""
+    import shlex
+    with DL_LOCK:
+        t = dl_find_task(tid)
+        if not t: return
+        if tid in DL_CANCEL or tid in DL_PAUSE: return
+        if t.get("status") == "done": return
+        t["status"] = "downloading"; t["error"] = ""; t["speed"] = 0; t["updated_at"] = time.time()
+    cfg, err = dl_ssh_ready_for_download()
+    if err:
+        dl_set_task(tid, status="error", error=err, speed=0); dl_save_state(); return
+    remote_dir = str(cfg.get("remote_dir") or "").strip().rstrip("/")
+    folder, filename = t["folder"], t["filename"]
+    rfolder = posixpath.join(remote_dir, folder)
+    dest = posixpath.join(rfolder, filename)
+    part = dest + ".part"
+    rcfile = part + ".rc"
+    url = dl_rewrite_url(t["url"])
+    client = None
+    try:
+        client = dl_ssh_connect(cfg, timeout=20)
+        sftp = client.open_sftp()
+        dl_sftp_makedirs(sftp, rfolder)
+
+        def _run(cmd, timeout=15):
+            _, so, se = client.exec_command(cmd, timeout=timeout)
+            return so.read().decode("utf-8", "replace"), se.read().decode("utf-8", "replace")
+
+        exists = False
+        try:
+            sftp.stat(dest); exists = True
+        except Exception:
+            pass
+        if exists and not t.get("overwrite"):
+            try: sftp.close()
+            except Exception: pass
+            dl_set_task(tid, status="error", error="远端目标位置已有同名文件：" + folder + "/" + filename + "（如需覆盖请勾选覆盖后重新开始）", speed=0)
+            dl_save_state(); return
+        if tid in DL_PAUSE:   # 排队时被暂停
+            with DL_LOCK:
+                t["status"] = "paused"; t["speed"] = 0
+            dl_save_state(); return
+        have = 0
+        try: have = sftp.stat(part).st_size
+        except Exception: pass
+        try: sftp.remove(rcfile)
+        except Exception: pass
+        out, _ = _run("command -v curl || command -v wget || echo NONE")
+        tool = out.strip().splitlines()[0] if out.strip() else "NONE"
+        if tool.endswith("/curl") or tool == "curl":
+            dl_cmd = "curl -fL --retry 5 --retry-delay 2 -C - -o %s %s" % (shlex.quote(part), shlex.quote(url))
+        elif tool.endswith("/wget") or tool == "wget":
+            dl_cmd = "wget -c -O %s %s" % (shlex.quote(part), shlex.quote(url))
+        else:
+            out2, _ = _run("command -v python3 || echo NONE")
+            p3 = out2.strip().splitlines()[0] if out2.strip() else "NONE"
+            if p3 == "NONE" or p3.endswith("/NONE"):
+                try: sftp.close()
+                except Exception: pass
+                dl_set_task(tid, status="error", error="远端主机没有 curl / wget / python3，无法远程下载", speed=0)
+                dl_save_state(); return
+            py = ("import urllib.request,sys,os;u=sys.argv[1];p=sys.argv[2];"
+                  "h={'Range':'bytes=%d-'%os.path.getsize(p)} if os.path.exists(p) else {};"
+                  "r=urllib.request.urlopen(urllib.request.Request(u,headers=h),timeout=90);"
+                  "o=open(p,'ab' if os.path.exists(p) else 'wb');"
+                  "\nwhile True://n b=r.read(1<<16)\n if not b: break\n o.write(b)\no.close()")
+            dl_cmd = "python3 -c %s %s %s" % (shlex.quote(py), shlex.quote(url), shlex.quote(part))
+        inner = "%s; echo $? > %s" % (dl_cmd, shlex.quote(rcfile))
+        launch = "nohup sh -c %s >/dev/null 2>&1 & echo $!" % shlex.quote(inner)
+        pout, _ = _run(launch, timeout=15)
+        try: pid = int(pout.strip().splitlines()[-1].strip())
+        except Exception: pid = 0
+        with DL_LOCK:
+            t["dest"] = dest; t["_pid"] = pid; t["downloaded"] = have
+        last_t = time.time(); last_b = have; last_alive = 0.0
+        while True:
+            time.sleep(1.0)
+            if tid in DL_CANCEL:
+                if pid: _run("kill -9 %d 2>/dev/null || true" % pid, 8)
+                for f0 in (part, rcfile):
+                    try: sftp.remove(f0)
+                    except Exception: pass
+                with DL_LOCK:
+                    if tid in DL_DELETE_AFTER:
+                        DL_DELETE_AFTER.discard(tid); DL_CANCEL.discard(tid)
+                        if t in DL_TASKS: DL_TASKS.remove(t)
+                    else:
+                        t["status"] = "canceled"; t["speed"] = 0; t["downloaded"] = 0; t["error"] = ""; t["updated_at"] = time.time()
+                dl_save_state(); return
+            if tid in DL_PAUSE:
+                if pid: _run("kill -TERM %d 2>/dev/null || true" % pid, 8)
+                with DL_LOCK:
+                    t["status"] = "paused"; t["speed"] = 0; t["updated_at"] = time.time()
+                dl_save_state(); return
+            try: cur = sftp.stat(part).st_size
+            except Exception: cur = 0
+            now = time.time(); dt = now - last_t
+            with DL_LOCK:
+                t["downloaded"] = cur
+                if dt >= 0.9:
+                    inst = max(0.0, (cur - last_b) / max(0.001, dt))
+                    t["speed"] = int(t["speed"] * 0.5 + inst * 0.5) if t["speed"] else int(inst)
+                    last_t, last_b = now, cur
+            rc = None
+            try:
+                with sftp.open(rcfile, "r") as f: rc = f.read().decode("utf-8", "replace").strip()
+            except Exception:
+                rc = None
+            if rc is not None:
+                try: sftp.remove(rcfile)
+                except Exception: pass
+                if rc != "0":
+                    with DL_LOCK:
+                        t["status"] = "error"; t["speed"] = 0; t["error"] = "远端下载失败（退出码 %s）" % (rc or "?")
+                    dl_save_state(); return
+                try: sftp.remove(dest)
+                except Exception: pass
+                sftp.rename(part, dest)
+                try: total = sftp.stat(dest).st_size
+                except Exception: total = cur
+                try: sftp.close()
+                except Exception: pass
+                with DL_LOCK:
+                    t["status"] = "done"; t["downloaded"] = total; t["size"] = total or t.get("size")
+                    t["speed"] = 0; t["finished_at"] = time.time(); t["updated_at"] = time.time(); t["error"] = ""
+                dl_save_state()
+                try: sync_from_comfy()
+                except Exception: pass
+                return
+            if now - last_alive >= 3.0:
+                last_alive = now
+                if pid and not _ssh_pid_alive(client, pid):
+                    time.sleep(0.3)
+                    try:
+                        with sftp.open(rcfile, "r") as f: rc2 = f.read().decode("utf-8", "replace").strip()
+                    except Exception:
+                        rc2 = None
+                    if rc2 == "0":
+                        continue
+                    with DL_LOCK:
+                        if t.get("status") == "downloading":
+                            t["status"] = "error"; t["speed"] = 0
+                            t["error"] = "远端下载进程异常退出" + (("（退出码 %s）" % rc2) if rc2 else "")
+                    dl_save_state(); return
+    except Exception as ex:
+        with DL_LOCK:
+            t = dl_find_task(tid)
+            if t and t.get("status") not in ("done", "canceled", "paused"):
+                t["status"] = "error"; t["error"] = str(ex)[:300]; t["speed"] = 0
+        dl_save_state()
+    finally:
+        try:
+            if client: client.close()
+        except Exception:
+            pass
 
 
 # ---- SSH 上传（paramiko） ----
