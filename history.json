@@ -1,6 +1,25 @@
 {
   "items": [
     {
+      "id": "__tmp_vid_test__",
+      "recipe": "zimage_gufeng",
+      "group": "grp_zimage",
+      "cat": "t2i",
+      "time": "2026-12-23 15:30",
+      "fields": {
+        "prompt": "test video",
+        "width": 832,
+        "height": 480
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00001_.mp4",
+          "url": "/api/view?filename=ComfyUI_00001_.mp4&subfolder=video&type=output"
+        }
+      ]
+    },
+    {
       "time": "2026/12/23 13:37:31",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -3699,31 +3718,6 @@
           "kind": "image",
           "name": "ComfyUI_00054_.png",
           "url": "/file/output/ComfyUI_00054_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_cd4f87ee3a33",
-      "time": "2026-11-27 23:04",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 182355487702970,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00053_.png",
-          "url": "/file/output/ComfyUI_00053_.png"
         }
       ],
       "prompt_id": "",

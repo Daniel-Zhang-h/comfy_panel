@@ -4915,15 +4915,23 @@ class Handler(BaseHTTPRequestHandler):
                     hist = comfy_get("/history/" + urllib.parse.quote(pid), 5)
                     entry = hist.get(pid, {})
                     outputs = []
+                    _seen_out = set()
+                    _vid_ext = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+                    def _add_out(fn, sub, dkind):
+                        if not fn: return
+                        is_vid = dkind == "video" or str(fn).lower().endswith(_vid_ext)
+                        key = (sub or "") + "/" + fn
+                        if key in _seen_out: return
+                        _seen_out.add(key)
+                        outputs.append({"kind": "video" if is_vid else "image", "name": fn,
+                                        "url": remote_output_url(fn, sub or "", "output")})
                     for o in entry.get("outputs", {}).values():
-                        for im in o.get("images", []):
-                            sub = im.get("subfolder", "")
-                            outputs.append({"kind": "image", "name": im["filename"],
-                                            "url": remote_output_url(im["filename"], sub, "output")})
-                        for vd in o.get("videos", []):
-                            sub = vd.get("subfolder", "")
-                            outputs.append({"kind": "video", "name": vd["filename"],
-                                            "url": remote_output_url(vd["filename"], sub, "output")})
+                        # 新版 SaveVideo（PreviewVideo）把视频放在 images 里（animated=True）；旧节点用 videos/gifs
+                        for im in o.get("images", []) or []:
+                            if isinstance(im, dict): _add_out(im.get("filename"), im.get("subfolder", ""), "image")
+                        for k_v in ("videos", "gifs"):
+                            for vd in o.get(k_v, []) or []:
+                                if isinstance(vd, dict): _add_out(vd.get("filename"), vd.get("subfolder", ""), "video")
                     st = entry.get("status", {})
                     in_pending = in_running = False
                     try:
