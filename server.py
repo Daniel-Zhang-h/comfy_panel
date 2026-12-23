@@ -3805,6 +3805,169 @@ def dl_delete_model(folder, filename):
     return {"ok": True, "folder": folder, "filename": rel, "freed": size, "freed_text": dl_human(size)}
 
 
+def _sanitize_model_basename(name, old_filename):
+    """清洗模型文件名（只保留一段文件名，去掉非法字符；没写扩展名时沿用原扩展名）"""
+    nm = str(name or "").strip().replace("\\", "/").split("/")[-1].strip()
+    nm = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", nm).strip().strip(".")
+    if not nm:
+        return ""
+    old_ext = os.path.splitext(old_filename)[1]
+    if old_ext and not os.path.splitext(nm)[1]:
+        nm += old_ext
+    return nm[:180]
+
+
+def _rename_model_refs(folder, old_rel, new_rel, old_path=None, new_path=None):
+    """把模型改名同步到模型组快照、模型链接记录、下载任务与本地工作流 JSON 的引用。返回改动过的文件数。"""
+    old_base = old_rel.split("/")[-1]
+    new_base = new_rel.split("/")[-1]
+    old_key = folder + "/" + old_rel
+    new_key = folder + "/" + new_rel
+    changed = 0
+
+    def walk(o):
+        if isinstance(o, str):
+            if o == old_key:
+                return new_key
+            if o == old_rel or o == old_base:
+                return new_base if o == old_base and old_rel == old_base else new_rel
+            return o
+        if isinstance(o, list):
+            return [walk(x) for x in o]
+        if isinstance(o, dict):
+            return {k: walk(v) for k, v in o.items()}
+        return o
+
+    def replace_in_file(fp, normalize=None):
+        nonlocal changed
+        try:
+            if not os.path.isfile(fp): return
+            raw = open(fp, encoding="utf-8").read()
+            data = json.loads(raw)
+            if normalize: data = normalize(data)
+            if old_base not in raw and old_rel not in raw and old_key not in raw:
+                return
+            new_data = walk(data)
+            if new_data == data: return
+            tmp = fp + ".tmp"
+            json.dump(new_data, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            os.replace(tmp, fp)
+            changed += 1
+        except Exception:
+            pass
+
+    # 1) 模型组（自定义组 / 内置组保存的配置快照）
+    def _fix_group(g):
+        if not isinstance(g, dict): return g
+        ms = g.get("models")
+        if isinstance(ms, list):
+            for m in ms:
+                if isinstance(m, list) and len(m) >= 2 and m[0] == folder and m[1] in (old_rel, old_base):
+                    m[1] = new_base if m[1] == old_base and old_rel == old_base else new_rel
+        return g
+    replace_in_file(CUSTOM_GROUPS_FILE, lambda d: (d.get("items") is not None and d.update(items=[_fix_group(x) for x in d.get("items", [])])) or d)
+    replace_in_file(GROUP_CONFIG_FILE)
+
+    # 2) 模型链接记录：key 跟着改名
+    try:
+        if os.path.isfile(MODEL_LINKS_FILE):
+            d = json.load(open(MODEL_LINKS_FILE, encoding="utf-8"))
+            links = d.get("links") if isinstance(d, dict) else None
+            if isinstance(links, dict) and old_key in links:
+                links[new_key] = links.pop(old_key)
+                tmp = MODEL_LINKS_FILE + ".tmp"
+                json.dump({"links": links}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                os.replace(tmp, MODEL_LINKS_FILE)
+                changed += 1
+    except Exception:
+        pass
+
+    # 3) 下载任务记录：filename / rel / dest 同步
+    try:
+        if os.path.isfile(DL_STATE_FILE):
+            d = json.load(open(DL_STATE_FILE, encoding="utf-8"))
+            hit = False
+            for t in (d.get("tasks") or []):
+                if not isinstance(t, dict): continue
+                if t.get("folder") != folder: continue
+                dest = str(t.get("dest") or "")
+                match = (t.get("filename") == old_rel or t.get("rel") == old_key or
+                         (old_path and dest and os.path.abspath(dest) == os.path.abspath(old_path)))
+                if not match: continue
+                t["filename"] = new_rel
+                t["rel"] = new_key
+                if new_path: t["dest"] = new_path
+                hit = True
+            if hit:
+                tmp = DL_STATE_FILE + ".tmp"
+                json.dump(d, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                os.replace(tmp, DL_STATE_FILE)
+                changed += 1
+    except Exception:
+        pass
+
+    # 4) 本地工作流：ComfyUI workflows 目录 + 面板模板缓存 / 内置模板
+    for wfdir in (WF_DIR, TPL_CACHE_DIR, BUNDLED_WF_DIR):
+        try:
+            if not os.path.isdir(wfdir): continue
+            for fn in os.listdir(wfdir):
+                if fn.lower().endswith(".json"):
+                    replace_in_file(os.path.join(wfdir, fn))
+        except Exception:
+            pass
+    return changed
+
+
+def dl_rename_model(body):
+    """重命名已装模型文件（连同同名预览图），并同步本地工作流/模型组里的引用"""
+    folder = str(body.get("folder") or "").strip()
+    filename = str(body.get("filename") or "").replace("\\", "/").strip()
+    if folder not in DL_FOLDER_KEYS:
+        return {"error": "目录不在允许列表内"}
+    if not filename or filename.startswith("/") or ".." in filename.split("/"):
+        return {"error": "文件名不合法"}
+    base_old = filename.split("/")[-1]
+    sub = "/".join(filename.split("/")[:-1])
+    new_base = _sanitize_model_basename(body.get("new_name") or "", base_old)
+    if not new_base:
+        return {"error": "新文件名不合法（不能为空，也不能包含 \\ / : * ? \" < > |）"}
+    if new_base == base_old:
+        return {"error": "新文件名和原来一样"}
+    root = os.path.abspath(dl_models_root())
+    old_path = os.path.abspath(os.path.join(root, folder, *filename.split("/")))
+    if not old_path.lower().startswith(root.lower() + os.sep):
+        return {"error": "路径超出 models 目录，已拒绝"}
+    if not os.path.isfile(old_path):
+        return {"error": "文件不存在：" + folder + "/" + filename}
+    new_rel = (sub + "/" + new_base) if sub else new_base
+    new_path = os.path.abspath(os.path.join(root, folder, *new_rel.split("/")))
+    if os.path.exists(new_path):
+        return {"error": "目标文件名已存在：" + folder + "/" + new_rel}
+    try:
+        os.rename(old_path, new_path)
+    except Exception as ex:
+        return {"error": "重命名失败（文件可能正被 ComfyUI 占用）：" + str(ex)[:150]}
+    # 同名预览图一起改名
+    renamed_previews = []
+    try:
+        d = os.path.dirname(old_path)
+        old_stem = os.path.splitext(base_old)[0]
+        new_stem = os.path.splitext(new_base)[0]
+        for fn in os.listdir(d):
+            stem, ext = os.path.splitext(fn)
+            if stem == old_stem and ext.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                src = os.path.join(d, fn)
+                dst = os.path.join(d, new_stem + ext)
+                if os.path.isfile(src) and not os.path.exists(dst):
+                    os.rename(src, dst); renamed_previews.append(new_stem + ext)
+    except Exception:
+        pass
+    updated = _rename_model_refs(folder, filename, new_rel, old_path, new_path)
+    _DL_INSTALLED_CACHE["ts"] = 0.0
+    return {"ok": True, "folder": folder, "old_name": filename, "new_name": new_rel,
+            "renamed_previews": renamed_previews, "updated_refs": updated}
+
+
 def dl_open_explorer(target_path):
     """在资源管理器中打开目录，或定位到具体文件"""
     import subprocess
@@ -4326,6 +4489,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/delete_model":
                 res = dl_delete_model(str(body.get("folder") or ""), str(body.get("filename") or ""))
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/rename_model":
+                res = dl_rename_model(body if isinstance(body, dict) else {})
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/upload":
                 if body.get("task_id"):

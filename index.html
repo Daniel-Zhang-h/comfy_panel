@@ -1167,8 +1167,15 @@ function compatibility(mainArch, targetArch){
   return wan.has(mainArch) && wan.has(targetArch);
 }
 function pruneModelSelection(){
-  // 切换配方后，清掉不再属于当前配方的禁用项；追加项放开为任意已装 LoRA（不再按架构拦截）
+  // 切换配方后，清掉不再属于当前配方的禁用/移除项；追加项放开为任意已装 LoRA（不再按架构拦截）
   const keys = new Set(recipeModelKeys(recipeId));
+  // 当前模型组自身记录的模型（含缺失/已移除的）也纳入保留范围：
+  // recipeModelKeys 只含当前已装模型，模型文件缺失/被删时不在里面，
+  // 若不并入，保存的「已移除」状态会被误清掉，切换组后又显示回上方列表
+  const g = G(groupId);
+  for(const m of [...((g && g.models) || []), ...((g && g.optional) || [])]){
+    if(m && m[0] && m[1]) keys.add(m[0] + '/' + m[1]);
+  }
   for(const k of [...disabledKeys]) if(!keys.has(k)) disabledKeys.delete(k);
   for(const k of [...removedKeys]) if(!keys.has(k)) removedKeys.delete(k);
   extraNames = extraNames.filter(n=>{
@@ -2596,6 +2603,24 @@ async function dlDeleteModel(folder, filename){
     try{ await loadBootstrap(false); }catch(e){}
   }catch(e){ toast('删除失败：' + e.message); }
 }
+async function dlRenameModel(folder, filename){
+  const i = filename.lastIndexOf('/');
+  const cur = i >= 0 ? filename.slice(i + 1) : filename;
+  const input = prompt('修改模型文件名 — ' + folder + '\n\n输入新的文件名（可带或不带扩展名，不改目录）：', cur);
+  if(input == null) return;
+  const newName = input.trim();
+  if(!newName || newName === cur){ return; }
+  try{
+    const r = await (await fetch('/api/dl/rename_model', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({folder, filename, new_name: newName})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast('已改名：' + cur + ' → ' + r.new_name.split('/').pop() +
+      (r.renamed_previews && r.renamed_previews.length ? '（预览图已同步）' : '') +
+      (r.updated_refs ? '，同步更新 ' + r.updated_refs + ' 处引用' : ''));
+    await dlLoad(true);
+    try{ await loadBootstrap(false); }catch(e){}
+  }catch(e){ toast('改名失败：' + e.message); }
+}
 function isRemoteComfy(){ return !!(D && D.is_local === false); }
 
 /* ---------- 统一下载入口：本地直接下载；远程走下载任务（可暂停/继续/删除） ---------- */
@@ -2832,6 +2857,7 @@ function renderDLInstalled(){
             <button type="button" class="ghost" onclick="dlCopyModelLink('${escAttr(it.folder)}','${escAttr(it.name)}')" title="${it.url ? '复制这个模型当时的下载链接，分享给别人' : '暂无记录链接，点击可手动粘贴一个并保存'}">📋 复制链接</button>
             <button type="button" class="ghost" onclick="dlOpenDir({folder:'${escAttr(it.folder)}',filename:'${escAttr(it.name)}'})" title="在资源管理器中定位这个模型文件">📂 打开目录</button>
             <button type="button" class="ghost" onclick="dlUploadInstalled('${escAttr(it.folder)}','${escAttr(it.name)}')" title="通过 SSH 上传到远端 ComfyUI">⇧ 上传远端</button>
+            <button type="button" class="ghost" onclick="dlRenameModel('${escAttr(it.folder)}','${escAttr(it.name)}')" title="修改这个模型的文件名（本地文件、预览图和本地工作流引用会一起改）">✎ 改名</button>
             <button type="button" class="ghost" style="color:var(--err)" onclick="dlDeleteModel('${escAttr(it.folder)}','${escAttr(it.name)}')" title="删除本地模型文件">🗑 删除</button>
           </div>
         </div>`).join('')}</div>

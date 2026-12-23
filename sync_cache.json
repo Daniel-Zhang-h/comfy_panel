@@ -1,22 +1,29 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-  "synced_at": "2026-12-23 13:36:54",
+  "synced_at": "2026-12-23 14:05:47",
   "models": {
     "checkpoints": [
-      {
-        "name": "majicMIX realistic 麦橘写实_v2威力加强典藏版.safetensors",
-        "dir": "checkpoints",
-        "size": "—",
-        "preview": null
-      },
       {
         "name": "夜明Yoake-Illustrious_V4.safetensors",
         "dir": "checkpoints",
         "size": "6.5 GB",
         "preview": "/file/model/checkpoints/%E5%A4%9C%E6%98%8EYoake-Illustrious_V4.png"
+      },
+      {
+        "name": "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
+        "dir": "checkpoints",
+        "size": "2.2 GB",
+        "preview": "/file/model/checkpoints/%E9%BA%A6%E6%A9%98%E5%86%99%E5%AE%9Ev2-%E5%A8%81%E5%8A%9B%E5%8A%A0%E5%BC%BA%E5%85%B8%E8%97%8F%E7%89%88-SD1.5.png"
       }
     ],
-    "loras": [],
+    "loras": [
+      {
+        "name": "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
+        "dir": "loras",
+        "size": "188.0 MB",
+        "preview": "/file/model/loras/%E7%BB%86%E8%8A%82%E6%8E%A7-Detail-Monster-LoRA-Illustrious_V1.png"
+      }
+    ],
     "unet": [],
     "diffusion_models": [
       {
@@ -33,6 +40,12 @@
       }
     ],
     "text_encoders": [
+      {
+        "name": "qwen_3_4b.safetensors",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "qwen_3_4b_fp8_mixed.safetensors",
         "dir": "text_encoders",
@@ -91,6 +104,12 @@
         "preview": null
       },
       {
+        "name": "bbox/yolov8m.pt",
+        "dir": "ultralytics",
+        "size": "49.7 MB",
+        "preview": null
+      },
+      {
         "name": "segm/person_yolov8m-seg.pt",
         "dir": "ultralytics",
         "size": "—",
@@ -105,6 +124,7 @@
   },
   "workflows_remote": [
     "面板-写实美女 · 手脸自动修复.json",
+    "面板-真人 → 动漫.json",
     "面板-夜明 Yoake 动漫画质.json"
   ],
   "workflows_fetched": []
