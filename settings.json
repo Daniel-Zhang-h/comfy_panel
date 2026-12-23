@@ -15,5 +15,5 @@
     "port": 22
   },
   "models_root": "",
-  "history_cleared": true
+  "history_cleared": false
 }

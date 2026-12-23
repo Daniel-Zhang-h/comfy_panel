@@ -16,6 +16,12 @@
           "夜明Yoake-Illustrious_V4.safetensors",
           "配方模型",
           ""
+        ],
+        [
+          "loras",
+          "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
+          "配方模型",
+          ""
         ]
       ],
       "optional": [],
@@ -33,7 +39,8 @@
         "removed": [
           "loras/细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors"
         ],
-        "extra": []
+        "extra": [],
+        "updated_at": "2026-12-22 16:55:30"
       }
     }
   ]

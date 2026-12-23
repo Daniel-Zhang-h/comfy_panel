@@ -2192,10 +2192,27 @@ def save_hidden_groups(ids):
     st["hidden_groups"] = list(dict.fromkeys(ids))
     save_settings(st)
 
+GROUP_CONFIG_FILE = os.path.join(HERE, "group_configs.json")
+
+def load_group_configs():
+    """内置模型组下保存的页面配置（快照）：{group_id: {recipe, overrides, disabled, removed, extra, updated_at}}"""
+    try:
+        d = json.load(open(GROUP_CONFIG_FILE, encoding="utf-8"))
+    except Exception:
+        return {}
+    items = d.get("items") if isinstance(d, dict) else None
+    return items if isinstance(items, dict) else {}
+
+def save_group_configs(items):
+    tmp = GROUP_CONFIG_FILE + ".tmp"
+    json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, GROUP_CONFIG_FILE)
+
 def effective_groups():
-    """bootstrap 用：内置组（套用改名别名，跳过隐藏的）+ 自定义组"""
+    """bootstrap 用：内置组（套用改名别名，跳过隐藏的；带「保存到当前组」的快照）+ 自定义组"""
     alias = load_group_aliases()
     hidden = set(load_hidden_groups())
+    gcfgs = load_group_configs()
     out = []
     for g in GROUPS:
         if g["id"] in hidden: continue
@@ -2203,11 +2220,16 @@ def effective_groups():
         if alias.get(g["id"]):
             gg["name"] = alias[g["id"]]
             gg["renamed"] = True
+        cfg = gcfgs.get(g["id"])
+        if isinstance(cfg, dict) and cfg.get("recipe"):
+            gg["snapshot"] = cfg
+            gg["has_saved_config"] = True
         out.append(gg)
     out.extend(load_custom_groups())
     return out
 
-def build_custom_group(name, category, recipe, overrides, disabled, extra, removed=None):
+def build_group_models(recipe, overrides, extra):
+    """按配方 + 覆盖 + 追加生成模型组的模型列表（保留配方全部模型，移除项只记在 snapshot.removed）"""
     cm = combos()["models"]
     recipe_models = combos()["recipe_models"].get(recipe, [])
     models, seen = [], set()
@@ -2217,8 +2239,6 @@ def build_custom_group(name, category, recipe, overrides, disabled, extra, remov
         seen.add(key)
         models.append([dir_, nm, role, ""])
     for k in recipe_models:
-        # 模型列表保留配方全部模型；被「移除」的记在 snapshot.removed 里，
-        # 选中该组时上方列表自动隐藏它们（只显示实际使用的），下方「已移除的模型」可随时「＋ 添加」回来
         m = cm.get(k)
         if m: add(m["dir"], m["name"], "配方模型")
     role_label = {"main": "覆盖主干", "vae": "覆盖 VAE", "clip": "覆盖文本编码器", "clip_vision": "覆盖 CLIP Vision"}
@@ -2228,6 +2248,10 @@ def build_custom_group(name, category, recipe, overrides, disabled, extra, remov
     for nm in (extra or []):
         m = next((v for v in cm.values() if v["name"] == nm), None)
         if m: add(m["dir"], m["name"], "追加 LoRA")
+    return models
+
+def build_custom_group(name, category, recipe, overrides, disabled, extra, removed=None):
+    models = build_group_models(recipe, overrides, extra)
     rec = next((r for r in RECIPES if r["id"] == recipe), None)
     rname = rec["name"] if rec else recipe
     if category:
@@ -2240,7 +2264,7 @@ def build_custom_group(name, category, recipe, overrides, disabled, extra, remov
         "id": "grp_custom_" + uuid.uuid4().hex[:8],
         "category": cats[0], "categories": cats,
         "name": name, "tag": "自定义模型组", "accent": "green",
-        "desc": "自定义模型组：保存自「" + rname + "」的页面配置（主干 / VAE / 编码器覆盖、LoRA 禁用与追加都会保留）。选中即按保存时配置生效，可改名或删除。",
+        "desc": "自定义模型组：保存自「" + rname + "」的页面配置（主干 / VAE / 编码器覆盖、LoRA 禁用/移除与追加都会保留）。选中即按保存时配置生效，可改名或删除。",
         "models": models, "optional": [], "recipes": [recipe] if recipe else [],
         "custom": True, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "snapshot": {"recipe": recipe,
@@ -2345,6 +2369,11 @@ def dl_models_root():
     return os.path.join(dl_project_root(), "models")
 
 
+def dl_downloads_root():
+    """远程资源（ComfyUI 出图/视频、远端模型）下载到本地的保存根目录"""
+    return os.path.join(WORKSPACE, "downloads", "remote")
+
+
 def dl_ssh_config():
     st = load_settings()
     s = st.get("ssh") if isinstance(st.get("ssh"), dict) else {}
@@ -2362,6 +2391,7 @@ def dl_public_config():
     return {
         "project_root": dl_project_root(),
         "models_root": dl_models_root(),
+        "downloads_root": dl_downloads_root(),
         "models_root_custom": bool(str(st.get("models_root") or "").strip()),
         "hf_mirror": bool(st.get("hf_mirror", True)),
         "ssh": {
@@ -2928,6 +2958,10 @@ def dl_cleanup_part(t):
 
 def dl_run_task(tid):
     with DL_LOCK:
+        _t0 = dl_find_task(tid)
+    if _t0 and _t0.get("proto") == "sftp":
+        return dl_run_task_sftp(tid)
+    with DL_LOCK:
         t = dl_find_task(tid)
         if not t:
             return
@@ -3063,6 +3097,210 @@ def dl_run_task(tid):
         dl_save_state()
 
 
+def dl_run_task_sftp(tid):
+    """经 SSH/SFTP 从远端 ComfyUI 机器下载模型文件到本地（支持暂停/继续/取消/删除）"""
+    with DL_LOCK:
+        t = dl_find_task(tid)
+        if not t:
+            return
+        if t["id"] in DL_CANCEL or t["id"] in DL_PAUSE:
+            return
+        if t.get("status") == "done":
+            return
+        dest = t["dest"]; remote_path = t.get("remote_path") or ""
+        part = dest + ".part"
+        overwrite = bool(t.get("overwrite"))
+        t["status"] = "downloading"; t["error"] = ""; t["speed"] = 0; t["updated_at"] = time.time()
+        _DL_INSTALLED_CACHE["ts"] = 0.0
+    if os.path.isfile(dest) and not overwrite:
+        dl_set_task(tid, status="error", error="目标位置已有同名文件（如需覆盖请重新开始并选择覆盖）")
+        return
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    client = None; sftp = None; rf = None; f = None
+    try:
+        client = dl_ssh_connect(dl_ssh_config(), timeout=20)
+        sftp = client.open_sftp()
+        try:
+            stt = sftp.stat(remote_path)
+            total = int(getattr(stt, "st_size", 0) or 0)
+        except Exception as ex:
+            dl_set_task(tid, status="error", error="远端文件不存在或无权限：" + remote_path + "（" + str(ex)[:100] + "）")
+            return
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        if total and have > total:
+            os.remove(part); have = 0
+        rf = sftp.open(remote_path, "rb")
+        if have > 0:
+            rf.seek(have)
+        with DL_LOCK:
+            t["size"] = total; t["downloaded"] = have
+        dl_save_state()
+        f = open(part, "ab" if have > 0 else "wb")
+        last_t = time.time(); last_b = have; done = have
+        while True:
+            if tid in DL_CANCEL:
+                f.close(); f = None; rf.close(); rf = None
+                with DL_LOCK:
+                    dl_cleanup_part(t)
+                    if tid in DL_DELETE_AFTER:
+                        DL_DELETE_AFTER.discard(tid); DL_CANCEL.discard(tid)
+                        if t in DL_TASKS: DL_TASKS.remove(t)
+                    else:
+                        t["status"] = "canceled"; t["speed"] = 0; t["error"] = ""; t["updated_at"] = time.time()
+                dl_save_state(); return
+            if tid in DL_PAUSE:
+                f.close(); f = None; rf.close(); rf = None
+                t["status"] = "paused"; t["speed"] = 0; t["updated_at"] = time.time()
+                dl_save_state(); return
+            chunk = rf.read(512 * 1024)
+            if not chunk:
+                break
+            f.write(chunk); done += len(chunk)
+            now = time.time()
+            if now - last_t >= 0.6:
+                inst = (done - last_b) / max(0.001, now - last_t)
+                with DL_LOCK:
+                    t["downloaded"] = done
+                    t["speed"] = int(inst if not t.get("speed") else (t["speed"] * 0.35 + inst * 0.65))
+                    t["updated_at"] = now
+                last_t, last_b = now, done
+        f.flush()
+        try: os.fsync(f.fileno())
+        except Exception: pass
+        f.close(); f = None
+        if rf: rf.close(); rf = None
+        if os.path.isfile(dest) and not overwrite:
+            try: os.remove(part)
+            except Exception: pass
+            dl_set_task(tid, status="error", error="下载完成但目标位置已有同名文件，未覆盖"); return
+        os.replace(part, dest)
+        actual = os.path.getsize(dest)
+        dl_set_task(tid, status="done", downloaded=actual, size=actual or total,
+                    speed=0, finished_at=time.time(), error="")
+        _DL_INSTALLED_CACHE["ts"] = 0.0
+        dl_save_state()
+    except Exception as ex:
+        if f:
+            try: f.close()
+            except Exception: pass
+        if rf:
+            try: rf.close()
+            except Exception: pass
+        msg = str(ex)
+        if "timed out" in msg.lower():
+            msg = "SSH 连接超时，已下载部分会保留，可点「继续」重试"
+        elif "Authentication" in msg or "auth" in msg.lower():
+            msg = "SSH 登录失败：请检查用户名/密码或私钥（" + msg[:100] + "）"
+        t = dl_find_task(tid)
+        if tid in DL_PAUSE:
+            if t: t["status"] = "paused"; t["speed"] = 0; t["updated_at"] = time.time()
+        elif tid in DL_CANCEL:
+            with DL_LOCK:
+                if t: dl_cleanup_part(t)
+                if tid in DL_DELETE_AFTER:
+                    DL_DELETE_AFTER.discard(tid); DL_CANCEL.discard(tid)
+                    if t and t in DL_TASKS: DL_TASKS.remove(t)
+                elif t:
+                    t["status"] = "canceled"; t["speed"] = 0; t["updated_at"] = time.time()
+        elif t:
+            t["status"] = "error"; t["error"] = msg[:300]; t["speed"] = 0; t["updated_at"] = time.time()
+        dl_save_state()
+    finally:
+        try:
+            if sftp: sftp.close()
+        except Exception: pass
+        try:
+            if client: client.close()
+        except Exception: pass
+
+
+def dl_start_remote(body):
+    """远程 ComfyUI 资源下载：
+    - kind=output：远程出图/视频（走远端 /view 接口）保存到 <WORKSPACE>/downloads/remote/images
+    - kind=model：远端模型（走 SSH/SFTP，用已保存的 SSH 配置）保存到本地 models 对应目录
+    本机 ComfyUI 模式直接拒绝（文件已在本机，不用下载）。"""
+    if is_local_comfy():
+        return {"error": "当前连接的是本机 ComfyUI，图片和模型已在本机，无需下载"}
+    kind = str(body.get("kind") or "output").strip()
+    with DL_LOCK:
+        if kind in ("output", "image", "video"):
+            raw_url = str(body.get("url") or "").strip()
+            if not raw_url:
+                return {"error": "缺少输出文件地址"}
+            if raw_url.startswith("/api/view"):
+                q = raw_url.split("?", 1)[1] if "?" in raw_url else ""
+                url = COMFY + "/view" + ("?" + q if q else "")
+            elif raw_url.startswith("/file/"):
+                return {"error": "这是本地文件地址，无需远程下载"}
+            elif raw_url.startswith("http://") or raw_url.startswith("https://"):
+                url = raw_url
+            else:
+                return {"error": "无法识别的输出地址"}
+            filename = os.path.basename(str(body.get("filename") or "").strip().replace("\\", "/"))
+            if not filename:
+                try:
+                    filename = os.path.basename(urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("filename", [""])[0])
+                except Exception:
+                    filename = ""
+            filename = re.sub(r'[\\/:*?"<>|]+', "_", filename or ("output_" + str(int(time.time())) + ".png"))
+            base = os.path.join(dl_downloads_root(), "images")
+            os.makedirs(base, exist_ok=True)
+            dest = os.path.join(base, filename)
+            overwrite = bool(body.get("overwrite"))
+            if os.path.isfile(dest) and not overwrite:
+                stem, ext = os.path.splitext(filename); i = 1
+                while os.path.isfile(os.path.join(base, "%s (%d)%s" % (stem, i, ext))): i += 1
+                filename = "%s (%d)%s" % (stem, i, ext); dest = os.path.join(base, filename)
+            for t in DL_TASKS:
+                if t.get("dest") == dest and t.get("status") in ("queued", "downloading"):
+                    return {"ok": True, "task": dl_task_public(t), "reused": True}
+            task = {"id": "dl_" + uuid.uuid4().hex[:10], "kind": "remote_image", "url": url,
+                    "filename": filename, "folder": "远程图片", "rel": "images/" + filename, "dest": dest,
+                    "size": int(body.get("size") or 0), "downloaded": 0, "status": "queued", "speed": 0,
+                    "error": "", "source": "remote_comfy", "type": "远程输出", "why": str(body.get("title") or ""),
+                    "overwrite": False, "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
+        elif kind == "model":
+            folder = str(body.get("folder") or "").strip()
+            filename = str(body.get("filename") or "").strip().replace("\\", "/")
+            if folder not in DL_FOLDER_KEYS or not filename or filename.startswith("/") or ".." in filename.split("/"):
+                return {"error": "模型路径不合法"}
+            if not dl_has_paramiko():
+                return {"error": "未安装 paramiko，无法经 SSH 下载远端模型（pip install paramiko）"}
+            cfg = dl_ssh_config()
+            if not (cfg.get("host") and cfg.get("user") and (cfg.get("password") or cfg.get("key_path"))):
+                return {"error": "下载远端模型需要先在本页「项目位置 & SSH 远端上传」里填好 SSH 主机、用户名和密码/私钥并保存"}
+            rdir = str(cfg.get("remote_dir") or "").strip()
+            if not rdir:
+                return {"error": "请先填写「远端 models 目录」，例如 /root/ComfyUI/models 并保存"}
+            remote_path = posixpath.join(rdir.replace("\\", "/").rstrip("/") or "/", folder, filename)
+            root = dl_models_root()
+            dest = os.path.abspath(os.path.join(root, folder, *filename.split("/")))
+            if not dest.lower().startswith(os.path.abspath(root).lower() + os.sep):
+                return {"error": "路径超出 models 目录"}
+            overwrite = bool(body.get("overwrite"))
+            if os.path.isfile(dest) and not overwrite:
+                return {"error": "本地已有同名模型：" + folder + "/" + filename + "（如需覆盖请确认覆盖）", "exists": True}
+            for t in DL_TASKS:
+                if t.get("dest") == dest and t.get("status") in ("queued", "downloading"):
+                    return {"ok": True, "task": dl_task_public(t), "reused": True}
+            task = {"id": "dl_" + uuid.uuid4().hex[:10], "kind": "remote_model", "proto": "sftp",
+                    "url": "sftp://" + remote_path, "remote_path": remote_path,
+                    "filename": filename, "folder": folder, "rel": folder + "/" + filename, "dest": dest,
+                    "size": 0, "downloaded": 0, "status": "queued", "speed": 0,
+                    "error": "", "source": "remote_comfy", "type": "远端模型", "why": "远端 ComfyUI 模型下载到本地",
+                    "overwrite": overwrite, "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
+        else:
+            return {"error": "未知的下载类型"}
+        DL_TASKS.insert(0, task)
+        del DL_TASKS[60:]
+        if task["id"] not in DL_QUEUE: DL_QUEUE.append(task["id"])
+        DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
+        out = dl_task_public(task)
+    dl_save_state()
+    dl_ensure_worker()
+    return {"ok": True, "task": out}
+
+
 def dl_start_task(body):
     url = str(body.get("url") or "").strip()
     if not url:
@@ -3179,10 +3417,13 @@ def dl_control_task(body):
                 DL_QUEUE.remove(tid)
             dl_cleanup_part(t)
             root = os.path.abspath(dl_models_root())
+            dlroot = os.path.abspath(dl_downloads_root())
             path = str(t.get("dest") or "")
             ap = os.path.abspath(path) if path else ""
+            in_models = ap and ap.lower().startswith(root.lower() + os.sep)
+            in_dl = ap and ap.lower().startswith(dlroot.lower() + os.sep)
             deleted_file = None
-            if ap and ap.lower().startswith(root.lower() + os.sep) and os.path.isfile(ap):
+            if (in_models or in_dl) and os.path.isfile(ap):
                 try:
                     os.remove(ap); deleted_file = ap; _DL_INSTALLED_CACHE["ts"] = 0.0
                 except Exception as ex:
@@ -3537,6 +3778,11 @@ def dl_open_dir(body):
         if t_dest and os.path.isfile(t_dest):
             target = t_dest
             note = "已在资源管理器中定位文件：" + os.path.basename(t_dest)
+        elif t_folder and t_folder not in DL_FOLDER_KEYS and t_dest:
+            # 远程下载类任务（远程图片等）：打开保存它的目录
+            d = os.path.dirname(t_dest)
+            target = d if os.path.isdir(d) else dl_downloads_root()
+            note = "文件尚未完成或已删除，已打开目录：" + target
         else:
             d = os.path.abspath(os.path.join(root, t_folder)) if t_folder else root
             target = d if os.path.isdir(d) else root
@@ -3840,7 +4086,6 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 self.send_json({"ok": True, "count": min(len(items), 300)}); return
             if path == "/api/groups/save":
-                name = str(body.get("name") or "").strip()[:40] or "自定义模型组"
                 recipe = str(body.get("recipe") or "")
                 if not recipe or not next((r for r in RECIPES if r["id"] == recipe), None):
                     self.send_json({"error": "当前没有选中的有效配方，无法保存模型组"}, 400); return
@@ -3849,9 +4094,34 @@ class Handler(BaseHTTPRequestHandler):
                 dis = [str(x) for x in (body.get("disabled") or []) if x]
                 rem = [str(x) for x in (body.get("removed") or []) if x]
                 ext = [str(x) for x in (body.get("extra") or []) if x]
+                snapshot = {"recipe": recipe, "overrides": ov, "disabled": dis, "removed": rem, "extra": ext}
+                target = str(body.get("target_id") or body.get("target_group_id") or "").strip()
+                if target:
+                    # 保存到当前选中的模型组下（不新建）
+                    items = load_custom_groups()
+                    hit = next((g for g in items if g.get("id") == target), None)
+                    if hit:
+                        hit["snapshot"] = dict(snapshot, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+                        hit["models"] = build_group_models(recipe, ov, ext)
+                        rec = next((r for r in RECIPES if r["id"] == recipe), None)
+                        if rec and not hit.get("recipes"): hit["recipes"] = [recipe]
+                        save_custom_groups(items)
+                        self.send_json({"ok": True, "saved_to": "custom", "group": hit,
+                                        "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+                    if any(g["id"] == target for g in GROUPS):
+                        cfgs = load_group_configs()
+                        cfgs[target] = dict(snapshot, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+                        save_group_configs(cfgs)
+                        grp = next((g for g in effective_groups() if g["id"] == target), None)
+                        self.send_json({"ok": True, "saved_to": "builtin", "group": grp,
+                                        "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+                    self.send_json({"error": "当前模型组不存在，无法保存"}, 404); return
+                # 新增模型组（需要名字）
+                name = str(body.get("name") or "").strip()[:40] or "自定义模型组"
                 g = build_custom_group(name, str(body.get("category") or ""), recipe, ov, dis, ext, rem)
                 items = load_custom_groups(); items.append(g); save_custom_groups(items)
-                self.send_json({"ok": True, "group": g, "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
+                self.send_json({"ok": True, "saved_to": "new", "group": g,
+                                "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
             if path == "/api/groups/rename":
                 gid = str(body.get("id") or "")
                 nm = str(body.get("name") or "").strip()[:40]
@@ -3912,6 +4182,12 @@ class Handler(BaseHTTPRequestHandler):
                     res = dl_start_task(body)
                 except Exception as ex:
                     res = {"error": "创建下载任务失败：" + str(ex)[:200]}
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/remote_start":
+                try:
+                    res = dl_start_remote(body if isinstance(body, dict) else {})
+                except Exception as ex:
+                    res = {"error": "创建远程下载任务失败：" + str(ex)[:200]}
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/control":
                 res = dl_control_task(body)

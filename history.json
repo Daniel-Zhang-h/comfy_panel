@@ -1,7 +1,7 @@
 {
   "items": [
     {
-      "time": "2026/12/22 15:31:29",
+      "time": "2026/12/22 16:59:47",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
@@ -9,12 +9,165 @@
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "seed": 3874342348,
+        "seed": 2450346712,
         "steps": "24",
         "cfg": "6",
         "width": "1024",
         "height": "576",
         "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00152_.png",
+          "url": "/file/output/ComfyUI_00152_.png"
+        }
+      ],
+      "prompt_id": "50f4b092-09ba-4c6d-8eef-2cc720e3e983",
+      "id": "h_mxyh3d93_kpxhp"
+    },
+    {
+      "time": "2026/12/22 16:59:15",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1071721101,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00151_.png",
+          "url": "/file/output/ComfyUI_00151_.png"
+        }
+      ],
+      "prompt_id": "3630b827-0503-4498-aaf9-9990ac660efd",
+      "id": "h_mxyh2obt_zc1bg"
+    },
+    {
+      "time": "2026/12/22 16:58:56",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2356833550,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00150_.png",
+          "url": "/file/output/ComfyUI_00150_.png"
+        }
+      ],
+      "prompt_id": "55315b22-26fb-4536-a5c7-0f7f7a2829c1",
+      "id": "h_mxyh29x0_a8dh3"
+    },
+    {
+      "time": "2026/12/22 16:58:13",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3878016546,
+        "steps": "24",
+        "cfg": "6",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00149_.png",
+          "url": "/file/output/ComfyUI_00149_.png"
+        }
+      ],
+      "prompt_id": "ee3fd690-599f-4d73-8dd2-82dc323dcb0a",
+      "id": "h_mxyh1cbq_m1k10"
+    },
+    {
+      "time": "2026/12/22 15:36:29",
+      "cat": "t2i",
+      "group": "grp_custom_56cbf577",
+      "recipe": "yoake_anime",
+      "promptId": "709f0e75-60be-4035-ae9d-1c3c566ec392",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00148_.png",
+          "url": "/file/output/ComfyUI_00148_.png"
+        }
+      ],
+      "prompt_id": "8bdb06d7-0c81-4b2f-a4b9-a552c1362ce0",
+      "id": "h_mxye48dq_f7g7t"
+    },
+    {
+      "id": "r_6887a73b7fa4",
+      "time": "2026-12-22 15:36",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 375663394552223,
+        "steps": 20,
+        "cfg": 8,
+        "width": 1024,
+        "height": 1536
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00148_.png",
+          "url": "/file/output/ComfyUI_00148_.png"
+        }
+      ],
+      "prompt_id": "",
+      "recovered": true
+    },
+    {
+      "id": "r_727e7541edd5",
+      "time": "2026-12-22 15:31",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "1girl, simple portrait",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3874342348,
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -23,24 +176,23 @@
           "url": "/file/output/ComfyUI_00147_.png"
         }
       ],
-      "prompt_id": "773e2673-cca0-4600-8d29-c03ed6745136",
-      "id": "h_mxydxszu_9r6ae"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 15:30:54",
+      "id": "r_66a044ef205d",
+      "time": "2026-12-22 15:30",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
         "seed": 1769256455,
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -49,24 +201,23 @@
           "url": "/file/output/ComfyUI_00146_.png"
         }
       ],
-      "prompt_id": "7981479c-59dd-4c1e-88e9-10529f60e99d",
-      "id": "h_mxydx1wb_rk9ru"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 15:30:23",
+      "id": "r_0ea11e70b570",
+      "time": "2026-12-22 15:30",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
         "seed": 367022788,
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -75,24 +226,23 @@
           "url": "/file/output/ComfyUI_00145_.png"
         }
       ],
-      "prompt_id": "8b422bfe-f8f2-4055-9f3a-e9ff849c78d3",
-      "id": "h_mxydwdza_dm2q6"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 15:29:48",
+      "id": "r_f648903c88e2",
+      "time": "2026-12-22 15:29",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
         "seed": 1429739959,
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -101,23 +251,23 @@
           "url": "/file/output/ComfyUI_00144_.png"
         }
       ],
-      "prompt_id": "0a03023d-afec-494b-888e-9de71cff5e7e",
-      "id": "h_mxydvmx3_n12l2"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 15:22:34",
+      "id": "r_e3c48d71af5d",
+      "time": "2026-12-22 15:22",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "seed": 375663394552223,
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -126,23 +276,23 @@
           "url": "/file/output/ComfyUI_00143_.png"
         }
       ],
-      "prompt_id": "effd88c9-1398-40f7-bc1a-5aa5effaae7d",
-      "id": "h_mxydmc3r_5xlgs"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 15:18:47",
+      "id": "r_9d1e2508c2a7",
+      "time": "2026-12-22 15:18",
       "cat": "t2i",
-      "group": "grp_custom_56cbf577",
+      "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design, 1girl, long flowing hair, detailed eyes",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "steps": "20",
-        "cfg": "8",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "seed": 375663394552223,
+        "steps": 20,
+        "cfg": 8,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -151,24 +301,48 @@
           "url": "/file/output/ComfyUI_00142_.png"
         }
       ],
-      "prompt_id": "47993627-f478-45c6-bd09-3c1ff5e342e9",
-      "id": "h_mxydhhei_ennxy"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 13:16:15",
+      "id": "r_b46486ef6aa6",
+      "time": "2026-12-22 15:15",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
+      "fields": {
+        "prompt": "Masterpiece, top quality, illustration, vibrant colors, dynamic composition, detailed character design, 1 girl, flowing long hair, detailed eyes",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 375663394552223,
+        "steps": 20,
+        "cfg": 8,
+        "width": 1024,
+        "height": 1536
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00141_.png",
+          "url": "/file/output/ComfyUI_00141_.png"
+        }
+      ],
+      "prompt_id": "",
+      "recovered": true
+    },
+    {
+      "id": "r_fd2e81c5b2f3",
+      "time": "2026-12-22 13:16",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
         "seed": 462237617,
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -177,23 +351,23 @@
           "url": "/file/output/ComfyUI_00140_.png"
         }
       ],
-      "prompt_id": "1550d4c2-f642-4a21-b61d-7bf82e9bd50f",
-      "id": "h_mxy93w3e_mb3x8"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 13:13:17",
+      "id": "r_023094fb3918",
+      "time": "2026-12-22 13:13",
       "cat": "t2i",
       "group": "grp_yoake",
       "recipe": "yoake_anime",
-      "promptId": "",
       "fields": {
         "prompt": "1girl, simple portrait",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "1"
+        "seed": 539471305375997,
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -202,23 +376,23 @@
           "url": "/file/output/ComfyUI_00139_.png"
         }
       ],
-      "prompt_id": "89f65121-8b79-4779-bdd1-c40c7629ee2b",
-      "id": "h_mxy902jw_c2ht7"
+      "prompt_id": "",
+      "recovered": true
     },
     {
-      "time": "2026/12/22 13:12:02",
+      "id": "r_5b93b44c2db3",
+      "time": "2026-12-22 13:12",
       "cat": "t2i",
       "group": "grp_illu",
       "recipe": "illu_detail",
-      "promptId": "2055644d-7aa7-4a80-9810-77efe7601bfe",
       "fields": {
         "prompt": "1girl,shopping cart,stuffed,sweets,wing hair accessory,stuffed lollipop,searching,thighs,food,blue eyes,holding,holding a plush toy,white thighs,holding_lollipop,solo,blue hair,food,bell,holding ears,holding candy,in the audience,\nhair dress,cat collar,sleeve accessories,cat_ears,stuffed,blusher,bow,vortex lollipop,necktie,shoes,loose socks,long hair,cat tail,tail,hair between eyes,hairpin,:3,jingling bell,blue footwear,closed mouth,blue dress,smile,tiff,leiddy bear,blue bow,sneakers,haimtheme,accessories,heater,hood,box,pastel colors,sitting,cat hood,ruffled dress,double parted bangs,2024,2023,(quasarcake:0.7),best quality,excellent,news,new,2024,very beautiful,interesting,influential image,official art,movie perspective,ultra high definition,8k resolution,sharp focus,delicate details,high-end texture,double exposure,intense shooting,sharp focus,emotion,innovative masterpiece,delicate details,gentle and generous,fashion photography style,(visual impact:1.2),official art,movie perspective,backlit,ethereal atmosphere,delicate details,magical atmosphere,concept art,high detail,absurd art,32k ultra high definition,sharp focus,best quality,outstanding,golden hour,unconventional supreme masterpiece,exquisite details,gentle and elegant,high-end texture,fashion photography,magazine cover style,dynamic_angle,dynamic pose,magazine cover,dynamic_angle,dynamic pose,perspective,semi-transparent,gloss,steam rotation,iridescent texture,appropriate body proportions,(thigh thickness:1),amazing,textured skin,soft,expressive,art,good composition,ultimate aesthetics,(Mei Shan Zhen:0.8),(artist: quasarcake:0.7),(wlop:0.6),(honjou raita, lack, rella, wanke:0.5),excellent,best quality,good quality,new",
         "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-        "steps": "24",
-        "cfg": "6",
-        "width": "1024",
-        "height": "576",
-        "lora": "0.8"
+        "seed": 539471305375997,
+        "steps": 24,
+        "cfg": 6,
+        "width": 1024,
+        "height": 576
       },
       "outputs": [
         {
@@ -227,8 +401,33 @@
           "url": "/file/output/illu_lora_t2i_00010_.png"
         }
       ],
-      "prompt_id": "61737729-09d1-479f-bae0-e443ada4b8f0",
-      "id": "h_mxy8yhd7_6kz93"
+      "prompt_id": "",
+      "recovered": true
+    },
+    {
+      "id": "r_e48b6ea5a9b4",
+      "time": "2026-12-22 10:51",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "fields": {
+        "prompt": "a cat",
+        "negative": "a cat",
+        "seed": 123,
+        "steps": 8,
+        "cfg": 1,
+        "width": 720,
+        "height": 1280
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "Z-Image-Turbo_00030_.png",
+          "url": "/file/output/Z-Image-Turbo_00030_.png"
+        }
+      ],
+      "prompt_id": "",
+      "recovered": true
     },
     {
       "id": "r_c1db60a01e98",
@@ -2610,6 +2809,31 @@
       "recovered": true
     },
     {
+      "id": "r_adfb5d5372dd",
+      "time": "2026-12-07 16:37",
+      "cat": "t2i",
+      "group": "grp_guofeng",
+      "recipe": "guofeng3_ref",
+      "fields": {
+        "prompt": "风中回眸转身,惊艳的容貌,蓬松刘海,动态模糊街景,蓝衫随风起皱,发丝分离,面对镜头,情绪感染力,向镜头伸出手,脸上带着甜蜜笑容,超现实主义,细节丰富 色彩 生动完美 杰作精致的细节,黑白淡彩,暗调,氛围低光,浓浓的氛围感拉满,暗朦,overexposure,景深,高噪点,强烈的胶片颗粒质感,光的美学,概念艺术,超现实,富士胶片,",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 246093775528453,
+        "steps": 20,
+        "cfg": 8,
+        "width": 1024,
+        "height": 1536
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00074_.png",
+          "url": "/file/output/ComfyUI_00074_.png"
+        }
+      ],
+      "prompt_id": "",
+      "recovered": true
+    },
+    {
       "id": "r_ce4f53466d61",
       "time": "2026-12-07 16:36",
       "cat": "t2i",
@@ -3500,231 +3724,6 @@
           "kind": "image",
           "name": "ComfyUI_00052_.png",
           "url": "/file/output/ComfyUI_00052_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_3009e9ba10da",
-      "time": "2026-11-27 23:01",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and Black silk . She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design,Upward viewing perspective",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 513175046887559,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00051_.png",
-          "url": "/file/output/ComfyUI_00051_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_739125b1a359",
-      "time": "2026-11-27 23:00",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and Black silk . She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design,Upward viewing perspective",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 655574213789518,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00050_.png",
-          "url": "/file/output/ComfyUI_00050_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_4ce3a350ba42",
-      "time": "2026-11-27 22:59",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and Black silk . She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design.",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 770745224300464,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00049_.png",
-          "url": "/file/output/ComfyUI_00049_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_88984f0f728c",
-      "time": "2026-11-27 22:58",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": "A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and Black silk . She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design.",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 847460448774041,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00048_.png",
-          "url": "/file/output/ComfyUI_00048_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_63f3d6236508",
-      "time": "2026-11-27 22:56",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and black shorts. She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 966601686820293,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00047_.png",
-          "url": "/file/output/ComfyUI_00047_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_a9150be24f86",
-      "time": "2026-11-27 22:55",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A vibrant and dynamic illustration features a character with long, flowing pink hair adorned with a bow. The character is dressed in an elaborate outfit that combines elements of a maid uniform with modern, stylish accents, including a white blouse with gold trim and black shorts. She is seated confidently on a chair, surrounded by a plethora of heart-shaped objects, adding to the whimsical and affectionate atmosphere. The background is a striking blend of pink and purple hues, with a digital grid pattern and sparkling effects that enhance the futuristic aesthetic. Prominently displayed text reads \"coco,\" suggesting the character's name or theme. The overall composition exudes energy and charm, capturing the viewer's attention with its vivid colors and detailed design. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 322818835542531,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00046_.png",
-          "url": "/file/output/ComfyUI_00046_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_0899f3357c79",
-      "time": "2026-11-27 22:53",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 457632776347537,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00045_.png",
-          "url": "/file/output/ComfyUI_00045_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_4a081ae82c22",
-      "time": "2026-11-27 22:52",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 0,
-        "steps": 30,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00044_.png",
-          "url": "/file/output/ComfyUI_00044_.png"
-        }
-      ],
-      "prompt_id": "",
-      "recovered": true
-    },
-    {
-      "id": "r_d6875bcbe0be",
-      "time": "2026-11-27 22:50",
-      "cat": "t2i",
-      "group": "grp_yoake",
-      "recipe": "yoake_anime",
-      "fields": {
-        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
-        "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
-        "seed": 99096450284882,
-        "steps": 20,
-        "cfg": 8,
-        "width": 1024,
-        "height": 1536
-      },
-      "outputs": [
-        {
-          "kind": "image",
-          "name": "ComfyUI_00043_.png",
-          "url": "/file/output/ComfyUI_00043_.png"
         }
       ],
       "prompt_id": "",

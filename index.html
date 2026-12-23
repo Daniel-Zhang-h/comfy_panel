@@ -153,6 +153,8 @@ pre{background:#1e2433;color:#dfe6f5;border-radius:8px;padding:14px;overflow:aut
 .outitem .sqbox{border-radius:0}
 .outitem .olink{display:block;font-size:10.5px;padding:4px 7px;color:var(--tx2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .outitem .olink:hover{color:var(--pri)}
+.outitem .odl{display:block;width:100%;border:0;border-top:1px solid var(--line);background:var(--soft);font-size:10.5px;padding:3px 7px;cursor:pointer;color:var(--tx2);text-align:left}
+.outitem .odl:hover{color:var(--pri);background:var(--pri-bg)}
 /* 资产库 */
 .models-mini .card{padding:11px 13px;margin-bottom:10px}
 .models-mini .card h3{font-size:13px;margin-bottom:9px}
@@ -449,11 +451,12 @@ input[type=file]{display:none}
       <div class="card">
         <h3>① 选择模型组 <small>同一组里的模型是配套使用的，下拉切换</small></h3>
         <div class="row">
-          <div class="fld grow"><label>模型组</label><select id="groupSel" onchange="groupId=this.value;onGroupChange()"></select></div>
+          <div class="fld grow"><label>模型组</label><select id="groupSel" onchange="switchGroup(this.value)"></select></div>
           <div class="fld grow"><label>具体配方 / 模板</label><select id="recipeSel" onchange="onRecipeChange()"></select></div>
           <div class="fld" style="flex:none"><label>模型组操作</label>
             <div class="gbtnbar">
-              <button type="button" class="btn sec" onclick="saveCurrentAsGroup()" title="把当前页面的模型配置（主干/VAE/编码器覆盖、LoRA 禁用与追加）保存为一个模型组，可在下拉里直接选回">＋ 保存当前配置</button>
+              <button type="button" class="btn sec" onclick="saveCurrentConfig()" title="把当前配置（配方、模型覆盖、禁用/移除、追加）保存到当前选中的模型组下，下次选中该组自动套用">＋ 保存当前配置</button>
+              <button type="button" class="btn sec" onclick="createNewGroup()" title="用当前配置新增一个模型组（需要填写名字）">＋ 新增</button>
               <button type="button" class="btn sec" id="groupRenameBtn" onclick="renameCurrentGroup()" title="修改当前模型组的名字">✎ 改名</button>
               <button type="button" class="btn sec" id="groupDelBtn" onclick="deleteCurrentGroup()" title="删除当前模型组（自定义组直接移除；内置组从下拉隐藏，可随时恢复）">删除</button>
               <button type="button" class="btn sec" id="groupRestoreBtn" onclick="restoreHiddenGroups()" title="恢复被删除（隐藏）的内置模型组" style="display:none">↺ 恢复隐藏组</button>
@@ -563,6 +566,11 @@ input[type=file]{display:none}
         <h3>已有模型<button class="btn sec" style="margin-left:auto" onclick="dlOpenDir({})" title="打开本地 models 下载根目录">📂 打开本地目录</button><button class="btn sec" onclick="dlLoad(true)">⟳ 刷新已装列表</button></h3>
         <div id="dlInstalledMeta" style="font-size:11px;color:var(--tx3);margin:-6px 0 10px;line-height:1.5;word-break:break-all"></div>
         <div id="dlInstalledBox"></div>
+      </div>
+
+      <div class="card" id="dlRemoteCard" style="display:none">
+        <h3>远程 ComfyUI 模型 <small id="dlRemoteMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlLoad(true)">⟳ 刷新列表</button></h3>
+        <div id="dlRemoteBox"></div>
       </div>
     </section>
   </main>
@@ -823,7 +831,7 @@ function renderGroupSel(){
   document.getElementById('groupSel').innerHTML = gs.map(x=>{
     const s = groupState(x);
     const flag = x.recipes.length===0 ? ' · 待下载' : (s.ready?' · 齐全':` · 缺${s.miss.length}`);
-    return `<option value="${x.id}" ${x.id===groupId?'selected':''}>${esc(x.name)}${flag}${x.custom?' [自定义]':''}</option>`;
+    return `<option value="${x.id}" ${x.id===groupId?'selected':''}>${esc(x.name)}${flag}${x.custom?' [自定义]':''}${x.snapshot && !x.custom ? ' · 已存配置' : ''}</option>`;
   }).join('');
   const g = G(groupId);
   const rb = document.getElementById('groupRenameBtn'), db = document.getElementById('groupDelBtn');
@@ -832,9 +840,17 @@ function renderGroupSel(){
   const hb = document.getElementById('groupRestoreBtn');
   if(hb) hb.style.display = (Array.isArray(D?.hidden_groups) && D.hidden_groups.length) ? '' : 'none';
 }
+function switchGroup(id){
+  // 手动切换模型组：清掉上一组的临时模型改动，然后套用该组自己的保存快照（若有）
+  if(id === groupId) return;
+  groupId = id;
+  modelOverrides = {main:'',vae:'',clip:'',clip_vision:''};
+  disabledKeys.clear(); removedKeys.clear(); extraNames = [];
+  onGroupChange();
+}
 function applyGroupSnapshot(g){
-  // 自定义模型组：套用保存时的自由组合（覆盖 / 禁用 / 追加 / 配方）
-  if(!g || !g.custom || !g.snapshot) return;
+  // 模型组保存过的配置快照（内置组「保存到当前组」/ 自定义组）：套用覆盖 / 禁用 / 移除 / 追加 / 配方
+  if(!g || !g.snapshot) return;
   const sn = g.snapshot || {};
   const sel = document.getElementById('recipeSel');
   if(sn.recipe && sn.recipe !== recipeId && R(sn.recipe) && sel &&
@@ -868,31 +884,59 @@ function onGroupChange(){
   applyGroupSnapshot(selG);
   savePageState();
 }
-/* ---------- 自定义模型组：保存当前配置 / 改名 / 删除 ---------- */
-async function saveCurrentAsGroup(){
+/* ---------- 模型组：保存当前配置（存到当前组）/ 新增 / 改名 / 删除 ---------- */
+function currentConfigSnapshot(){
+  const overrides = {};
+  for(const k of ['main','vae','clip','clip_vision']) if(modelOverrides[k]) overrides[k] = modelOverrides[k];
+  return {category: cat, recipe: recipeId, overrides,
+          disabled: [...disabledKeys], removed: [...removedKeys], extra: extraNames.slice()};
+}
+async function saveCurrentConfig(){
+  // 保存到「当前选中的模型组」下（不新建）：内置组存到 group_configs.json，自定义组更新其 snapshot
+  const r = R(recipeId);
+  if(!r){ toast('当前没有可保存的配方'); return; }
+  const g = G(groupId);
+  if(!g){ toast('当前没有选中模型组'); return; }
+  const body = Object.assign(currentConfigSnapshot(), {target_id: g.id});
+  try{
+    toast('正在保存到模型组「' + g.name + '」…');
+    const res = await (await fetch('/api/groups/save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)})).json();
+    if(!res.ok){ toast(res.error || '保存失败'); return; }
+    D.groups = res.groups;
+    if(Array.isArray(res.hidden_groups)) D.hidden_groups = res.hidden_groups;
+    groupId = (res.group && res.group.id) || g.id;
+    renderGroupSel();
+    savePageState();
+    const n = body.disabled.length + body.removed.length + body.extra.length + Object.keys(body.overrides).length;
+    const nm = (res.group && res.group.name) || g.name;
+    toast('已保存到当前模型组「' + nm + '」' + (n ? '（含 ' + n + ' 项模型改动）' : '') + '，下次选中它自动套用');
+  }catch(e){ toast('保存失败：' + e.message); }
+}
+async function createNewGroup(){
+  // 新增模型组：先写名字，再用当前配置创建新组并选中
   const r = R(recipeId);
   if(!r){ toast('当前没有可保存的配方'); return; }
   const g0 = G(groupId);
   const def = ((g0 ? g0.name + ' · ' : '') + r.name).slice(0, 40);
-  const nm = prompt('保存为模型组 — 起个名字（会出现在「模型组」下拉里）：', def);
+  const nm = prompt('新增模型组 — 起个名字（会出现在「模型组」下拉里）：', def);
   if(nm == null) return;
   const name = nm.trim(); if(!name){ toast('名字不能为空'); return; }
-  const overrides = {};
-  for(const k of ['main','vae','clip','clip_vision']) if(modelOverrides[k]) overrides[k] = modelOverrides[k];
+  const body = Object.assign(currentConfigSnapshot(), {name});
   try{
-    toast('正在保存模型组…');
+    toast('正在新增模型组…');
     const res = await (await fetch('/api/groups/save',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name, category: cat, recipe: recipeId,
-        overrides, disabled: [...disabledKeys], removed: [...removedKeys], extra: extraNames})})).json();
-    if(!res.ok){ toast(res.error || '保存失败'); return; }
+      body:JSON.stringify(body)})).json();
+    if(!res.ok){ toast(res.error || '新增失败'); return; }
     D.groups = res.groups;
     if(Array.isArray(res.hidden_groups)) D.hidden_groups = res.hidden_groups;
     groupId = res.group.id;
     renderGroupSel();
+    applyGroupSnapshot(res.group);
+    renderGroupSel();
     savePageState();
-    const n = (res.group.snapshot?.disabled?.length||0) + (res.group.snapshot?.removed?.length||0) + (res.group.snapshot?.extra?.length||0) + Object.keys(overrides).length;
-    toast('已保存模型组「' + name + '」' + (n ? '（含 '+n+' 项模型改动）' : '') + '，可在「模型组」下拉里选择');
-  }catch(e){ toast('保存失败：' + e.message); }
+    toast('已新增模型组「' + name + '」，可在「模型组」下拉里选择');
+  }catch(e){ toast('新增失败：' + e.message); }
 }
 async function renameCurrentGroup(){
   const g = G(groupId); if(!g){ toast('当前没有选中模型组'); return; }
@@ -1227,17 +1271,17 @@ function renderFreeModels(){
       <div class="fhint">${sel?('当前覆盖为：'+esc(archLabel(sel.arch))+(compatibility(mainArch,sel.arch)?'':' · ⚠ 与主干架构不同')):''}</div>
     </div>`;
   }).join('');
-  // 全部已装 LoRA（点击叠加/取消）
-  const loras = (mods.loras||[]).filter(x=>x.name).map(it=>{
+  // 全部已装 LoRA（点击叠加/取消）；配方里已「移除」的 LoRA 不再显示在下方的 LoRA 网格里，
+  // 需要加回时到上方「已移除的模型」点「＋ 追加」
+  const loras = (mods.loras||[]).filter(x=>x.name).filter(it=>!(curMainKeys.includes('loras/'+it.name) && removedKeys.has('loras/'+it.name))).map(it=>{
     const key='loras/'+it.name, m=cm[key];
     const inRecipe = curMainKeys.includes(key), byPass = !!(m&&m.bypassable);
     const added = extraNames.includes(it.name);
-    const off = inRecipe && byPass && removedKeys.has(key);
     const mis = m && mainArch && !compatibility(mainArch, m.arch);
-    return `<button type="button" class="flora ${added?'on':''} ${off?'off':''}" title="${esc(it.name)}${inRecipe?'（配方自带，可在上方移除/恢复）':''}"
+    return `<button type="button" class="flora ${added?'on':''}" title="${esc(it.name)}${inRecipe?'（配方自带，可在上方移除/恢复）':''}"
         onclick="${inRecipe ? (byPass?`toggleRemove('${escJs(key)}')`:'') : `toggleFreeLora('${esc(it.name).replace(/'/g,"\\'")}')`}">
       <span>${inRecipe?'● ':'○ '}${esc(it.name.replace(/\.safetensors$/i,''))}</span>
-      ${inRecipe?`<i class="flora-tag">${off?'已移除':'配方自带'}</i>`:(mis?`<i class="flora-tag warn">架构不同</i>`:`<i class="flora-tag">${esc(archLabel(m?.arch||''))}</i>`)}
+      ${inRecipe?`<i class="flora-tag">配方自带</i>`:(mis?`<i class="flora-tag warn">架构不同</i>`:`<i class="flora-tag">${esc(archLabel(m?.arch||''))}</i>`)}
     </button>`;
   }).join('');
   const ovCount = Object.values(modelOverrides).filter(Boolean).length;
@@ -1245,10 +1289,10 @@ function renderFreeModels(){
     <div class="mtitle">全部模型 · 自由组合 <small>放开选择：主干 / VAE / 文本编码器 / CLIP Vision 任选已装模型，LoRA 任意叠加</small>
       ${ovCount?`<button type="button" class="ghost" onclick="resetFreeOverrides()" style="margin-left:auto">清除覆盖（${ovCount}）</button>`:''}</div>
     <div class="free-grid">${rows}</div>
-    <div class="mtitle" style="margin-top:12px">LoRA 叠加 <small>点击即加入/移除；配方自带 LoRA 点一下可从工作流移除/恢复</small>
+    <div class="mtitle" style="margin-top:12px">LoRA 叠加 <small>点击即加入/移除；配方自带 LoRA 点一下可从工作流移除</small>
       <span style="margin-left:auto;font-weight:400;font-size:11px;color:var(--tx3)">已叠加 ${extraNames.length} 个</span></div>
     <div class="flora-grid">${loras || '<span class="combo-tip">loras 目录里没有已安装的 LoRA</span>'}</div>
-    <div class="combo-tip">自由组合只影响随后「生成工作流 JSON」与「生成并运行」，不会改动原始模板文件。切换配方时会清空覆盖并回到新配方的默认模型。</div>
+    <div class="combo-tip">自由组合只影响随后「生成工作流 JSON」与「生成并运行」，不会改动原始模板文件。切换配方时会清空覆盖并回到新配方的默认模型。已从配方移除的 LoRA 不在此列表，可在上方「已移除的模型」里点「＋ 追加」放回。</div>
   </div>`;
 }
 
@@ -1688,6 +1732,7 @@ function pollBatch(){
           ? `<div class="outimgs">${allImgs.map(o=>`<div class="outitem">
               ${sqMedia(o.url,{kind:o.kind,name:o.name,title:o.name,meta:(G((batchInfo&&batchInfo.snap&&batchInfo.snap.group)||groupId)?.name||'')+' · '+o.name})}
               <a class="olink" href="${o.url}" target="_blank" title="${esc(o.name)}">${esc(o.name)}</a>
+              ${isRemoteComfy()?`<button type="button" class="odl" onclick="dlRemoteOutput({url:'${escJs(o.url)}',name:'${escJs(o.name||'')}',title:'${escJs(o.name||'')}'})" title="远程 ComfyUI 的输出：下载保存到本地（支持暂停/删除）">⬇ 下载到本地</button>`:''}
             </div>`).join('')}</div>`
           : '<div class="empty">执行完成，但没有返回图片/视频，请查看 ComfyUI 控制台。</div>';
         if(bad && info.errors.length) document.getElementById('resultBox').innerHTML +=
@@ -1938,6 +1983,7 @@ async function dlLoad(force){
     renderDLTasks();
     dlUpdateTabBadge();
     renderDLInstalled();
+    renderDLRemote();
     if(dlParsed && dlParsed.ok && !dlParsed.needs_pick) renderDLParsed(dlParsed);
     dlEnsurePoll();
     if(!dlRec) dlLoadRec(false);
@@ -2147,6 +2193,8 @@ function renderDLTasks(){
   const statusLabel = {queued:'排队中', downloading:'下载中', paused:'已暂停', done:'已完成', error:'出错', canceled:'已取消'};
   const rows = tasks.map(t => {
     const st = t.status;
+    const rk = t.kind === 'remote_image' || t.kind === 'remote_model';
+    const rkLabel = t.kind === 'remote_model' ? '远程模型' : (t.kind === 'remote_image' ? '远程图片' : '');
     const pct = st === 'done' ? 100 : (t.pct || 0);
     const up = ups.find(u => u.task_id === t.id);
     let upHtml = '';
@@ -2159,17 +2207,18 @@ function renderDLTasks(){
     const sz = st === 'done' ? esc(t.size_text || dlSize(t.size)) : (esc(dlSize(t.downloaded || 0)) + ' / ' + esc(t.size_text || '未知'));
     const acts = [];
     acts.push(`<button class="ghost" onclick="dlOpenDir({task_id:'${escAttr(t.id)}'})" title="在资源管理器打开该任务对应的下载目录">📂 打开目录</button>`);
-    acts.push(`<button class="ghost" onclick="dlCopyTask('${escAttr(t.id)}')" title="复制这个模型的下载直链">📋 复制链接</button>`);
+    if(!rk) acts.push(`<button class="ghost" onclick="dlCopyTask('${escAttr(t.id)}')" title="复制这个模型的下载直链">📋 复制链接</button>`);
     if(st === 'downloading' || st === 'queued') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','pause')">暂停</button>`);
     if(st === 'paused' || st === 'error' || st === 'canceled') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','resume')">${st === 'error' ? '重试 / 继续' : '继续'}</button>`);
     if(st === 'queued' || st === 'downloading' || st === 'paused') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','cancel')">取消</button>`);
-    if(st === 'done') acts.push(`<button class="ghost" onclick="dlUploadTask('${escAttr(t.id)}')">上传到远端</button>`);
-    if(st === 'done') acts.push(`<button class="ghost" style="color:var(--err)" onclick="dlDeleteTask('${escAttr(t.id)}')">删除文件</button>`);
+    if(st === 'done' && !rk) acts.push(`<button class="ghost" onclick="dlUploadTask('${escAttr(t.id)}')">上传到远端</button>`);
+    if(st === 'done') acts.push(`<button class="ghost" style="color:var(--err)" onclick="dlDeleteTask('${escAttr(t.id)}')">${rk ? '删除本地文件' : '删除文件'}</button>`);
     else acts.push(`<button class="ghost" style="color:var(--err)" onclick="dlDeleteTask('${escAttr(t.id)}')">删除</button>`);
     if(st === 'done') acts.push(`<button class="ghost" onclick="dlCtl('${escAttr(t.id)}','remove')">仅移除记录</button>`);
     return `<div class="dltask">
       <div class="dlhead">
-        <b title="${esc(t.filename)}">${esc(t.folder)}/${esc(t.filename)}</b>
+        <b title="${esc(t.filename)}">${rk ? esc(rkLabel) + ' / ' + esc(t.filename) : esc(t.folder) + '/' + esc(t.filename)}</b>
+        ${rk ? `<span class="pill info">${esc(rkLabel)}</span>` : ''}
         <span class="pill ${st === 'error' ? 'miss' : st === 'done' ? 'ok' : st === 'paused' ? 'warn' : 'info'}">${statusLabel[st] || st}</span>
         ${st === 'downloading' && t.speed ? `<span class="spd">↓ ${dlSize(t.speed)}/s</span>` : ''}
         <span class="sz">${sz}</span>
@@ -2317,6 +2366,64 @@ async function dlDeleteModel(folder, filename){
     try{ await loadBootstrap(false); }catch(e){}
   }catch(e){ toast('删除失败：' + e.message); }
 }
+function isRemoteComfy(){ return !!(D && D.is_local === false); }
+
+/* ---------- 远程 ComfyUI 资源下载（图片/视频/模型 → 本地，支持暂停/继续/删除） ---------- */
+async function dlRemoteOutput(o){
+  if(!isRemoteComfy()){ toast('当前连接的是本机 ComfyUI，文件已在本机，无需下载'); return; }
+  try{
+    const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kind:'output', url:(o&&o.url)||'', filename:(o&&o.name)||'', title:(o&&o.title)||''})})).json();
+    if(r.error){ toast(r.error); return; }
+    toast('已加入远程下载：' + ((r.task && r.task.filename) || '') + '（在「模型下载 → 下载任务」里可暂停/继续/删除）');
+    dlRefreshLight();
+  }catch(e){ toast('下载失败：' + e.message); }
+}
+async function dlRemoteModel(folder, name){
+  if(!isRemoteComfy()){ toast('当前连接的是本机 ComfyUI，模型已在本机，无需下载'); return; }
+  try{
+    const post = async (ow) => (await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kind:'model', folder, filename:name, overwrite:!!ow})})).json());
+    let r = await post(false);
+    if(r && r.exists){
+      if(!confirm('本地已有同名模型：' + folder + '/' + name + '\n\n要重新覆盖下载吗？')) return;
+      r = await post(true);
+    }
+    if(r.error){ toast(r.error); return; }
+    toast('已开始下载远端模型：' + name + '（在「下载任务」里可暂停/继续/删除）');
+    dlRefreshLight();
+  }catch(e){ toast('下载失败：' + e.message); }
+}
+function renderDLRemote(){
+  const card = document.getElementById('dlRemoteCard'); if(!card) return;
+  if(!isRemoteComfy()){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  const box = document.getElementById('dlRemoteBox'); if(!box) return;
+  const meta = document.getElementById('dlRemoteMeta');
+  const mods = (D && D.models) || {};
+  const groups = Object.keys(mods).filter(d => Array.isArray(mods[d]) && mods[d].length);
+  if(meta) meta.textContent = '当前连接：' + ((D && (D.comfy_url || D.comfy)) || '') + ' · 经 SSH/SFTP 下载到本地 models 目录';
+  if(!groups.length){
+    box.innerHTML = '<div class="combo-tip">还没有同步到远程模型列表，点右上角「⟳ 刷新列表」或顶栏「⟳ 同步模型」。</div>';
+    return;
+  }
+  const ssh = (DL && DL.config && DL.config.ssh) || {};
+  const sshTip = (ssh.host && ssh.user) ? '' : '<div class="alert" style="margin:0 0 8px">还没配置 SSH：请先在上方「项目位置 &amp; SSH 远端上传」填好 SSH 主机、用户名、密码/私钥和「远端 models 目录」并保存，否则无法下载远端模型。</div>';
+  box.innerHTML = sshTip + `<div class="combo-tip" style="margin:0 0 8px">远程 ComfyUI 的模型文件经 SSH/SFTP 下载到本机 models 目录；下载后可在上方「② 下载任务」里暂停、继续、取消或删除。</div>
+    <div class="dlgroups">` + groups.map(d => {
+      const rows = mods[d].map(it => {
+        const nm = (it && it.name) || it;
+        if(!nm) return '';
+        const local = dlInstalledHas(d, nm);
+        return `<div class="dlfile" data-folder="${esc(d)}" data-name="${esc(nm)}">
+          <div class="dlfile-top"><span class="dlfn" title="${esc(nm)}">${esc(nm)}</span>${local ? '<span class="pill ok">本地已有</span>' : ''}</div>
+          <div class="dlfile-acts"><button type="button" class="ghost" onclick="dlRemoteModel('${escJs(d)}','${escJs(nm)}')" title="通过 SSH 下载到本地 models/${esc(d)}">⬇ 下载到本地</button></div>
+        </div>`;
+      }).join('');
+      return `<div class="dlgroup"><div class="dlgroup-h"><b>${esc(d)}</b><span class="fhint">${mods[d].length} 个</span></div><div class="dlfiles">${rows}</div></div>`;
+    }).join('') + `</div>`;
+}
+
 function dlUpdateTabBadge(){
   const tb = document.getElementById('tab-dl'); if(!tb) return;
   const tasks = (DL && DL.tasks) || [], ups = (DL && DL.uploads) || [];
@@ -2823,7 +2930,7 @@ function viewHistory(){
         </select>
         <div class="hsub">${esc(r?.name||x.recipe||'')} · ${esc(x.time||'')}</div>
         <div class="hprompt" title="${esc(f.prompt||'')}">${esc(f.prompt||'（无提示词）')}</div>
-        <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button><button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
+        <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button>${isRemoteComfy() && ourl ? `<button title="远程 ComfyUI 的输出：下载保存到本地" onclick="event.stopPropagation();dlRemoteOutput({url:'${escJs(ourl)}',name:'${escJs(o.name||'')}'})">⬇ 下载</button>` : ''}<button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
       </div>`;
     }).join('')}</div>`:'<div class="empty">当前筛选下没有记录</div>'}
     <div class="hist-tip">拖动卡片可调整排序（顺序自动保存）· 在空白处按住鼠标拖出选框可批量多选 · 点左上角方框或 Ctrl/Shift+点击多选 · 悬浮图片放大，点击查看大图</div>
