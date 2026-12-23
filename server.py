@@ -2252,6 +2252,29 @@ def build_group_models(recipe, overrides, extra):
         if m: add(m["dir"], m["name"], "追加 LoRA")
     return models
 
+def auto_recipe_for_main(main_key, category=""):
+    """全新配置留空模板时：按主模型架构在当前分类下自动匹配一个配方模板"""
+    cm = combos()["models"]
+    m = cm.get(main_key) or {}
+    arch = m.get("arch") or ""
+    if not arch and main_key and "/" in main_key:
+        d, nm = main_key.split("/", 1); arch = model_arch(d, nm)
+    cands = []
+    for r in RECIPES:
+        if category and not (r.get("category") == category or category in (r.get("categories") or [])):
+            continue
+        keys = combos()["recipe_models"].get(r["id"], [])
+        mkeys = [cm[k] for k in keys if k in cm and cm[k].get("dir") in ("checkpoints", "diffusion_models", "unet")]
+        if not mkeys: continue
+        for mm in mkeys:
+            a2 = mm.get("arch") or ""
+            if arch and (a2 == arch or arch_compat(arch, a2) or arch_compat(a2, arch)):
+                cands.append(r); break
+    if not cands: return None
+    for r in cands:
+        if not r.get("i2i_from"): return r
+    return cands[0]
+
 def build_effective_models(recipe, overrides, extra):
     """按模板实际生效的模型链生成清单：模板模型按角色覆盖替换，再追加 LoRA（不含被排除的模板默认模型）"""
     cm = combos()["models"]
@@ -4115,9 +4138,13 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 self.send_json({"ok": True, "count": min(len(items), 300)}); return
             if path == "/api/groups/save":
-                recipe = str(body.get("recipe") or "")
+                recipe = str(body.get("recipe") or "").strip()
+                _fresh_req = bool(body.get("fresh"))
                 if not recipe or not next((r for r in RECIPES if r["id"] == recipe), None):
-                    self.send_json({"error": "当前没有选中的有效配方，无法保存模型组"}, 400); return
+                    if _fresh_req:
+                        recipe = ""  # 全新配置允许模板为空：按主模型自动匹配
+                    else:
+                        self.send_json({"error": "当前没有选中的有效配方，无法保存模型组"}, 400); return
                 ov = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
                 ov = {k: str(v) for k, v in ov.items() if k in ("main", "vae", "clip", "clip_vision") and v}
                 dis = [str(x) for x in (body.get("disabled") or []) if x]
@@ -4138,16 +4165,39 @@ class Handler(BaseHTTPRequestHandler):
                         seen_k.add(k); f_models.append([d, nm, role, ""])
                     if not f_models:
                         self.send_json({"error": "请至少选择一个模型（主模型必选）"}, 400); return
-                    recipe_models = combos()["recipe_models"].get(recipe, [])
-                    f_removed = [k for k in recipe_models if k not in seen_k]
-                    rec = next((r for r in RECIPES if r["id"] == recipe), None)
                     cat_ = str(body.get("category") or "").strip()
+                    auto_matched = False
+                    if not recipe:
+                        _auto = auto_recipe_for_main(ov.get("main") or "", cat_)
+                        if _auto:
+                            recipe = _auto["id"]; auto_matched = True
+                    recipe_models = combos()["recipe_models"].get(recipe, []) if recipe else []
+                    # 排除规则：模板默认的 LoRA / 检测模型等（未选中）一律排除；
+                    # 主模型被选定的主模型替换（旧主干排除）；VAE/编码器只有用户明确选了替代模型时才排除旧默认，否则沿用模板默认
+                    _allm = combos()["models"]
+                    f_removed = []
+                    for k in recipe_models:
+                        if k in seen_k: continue
+                        d0 = (_allm.get(k) or {}).get("dir") or (k.split("/", 1)[0] if "/" in k else "")
+                        if d0 in ("checkpoints", "diffusion_models", "unet"):
+                            if ov.get("main"): f_removed.append(k)
+                        elif d0 == "vae":
+                            if ov.get("vae"): f_removed.append(k)
+                        elif d0 in ("text_encoders", "clip"):
+                            if ov.get("clip"): f_removed.append(k)
+                        elif d0 == "clip_vision":
+                            if ov.get("clip_vision"): f_removed.append(k)
+                        else:
+                            f_removed.append(k)
+                    ext = [n for n in ext if ("loras/" + n) not in recipe_models]  # 模板链路里已有的 LoRA 不重复追加
+                    rec = next((r for r in RECIPES if r["id"] == recipe), None) if recipe else None
                     cats = [cat_] if cat_ else list((rec or {}).get("categories") or [(rec or {}).get("category") or "t2i"])
+                    tname = (rec["name"] if rec else "无模板（仅模型组合）")
                     g = {"id": "grp_custom_" + uuid.uuid4().hex[:8], "category": cats[0], "categories": cats,
                          "name": f_name, "tag": "全新配置", "accent": "green",
-                         "desc": "全新配置：基于「" + (rec["name"] if rec else recipe) + "」模板，只使用你选定的主模型 / VAE / 编码器 / LoRA，不继承任何旧配置的模型增删。",
+                         "desc": "全新配置：基于「" + tname + "」" + ("（按主模型自动匹配）" if auto_matched else "") + "，只使用你选定的主模型 / VAE / 编码器 / LoRA，不继承任何旧配置的模型增删。",
                          "models": f_models, "optional": [], "recipes": [recipe] if recipe else [],
-                         "custom": True, "fresh": True, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                         "custom": True, "fresh": True, "auto_recipe": auto_matched, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                          "snapshot": {"recipe": recipe, "overrides": ov, "disabled": [], "removed": f_removed,
                                       "extra": ext, "fresh": True}}
                     items = load_custom_groups(); items.append(g); save_custom_groups(items)

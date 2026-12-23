@@ -970,8 +970,10 @@ function openFreshModal(){
   const r = R(recipeId);
   const rs = (D.recipes || []).filter(x => x.category === cat || (x.categories || []).includes(cat));
   const selR = document.getElementById('freshRecipe');
-  selR.innerHTML = rs.map(x => `<option value="${esc(x.id)}" ${x.id === recipeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')
-    || (r ? `<option value="${esc(r.id)}">${esc(r.name)}</option>` : '');
+  // 模板可留空：留空时保存会按主模型架构自动匹配模板
+  selR.innerHTML = '<option value="">（留空：按主模型自动匹配模板）</option>' +
+    rs.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  selR.value = '';
   document.getElementById('freshName').value = '全新配置 · ' + ((r && r.name) || '').slice(0, 24);
   const cb = document.getElementById('freshOnlyCompat'); if(cb) cb.checked = true;
   renderFreshModal();
@@ -1003,9 +1005,10 @@ function renderFreshModal(){
   document.getElementById('freshMainHint').textContent = mainArch
     ? ('主模型架构：' + archLabel(mainArch) + ' · 下面只列出同架构或通用的可搭配模型（可取消勾选查看全部）')
     : '先选主模型，下面会按主模型架构筛选可搭配的 VAE / 文本编码器 / CLIP Vision / LoRA';
-  const rkeys = recipeModelKeys(rid);
+  const rkeys = rid ? recipeModelKeys(rid) : [];
   const rdir = k => (cm[k] || {}).dir || k.split('/')[0];
-  const hasRole = dirs => rkeys.some(k => dirs.includes(rdir(k)));
+  // 模板留空时不做模板限制：VAE / 文本编码器 / CLIP Vision / LoRA 全部可选（按主模型架构筛选）
+  const hasRole = dirs => !rid || rkeys.some(k => dirs.includes(rdir(k)));
   const onlyCompat = !!document.getElementById('freshOnlyCompat').checked;
   const compat = (m) => !mainArch || !m || compatibility(mainArch, m.arch);
   let html = '';
@@ -1049,18 +1052,18 @@ function renderFreshModal(){
   for(const [role, lb] of [['vae','VAE'], ['clip','文本编码器'], ['clip_vision','CLIP Vision']]) if(freshSel[role] && cm[freshSel[role]]) lines.push(lb + '：' + esc(cm[freshSel[role]].name));
   document.getElementById('freshSummary').innerHTML = '<b>本次全新配置只包含以下模型：</b><br>' + (lines.length ? lines.join('<br>') : '（尚未选择主模型）')
     + (freshSel.loras.size ? '<br>LoRA：' + [...freshSel.loras].map(esc).join('、') : '')
-    + '<br><span style="color:var(--tx3)">模板里自带但这里没选的模型会在生成时自动排除；旧配置里的禁用 / 移除 / 追加都不会带过来。</span>';
+    + (rid ? '<br><span style="color:var(--tx3)">模板里自带但这里没选的模型会在生成时自动排除；旧配置里的禁用 / 移除 / 追加都不会带过来。</span>'
+           : '<br><span style="color:var(--tx3)">模板留空：保存时会按主模型架构自动匹配一个工作流模板；只保留这里选中的模型，旧配置的模型增删不会带过来。</span>');
 }
 async function saveFreshConfig(){
-  const rid = document.getElementById('freshRecipe').value;
+  const rid = document.getElementById('freshRecipe').value || '';
   const mainKey = document.getElementById('freshMain').value;
-  if(!rid){ toast('请选择工作流模板'); return; }
   if(!mainKey || !CM()[mainKey]){ toast('请先选择主模型（主干底模）'); return; }
   const name = (document.getElementById('freshName').value || '').trim();
   if(!name){ toast('请填写配置名称'); return; }
-  const cm = CM(), rkeys = recipeModelKeys(rid);
+  const cm = CM(), rkeys = rid ? recipeModelKeys(rid) : [];
   const rdir = k => (cm[k] || {}).dir || k.split('/')[0];
-  const hasRole = dirs => rkeys.some(k => dirs.includes(rdir(k)));
+  const hasRole = dirs => !rid || rkeys.some(k => dirs.includes(rdir(k)));
   const overrides = { main: mainKey };
   if(hasRole(['vae']) && freshSel.vae) overrides.vae = freshSel.vae;
   if(hasRole(['text_encoders','clip']) && freshSel.clip) overrides.clip = freshSel.clip;
