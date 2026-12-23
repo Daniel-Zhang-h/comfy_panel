@@ -1193,27 +1193,139 @@ def scan_models():
 def model_exists(d, name):
     return os.path.isfile(os.path.join(dl_models_root(), d, name))
 
+_IMG_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+
+def _img_dir_files(base_dir, recursive=True, limit=300):
+    """扫描图片目录：返回 [(相对路径, mtime)]，按修改时间倒序（最近生成/修改的在前）"""
+    out = []
+    if not base_dir or not os.path.isdir(base_dir): return out
+    try:
+        if recursive:
+            for root, dirs, files in os.walk(base_dir):
+                dirs[:] = [d for d in dirs if not d.startswith(".") and not d.startswith("_")]
+                for f in files:
+                    if not f.lower().endswith(_IMG_EXTS): continue
+                    fp = os.path.join(root, f)
+                    try: mt = os.path.getmtime(fp)
+                    except OSError: mt = 0.0
+                    out.append((os.path.relpath(fp, base_dir).replace("\\", "/"), mt))
+        else:
+            for f in os.listdir(base_dir):
+                fp = os.path.join(base_dir, f)
+                if os.path.isfile(fp) and f.lower().endswith(_IMG_EXTS):
+                    try: mt = os.path.getmtime(fp)
+                    except OSError: mt = 0.0
+                    out.append((f, mt))
+    except Exception:
+        pass
+    out.sort(key=lambda x: (-x[1], x[0].lower()))
+    return out[:limit]
+
+def _history_output_images(limit=60):
+    """从生成记录里收集图片输出（远端 ComfyUI 没有列目录接口时，用最近生成的输出图作为 output 目录候选）"""
+    seen, out = set(), []
+    try:
+        hd = json.load(open(HISTORY_FILE, encoding="utf-8"))
+        items = hd.get("items") if isinstance(hd, dict) else hd
+        items = items if isinstance(items, list) else []
+    except Exception:
+        items = []
+    for it in items:
+        if not isinstance(it, dict): continue
+        for o in (it.get("outputs") or []):
+            if not isinstance(o, dict): continue
+            if o.get("kind") == "video": continue
+            nm = str(o.get("name") or "").replace("\\", "/")
+            url = str(o.get("url") or "")
+            if not url.startswith("/api/view"): continue   # 只收远端 ComfyUI 的输出（本机输出不在远端 output 目录里）
+            rel = nm
+            try:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+                fn = (q.get("filename") or [""])[0]
+                sub = (q.get("subfolder") or [""])[0]
+                if fn: rel = (sub + "/" + fn) if sub else fn
+            except Exception:
+                pass
+            if not rel or not rel.lower().endswith(_IMG_EXTS): continue
+            if rel in seen: continue
+            seen.add(rel); out.append(rel)
+            if len(out) >= limit: return out
+    return out
+
 def list_inputs():
+    """图片输入下拉候选：输入目录 input + 输出目录 output。
+    输出目录的文件带 ' [output]' 注解（如 'a.png [output]'）：ComfyUI 的 LoadImage 支持这种注解，
+    会直接从 output 目录读取，不用手动复制到 input。每项返回 {name, dir, value, url}。"""
     items = []
     if is_local_comfy():
-        if os.path.isdir(INPUT_DIR):
-            for f in sorted(os.listdir(INPUT_DIR)):
-                if f.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
-                    items.append({"name": f, "url": "/file/input/" + urllib.parse.quote(f)})
+        def qurl(kind, rel):
+            return "/file/" + kind + "/" + "/".join(urllib.parse.quote(s) for s in rel.split("/"))
+        ins = _img_dir_files(INPUT_DIR, recursive=True, limit=400)
+        ins.sort(key=lambda x: x[0].lower())
+        for rel, _mt in ins:
+            items.append({"name": rel, "dir": "input", "value": rel, "url": qurl("input", rel)})
+        for rel, _mt in _img_dir_files(OUTPUT_DIR, recursive=True, limit=300):
+            items.append({"name": rel, "dir": "output", "value": rel + " [output]", "url": qurl("output", rel)})
         return items
-    # 远程 ComfyUI：从接口的 LoadImage 下拉选项拿输入图列表
+    # 远程 ComfyUI：LoadImage 下拉选项（输入目录；新版也可能直接带 "[output]" 标注的输出文件）
     try:
         oi = comfy_get("/object_info/LoadImage", 8)
         opts = (((oi.get("LoadImage") or {}).get("input") or {}).get("required") or {}).get("image") or []
         names = opts[0] if opts and isinstance(opts[0], list) else []
+        seen_in, seen_out = set(), set()
+        def view_url(rel, typ):
+            seg = rel.split("/"); fn = seg[-1]; sub = "/".join(seg[:-1])
+            return "/api/view?" + urllib.parse.urlencode({"filename": fn, "subfolder": sub, "type": typ})
         for n in names:
             if not isinstance(n, str): continue
-            base = n.split(" [")[0]
-            if base.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
-                items.append({"name": base, "url": "/api/view?" + urllib.parse.urlencode({"filename": base, "type": "input"})})
+            if n.endswith(" [output]") and n[:-9].lower().endswith(_IMG_EXTS):
+                rel = n[:-9]
+                if rel in seen_out: continue
+                seen_out.add(rel)
+                items.append({"name": rel, "dir": "output", "value": n, "url": view_url(rel, "output")})
+            else:
+                base = n.split(" [")[0]
+                if not base.lower().endswith(_IMG_EXTS) or base in seen_in: continue
+                seen_in.add(base)
+                items.append({"name": base, "dir": "input", "value": base, "url": view_url(base, "input")})
+        # 远端 output 目录没有可用的列目录接口（/api/assets 默认关闭）→ 用生成记录里的输出图补充（最近的在前）
+        for rel in _history_output_images(60):
+            if rel in seen_out: continue
+            seen_out.add(rel)
+            items.append({"name": rel, "dir": "output", "value": rel + " [output]", "url": view_url(rel, "output")})
+        # 本机项目 output 目录的图片：远程模式下选中时会上传到远端 input 目录（/api/output_as_input）
+        for rel, _mt in _img_dir_files(OUTPUT_DIR, recursive=True, limit=300):
+            items.append({"name": rel, "dir": "local_output", "value": "localout::" + rel,
+                          "url": "/file/output/" + "/".join(urllib.parse.quote(s) for s in rel.split("/"))})
     except Exception:
         pass
     return items
+
+def output_as_input(body):
+    """从「本机项目 output 目录」选一张图作为输入图片：
+    本机 ComfyUI → 返回带 [output] 注解的文件名（LoadImage 直接读 output，不复制文件）；
+    远程 ComfyUI → 把这张图上传到远端 input 目录，返回上传后的文件名（纯文件名）。
+    返回 {ok, value, name, copied, url} 或 {ok:False, error}"""
+    rel = str((body or {}).get("rel") or "").replace("\\", "/").strip().lstrip("/")
+    if not rel or ".." in rel.split("/"):
+        return {"ok": False, "error": "文件名不合法"}
+    if not rel.lower().endswith(_IMG_EXTS):
+        return {"ok": False, "error": "不是图片文件"}
+    fp = safe_join(OUTPUT_DIR, rel)
+    if not fp or not os.path.isfile(fp):
+        return {"ok": False, "error": "本机 output 目录里找不到该图片：" + rel}
+    qrel = "/".join(urllib.parse.quote(s) for s in rel.split("/"))
+    if is_local_comfy():
+        return {"ok": True, "value": rel + " [output]", "name": rel, "copied": False,
+                "url": "/file/output/" + qrel}
+    base = os.path.basename(rel)
+    try:
+        data = open(fp, "rb").read()
+        upload_image_to_remote(base, data)
+    except Exception as ex:
+        return {"ok": False, "error": "上传到远端 ComfyUI 失败：" + str(ex)[:150]}
+    return {"ok": True, "value": base, "name": base, "copied": True,
+            "url": "/api/view?" + urllib.parse.urlencode({"filename": base, "type": "input"})}
 
 def build_api(wf):
     """把 ComfyUI 界面格式工作流转成 API prompt；返回 (api, node_key_index, warnings)"""
@@ -1821,8 +1933,9 @@ def convert_config_workflow(wf_id):
     return {"ok": True, "api": api, "warnings": warnings, "format": fmt, "title": title,
             "meta": meta, "node_count": len(api)}
 
-def import_config_workflows(files):
-    """导入别人分享的工作流 JSON 到 config 工作流目录（user/default/workflows）"""
+def import_config_workflows(files, want_remote_default=False):
+    """上传/导入别处复制来的工作流 JSON 到 config 工作流目录（user/default/workflows）。
+    连的是远程 ComfyUI 且要求 remote 时，同时写入远端 userdata workflows 目录（ComfyUI 工作流列表里也能看到）。"""
     dirs = wf_config_dirs()
     if not dirs:
         root = os.path.join(dl_project_root(), "user", "default", "workflows")
@@ -1831,9 +1944,17 @@ def import_config_workflows(files):
             return {"ok": False, "error": "无法创建工作流目录：" + str(ex)}
     target = dirs[0]
     saved, errors = [], []
+    remote_enabled = not is_local_comfy()
+    want_any_remote = any(isinstance(f, dict) and (f.get("remote") or want_remote_default) for f in (files or []))
+    remote_names = set()
+    if want_any_remote and remote_enabled:
+        try:
+            remote_names = set(_remote_userdata_wf_names())
+        except Exception:
+            remote_names = set()
     for f in files or []:
         if not isinstance(f, dict): continue
-        raw_name = str(f.get("name") or "导入的工作流.json").replace("\\", "/").split("/")[-1]
+        raw_name = str(f.get("name") or "上传的工作流.json").replace("\\", "/").split("/")[-1]
         content = f.get("content")
         if isinstance(content, (dict, list)):
             obj = content
@@ -1844,17 +1965,38 @@ def import_config_workflows(files):
         fmt = _wf_detect_format(obj)
         if not fmt:
             errors.append(raw_name + "：不是有效的 ComfyUI 工作流（缺 nodes 或 class_type）"); continue
+        want_remote = bool(f.get("remote") or want_remote_default) and remote_enabled
         name = safe_wf_filename(raw_name)
         stem, ext = os.path.splitext(name)
         cand = name; i = 2
-        while os.path.exists(os.path.join(target, cand)):
+        while os.path.exists(os.path.join(target, cand)) or (want_remote and cand in remote_names):
             cand = f"{stem}-{i}{ext}"; i += 1
         try:
             with open(os.path.join(target, cand), "w", encoding="utf-8") as fh:
                 json.dump(obj, fh, ensure_ascii=False, indent=2)
-            saved.append({"name": cand, "rel": cand, "format": fmt, "title": os.path.splitext(cand)[0]})
         except Exception as ex:
-            errors.append(raw_name + "：写入失败 " + str(ex)[:80])
+            errors.append(raw_name + "：写入失败 " + str(ex)[:80]); continue
+        ent = {"name": cand, "rel": cand, "format": fmt, "title": os.path.splitext(cand)[0],
+               "remote_saved": False, "remote_error": ""}
+        if want_remote:
+            try:
+                payload, ok = obj, True
+                if fmt == "api":
+                    unknown = [v.get("class_type") for v in obj.values()
+                               if isinstance(v, dict) and v.get("class_type") not in NODE_PORT_DEFS]
+                    if unknown:
+                        ok = False
+                        ent["remote_error"] = ("API 格式工作流含面板暂不支持的节点（" + "、".join(map(str, unknown[:4]))
+                                               + "），已仅保存到本地配置台，可直接运行或载入配置台")
+                    else:
+                        payload = api_to_ui_wf(obj)
+                if ok:
+                    save_workflow_to_remote(cand, payload)
+                    ent["remote_saved"] = True
+                    remote_names.add(cand)
+            except Exception as ex:
+                ent["remote_error"] = "同步到远端 workflows 失败：" + str(ex)[:120]
+        saved.append(ent)
     with _CONFIG_WF_LOCK:
         _CONFIG_WF_CACHE["ts"] = 0.0
     return {"ok": bool(saved), "saved": saved, "errors": errors, "dir": target}
@@ -6407,7 +6549,7 @@ class Handler(BaseHTTPRequestHandler):
                 files = body.get("files")
                 if not isinstance(files, list):
                     files = [{"name": body.get("filename"), "content": body.get("content")}] if body.get("content") else []
-                res = import_config_workflows(files)
+                res = import_config_workflows(files, want_remote_default=bool(body.get("remote")))
                 self.send_json(res, 200 if res.get("ok") else 400); return
             if path == "/api/user_workflows/delete":
                 res = delete_config_workflow(body.get("id"))
@@ -6566,6 +6708,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": True, "path": OUTPUT_DIR, "note": "记录对应的文件不在 output 中，已打开输出目录"}); return
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)}, 500); return
+            if path == "/api/output_as_input":
+                try:
+                    res = output_as_input(body)
+                    self.send_json(res, 200 if res.get("ok") else (404 if "找不到" in str(res.get("error")) else (400 if "不合法" in str(res.get("error")) or "不是图片" in str(res.get("error")) else 502)))
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500)
+                return
             if path == "/api/upload":
                 name = os.path.basename(body.get("filename", ""))
                 data = base64.b64decode(body.get("data", ""))

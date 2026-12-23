@@ -298,6 +298,10 @@ input[type=file]{display:none}
 .imgdd-item .mini img{width:100%;height:100%;object-fit:cover;display:block}
 .imgdd-item .itxt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .imgdd-item .ck{color:var(--pri);font-size:12px;flex:none}
+.imgdd-sec{font-size:10.5px;color:var(--tx3);font-weight:600;padding:6px 8px 3px;margin-top:2px;border-top:1px dashed var(--line);letter-spacing:.2px}
+.imgdd-sec:first-of-type{border-top:0;margin-top:0}
+.imgdd-foot{padding:6px 4px 2px;margin-top:2px;border-top:1px dashed var(--line)}
+.imgdd-foot .ghost{width:100%;font-size:11px;padding:3px 8px;color:var(--tx2)}
 /* 提示词库工具条 & 保存弹窗 */
 .ptools{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:10px}
 .ptools .fld{min-width:230px}
@@ -430,6 +434,11 @@ input[type=file]{display:none}
 .mywf-warn b{display:block;margin-bottom:2px}
 #mywfJsonView{background:#fbfcfe;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.55 Consolas,"Courier New",monospace;white-space:pre;overflow:auto;max-height:420px;margin:0}
 #mywfResult .alert{margin-top:0}
+.mywf-drop{border:1.5px dashed #b9c6e6;border-radius:9px;padding:12px 14px;background:#f7f9ff;display:flex;align-items:center;gap:10px;flex-wrap:wrap;transition:background .15s,border-color .15s}
+.mywf-drop.on{background:var(--pri-bg);border-color:var(--pri)}
+.mywf-drop span{font-size:12px;color:var(--tx2);word-break:break-all}
+.mywf-up-ok{font-size:11.5px;color:var(--ok);line-height:1.6}
+.mywf-up-bad{font-size:11.5px;color:var(--err);line-height:1.6}
 </style>
 </head>
 <body>
@@ -539,11 +548,10 @@ input[type=file]{display:none}
         <h3>① config 目录里的工作流 <small id="mywfMeta"></small>
           <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn sec" onclick="mywfLoad(true)">⟳ 重新读取</button>
-            <button type="button" class="btn pri" onclick="document.getElementById('mywfFile').click()">⬆ 导入 JSON 文件</button>
+            <button type="button" class="btn pri" onclick="openMywfUp()">⬆ 上传工作流</button>
             <button type="button" class="ghost" onclick="mywfOpenDir()" title="在资源管理器中打开 config 工作流目录">📂 打开目录</button>
           </span>
         </h3>
-        <input type="file" id="mywfFile" accept=".json,application/json" multiple style="display:none" onchange="mywfImportFiles(this.files)">
         <div class="note" id="mywfDirs" style="margin-top:0">加载中…</div>
         <div id="mywfList" style="margin-top:12px"><div class="combo-tip" style="padding:14px 0">正在读取工作流目录…</div></div>
       </div>
@@ -689,6 +697,30 @@ input[type=file]{display:none}
     <h3 id="pimTitle">提示词对应的出图 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 点图放大，右上角 × 删除单张</small></h3>
     <div id="pimGrid" class="pimgGrid"></div>
     <div class="mact"><button class="btn sec" onclick="closePromptImagesModal()">关闭</button></div>
+  </div>
+</div>
+<div id="mywfUpModal" class="modal" onclick="if(event.target===this)closeMywfUp()" ondragover="event.preventDefault()" ondrop="event.preventDefault()">
+  <div class="mbox" style="width:min(94vw,760px);max-height:90vh;overflow:auto">
+    <h3>⬆ 上传工作流 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 从别的地方复制过来的 ComfyUI 工作流 JSON（界面格式 / API 格式都行）</small></h3>
+    <div class="note" style="margin-top:0">支持两种方式：<b>① 选择 / 拖入本地 .json 文件</b>；<b>② 直接把复制到的工作流 JSON 文本粘贴到下面</b>。上传后保存到 config 工作流目录（user/default/workflows）并出现在「我的工作流」列表里，可直接「⤓ 载入到配置台」或运行。</div>
+    <div class="mtitle" style="margin-top:14px">① 选择 JSON 文件 <small>可多选；也可以把 .json 文件直接拖到框内</small></div>
+    <div id="mywfUpDrop" class="mywf-drop" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="mywfUpDrop(event)">
+      <button type="button" class="btn sec" onclick="document.getElementById('mywfUpFile').click()">选择文件…</button>
+      <span id="mywfUpFileInfo">未选择文件</span>
+      <input type="file" id="mywfUpFile" accept=".json,application/json" multiple style="display:none" onchange="mywfUpPickFiles(this.files)">
+    </div>
+    <div class="fld" style="margin-top:12px"><label>② 或粘贴工作流 JSON 文本 <span style="color:var(--tx3);font-weight:400">· 例如从聊天 / 网页 / 别处 Ctrl+C 复制过来的内容</span></label>
+      <textarea id="mywfUpText" style="min-height:130px" placeholder='在这里粘贴整段 JSON：{"nodes":[...],"links":[...],...}  或 API 格式 {"3":{"class_type":"KSampler","inputs":{...}}}' oninput="mywfUpTextInput()" spellcheck="false"></textarea>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="fld grow"><label>保存名称（可选，留空自动用文件名 / 默认名）</label><input id="mywfUpName" type="text" placeholder="例如：别人的文生图工作流.json" spellcheck="false"></div>
+      <label id="mywfUpRemoteRow" class="dlchk" style="display:none"><input type="checkbox" id="mywfUpRemote" checked> 同时上传到所连远程 ComfyUI 的 workflows 目录</label>
+    </div>
+    <div id="mywfUpPreview" class="combo-tip" style="min-height:20px;margin-top:8px"></div>
+    <div class="mact">
+      <button type="button" class="btn sec" onclick="closeMywfUp()">取消</button>
+      <button type="button" class="btn pri" id="mywfUpBtn" onclick="mywfUpSubmit()">⬆ 上传并添加</button>
+    </div>
   </div>
 </div>
 <div id="toast" class="toast"></div>
@@ -1789,14 +1821,28 @@ function imageRow(r,d,f){
   const keys = ['image','ref_image','start_image','end_image'].filter(k=>f[k]);
   const labels = {image:'输入图片',ref_image:'参考图',start_image:'首帧图',end_image:'尾帧图'};
   return `<div class="imgpick">${keys.map(k=>{
-    const opts = (D.inputs||[]).map(x=>`<option value="${esc(x.name)}" ${d[k]===x.name?'selected':''}>${esc(x.name)}</option>`).join('');
-    const cur = d[k] && !(D.inputs||[]).some(x=>x.name===d[k]) ? `<option value="${esc(d[k])}" selected>${esc(d[k])} (示例)</option>` : '';
+    const items = D.inputs || [];
+    const valOf = x => x.value || x.name;
+    const inOpts = items.filter(x => (x.dir || 'input') === 'input').map(x => {
+      const v = valOf(x);
+      return `<option value="${esc(v)}" ${String(d[k])===v?'selected':''}>${esc(x.name)}</option>`;
+    }).join('');
+    const outOpts = items.filter(x => x.dir === 'output').map(x => {
+      const v = valOf(x);
+      return `<option value="${esc(v)}" ${String(d[k])===v?'selected':''}>output/${esc(x.name)}</option>`;
+    }).join('');
+    const locOpts = items.filter(x => x.dir === 'local_output').map(x => {
+      const v = valOf(x);
+      return `<option value="${esc(v)}" ${String(d[k])===v?'selected':''}>本机 output/${esc(x.name)}（自动上传为输入图）</option>`;
+    }).join('');
+    const known = new Set(items.map(valOf));
+    const cur = d[k] && !known.has(String(d[k])) ? `<option value="${esc(d[k])}" selected>${esc(String(d[k]).replace(/ \[output\]$/,''))} (示例)</option>` : '';
     return `<div class="ipick">
       <div class="iprev" id="prev_${k}">未选择</div>
       <div class="ibody"><div class="ilbl">${labels[k]}</div>
         <div class="iline">
           <div class="imgdd" id="dd_${k}">
-            <select id="f_${k}" class="imgsel-native" onchange="refreshInputPreview('${k}')"><option value="">— 请选择 —</option>${cur}${opts}</select>
+            <select id="f_${k}" class="imgsel-native" onchange="onInputSelChange('${k}')"><option value="">— 请选择 —</option>${cur}${inOpts?`<optgroup label="输入目录 input" data-dir="input">${inOpts}</optgroup>`:''}${outOpts?`<optgroup label="输出目录 output" data-dir="output">${outOpts}</optgroup>`:''}${locOpts?`<optgroup label="本机 output 目录" data-dir="local_output">${locOpts}</optgroup>`:''}</select>
             <button type="button" class="imgdd-btn" id="ddb_${k}" onclick="toggleImgDD('${k}',event)">
               <span class="imgdd-thumb" id="ddt_${k}">—</span>
               <span class="imgdd-name" id="ddn_${k}">— 请选择 —</span>
@@ -1810,20 +1856,66 @@ function imageRow(r,d,f){
       </div></div>`;
   }).join('')}</div>`;
 }
-function inputImgUrl(name){ return '/file/input/' + encodeURIComponent(name); }
+function inputImgUrl(name){
+  name = String(name == null ? '' : name);
+  const hit = (D?.inputs || []).find(x => (x.value || x.name) === name || x.name === name);
+  if(hit && hit.url) return hit.url;
+  const m = name.match(/^(.*) \[output\]$/);
+  if(m){
+    const rel = m[1];
+    if(isRemoteComfy()){
+      const seg = rel.split('/'); const fn = seg.pop();
+      return '/api/view?' + new URLSearchParams({filename: fn, subfolder: seg.join('/'), type: 'output'}).toString();
+    }
+    return '/file/output/' + rel.split('/').map(encodeURIComponent).join('/');
+  }
+  return '/file/input/' + encodeURIComponent(name);
+}
 function rebuildImgDD(key){
   const sel=document.getElementById('f_'+key), menu=document.getElementById('ddm_'+key);
   if(!sel||!menu) return;
   const cur=sel.value;
-  const known=new Set((D.inputs||[]).map(x=>x.name));
-  const list=(D.inputs||[]).map(x=>({name:x.name,url:inputImgUrl(x.name)}));
-  if(cur && !known.has(cur)) list.unshift({name:cur,url:inputImgUrl(cur)});
+  const all=(D.inputs||[]).map(x=>({name:x.value||x.name, label:x.name, dir:x.dir||'input', url:x.url||inputImgUrl(x.value||x.name)}));
+  const known=new Set(all.map(x=>x.name));
+  const list=all.slice();
+  if(cur && !known.has(cur)){
+    const isOut=/ \[output\]$/.test(cur);
+    list.unshift({name:cur, label:cur.replace(/ \[output\]$/,''), dir:isOut?'output':'input', url:inputImgUrl(cur)});
+  }
+  const itemHtml = x => {
+    const isOut = x.dir === 'output', isLoc = x.dir === 'local_output';
+    const label = isLoc ? ('本机 output/' + (x.label || x.name))
+      : (isOut ? ('output/' + (x.label || x.name).replace(/ \[output\]$/,'')) : (x.label || x.name));
+    const kind = isLoc ? '本机 output 目录图片（选用时自动上传为输入图）' : (isOut ? '输出目录图片' : '输入目录图片');
+    return `<div class="imgdd-item ${x.name===cur?'on':''}" data-name="${esc(x.name)}" onclick="pickImg('${key}',this.dataset.name)">
+      <span class="mini"><img src="${x.url}" loading="lazy" data-hsrc="${x.url}" data-htitle="${esc(label)}" data-hmeta="${kind} · ${esc(x.label || x.name)}" alt="" onerror="this.style.visibility='hidden'"></span>
+      <span class="itxt" title="${esc(label)}">${esc(label)}</span>${x.name===cur?'<span class="ck">✓</span>':''}</div>`;
+  };
+  const ins=list.filter(x=>x.dir==='input'), outs=list.filter(x=>x.dir==='output'), locs=list.filter(x=>x.dir==='local_output');
   let html = `<div class="imgdd-item ${cur===''?'on':''}" data-name="" onclick="pickImg('${key}','')">
     <span class="mini">—</span><span class="itxt">— 不选择 —</span>${cur===''?'<span class="ck">✓</span>':''}</div>`;
-  html += list.map(x=>`<div class="imgdd-item ${x.name===cur?'on':''}" data-name="${esc(x.name)}" onclick="pickImg('${key}',this.dataset.name)">
-    <span class="mini"><img src="${x.url}" loading="lazy" data-hsrc="${x.url}" data-htitle="${esc(x.name)}" data-hmeta="输入图片 · ${esc(x.name)}" alt="" onerror="this.style.visibility='hidden'"></span>
-    <span class="itxt" title="${esc(x.name)}">${esc(x.name)}</span>${x.name===cur?'<span class="ck">✓</span>':''}</div>`).join('');
+  if(ins.length) html += `<div class="imgdd-sec">输入目录 input（${ins.length}）</div>` + ins.map(itemHtml).join('');
+  if(outs.length) html += `<div class="imgdd-sec">输出目录 output（${outs.length} · 最近生成在前）</div>` + outs.map(itemHtml).join('');
+  if(locs.length) html += `<div class="imgdd-sec">本机 output 目录（${locs.length} · 远程运行时选中后自动上传为输入图）</div>` + locs.map(itemHtml).join('');
+  html += `<div class="imgdd-foot"><button type="button" class="ghost" onclick="pickOutputManual('${key}')" title="output 目录文件没列出来时，可手动填文件名（会在 ComfyUI 的 output 目录里查找）">✎ 手动填 output 文件名…</button></div>`;
   menu.innerHTML = html;
+}
+function pickOutputManual(key){
+  const v = prompt('输入 output 目录里的图片文件名（可带子目录，如 ComfyUI_00099_.png 或 短剧/首帧_00001_.png）：', '');
+  if(v === null) return;
+  const rel = String(v).trim().replace(/^output\//, '').replace(/ \[output\]$/, '').replace(/\\/g, '/');
+  if(!rel) return;
+  const val = rel + ' [output]';
+  const sel = document.getElementById('f_'+key);
+  if(sel){
+    if(![...sel.options].some(o => o.value === val)){
+      let og = sel.querySelector('optgroup[data-dir="output"]');
+      if(!og){ og = document.createElement('optgroup'); og.label = '输出目录 output'; og.dataset.dir = 'output'; sel.appendChild(og); }
+      const op = document.createElement('option'); op.value = val; op.textContent = 'output/' + rel; og.appendChild(op);
+    }
+    sel.value = val;
+  }
+  closeImgDDs(); hideHover(); refreshInputPreview(key);
 }
 function closeImgDDs(){ document.querySelectorAll('.imgdd-menu.open').forEach(m=>m.classList.remove('open')); document.querySelectorAll('.imgdd-btn.open').forEach(b=>b.classList.remove('open')); }
 function toggleImgDD(key,e){
@@ -1833,25 +1925,59 @@ function toggleImgDD(key,e){
   closeImgDDs(); hideHover();
   if(willOpen){ rebuildImgDD(key); menu.classList.add('open'); btn.classList.add('open'); }
 }
-function pickImg(key,name){
+function onInputSelChange(key){
   const sel=document.getElementById('f_'+key); if(!sel) return;
+  const v=sel.value;
+  if(typeof v==='string' && v.indexOf('localout::')===0){ pickImg(key, v); return; }
+  refreshInputPreview(key);
+}
+async function pickImg(key,name){
+  const sel=document.getElementById('f_'+key); if(!sel) return;
+  if(typeof name==='string' && name.indexOf('localout::')===0){
+    // 本机项目 output 目录里的图片：远程 ComfyUI 时先上传到其 input 目录，再用上传后的文件名
+    const rel=name.slice('localout::'.length);
+    closeImgDDs(); hideHover();
+    toast('正在把本机 output/' + rel + ' 上传为输入图…');
+    try{
+      const r=await (await fetch('/api/output_as_input',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rel})})).json();
+      if(!r || !r.ok){ toast('使用失败：' + ((r && r.error) || '未知错误')); refreshInputPreview(key); return; }
+      const val=r.value;
+      if(!(D.inputs||[]).some(x=>(x.value||x.name)===val)){
+        D.inputs = D.inputs || [];
+        D.inputs.unshift({name:r.name||val, dir:'input', value:val, url:r.url||inputImgUrl(val)});
+      }
+      if(![...sel.options].some(o=>o.value===val)){
+        let og = sel.querySelector('optgroup[data-dir="input"]');
+        if(!og){ og=document.createElement('optgroup'); og.label='输入目录 input'; og.dataset.dir='input'; sel.appendChild(og); }
+        const op=document.createElement('option'); op.value=val; op.textContent=(r.name||val); og.prepend(op);
+      }
+      sel.value = val;
+      refreshInputPreview(key);
+      toast(r.copied ? ('已把本机 output/' + rel + ' 上传到 ComfyUI 输入目录，作为「' + (r.name||val) + '」使用') : ('已选择 output/' + rel));
+    }catch(e){ toast('使用失败：' + e.message); refreshInputPreview(key); }
+    return;
+  }
   sel.value=name; closeImgDDs(); hideHover(); refreshInputPreview(key);
 }
 function refreshInputPreview(key){
   const sel=document.getElementById('f_'+key), box=document.getElementById('prev_'+key), dim=document.getElementById('dim_'+key);
   if(!sel||!box) return;
   const name=sel.value;
+  const isOut=/ \[output\]$/.test(name||'');
+  const showName=(name||'').replace(/ \[output\]$/,'');
+  const label=name?(isOut?('output/'+showName):showName):'';
+  const kindLabel=isOut?'输出目录图片':'输入图片';
   const ddn=document.getElementById('ddn_'+key), ddt=document.getElementById('ddt_'+key);
-  if(ddn) ddn.textContent = name || '— 请选择 —';
+  if(ddn) ddn.textContent = label || '— 请选择 —';
   if(ddt) ddt.innerHTML = name ? `<img src="${inputImgUrl(name)}" alt="" onerror="this.parentNode.textContent='?'">` : '—';
   if(!name){ box.innerHTML='<span>未选择</span>'; if(dim)dim.textContent=''; return; }
   const url=inputImgUrl(name);
-  box.innerHTML=`<img class="preview-img" src="${url}" data-src="${url}" data-title="${esc(name)}" data-meta="输入图片 · ${esc(name)}" alt="输入预览" onerror="this.parentNode.innerHTML='<span>图片不存在</span>'">`;
+  box.innerHTML=`<img class="preview-img" src="${url}" data-src="${url}" data-title="${esc(label)}" data-meta="${kindLabel} · ${esc(showName)}" alt="输入预览" onerror="this.parentNode.innerHTML='<span>图片不存在</span>'">`;
   if(dim){
     dim.textContent='读取尺寸…';
     const probe=new Image();
-    probe.onload=()=>{ dim.textContent = probe.naturalWidth+'×'+probe.naturalHeight+' · '+name; };
-    probe.onerror=()=>{ dim.textContent = name+'（文件缺失）'; };
+    probe.onload=()=>{ dim.textContent = probe.naturalWidth+'×'+probe.naturalHeight+' · '+label; };
+    probe.onerror=()=>{ dim.textContent = label+'（文件缺失）'; };
     probe.src=url;
   }
 }
@@ -2405,13 +2531,13 @@ function renderMyWf(){
     let h = ds.length
       ? '读取目录：' + ds.map(d => `<code style="font-size:11px">${esc(d)}</code>`).join(' 、 ')
       : '没有找到 config 工作流目录（ComfyUI 项目位置/user/default/workflows）';
-    h += '<br>别人分享的 JSON 工作流：点右上角「⬆ 导入 JSON 文件」，或直接复制到上面的目录后点「⟳ 重新读取」；界面格式（有 nodes）和 API 格式（class_type）都能识别并运行。<b>点卡片上的「⤓ 载入到配置台」</b>会把工作流映射成模型组 + 配置表单，跳到「配置与运行」里，缺失的模型可直接点「⬇ 下载」补充。';
+    h += '<br>别人分享的 JSON 工作流：点右上角「⬆ 上传工作流」（选 .json 文件，或把复制到的工作流 JSON 文本直接粘贴进去），或直接复制到上面的目录后点「⟳ 重新读取」；界面格式（有 nodes）和 API 格式（class_type）都能识别并运行。<b>点卡片上的「⤓ 载入到配置台」</b>会把工作流映射成模型组 + 配置表单，跳到「配置与运行」里，缺失的模型可直接点「⬇ 下载」补充。';
     if(MYWF && MYWF.remote) h += '<br>当前连接的是远程 ComfyUI：同时读取了远端 workflows 目录（标「远端」的条目）。';
     if(MYWF && MYWF.errors && MYWF.errors.length) h += `<br><span style="color:#a04a4a">有 ${MYWF.errors.length} 个文件无法识别：${esc(MYWF.errors.slice(0, 3).join('；'))}</span>`;
     dirsEl.innerHTML = h;
   }
   if(!ws.length){
-    el.innerHTML = '<div class="empty">目录里还没有可读取的 JSON 工作流。点「⬆ 导入 JSON 文件」选择别人分享的工作流 JSON，或复制文件到上面的目录后点「⟳ 重新读取」。</div>';
+    el.innerHTML = '<div class="empty">目录里还没有可读取的 JSON 工作流。点「⬆ 上传工作流」选择别人分享的 .json 文件或粘贴工作流 JSON 文本，或复制文件到上面的目录后点「⟳ 重新读取」。</div>';
     return;
   }
   el.innerHTML = `<div class="mywf-grid">${ws.map(w => {
@@ -2639,25 +2765,142 @@ async function mywfDelete(id){
     mywfLoad(true);
   }catch(e){ toast('删除失败：' + e.message); }
 }
-async function mywfImportFiles(files){
+/* ---------- 上传工作流弹窗：选择/拖入 JSON 文件，或直接粘贴工作流 JSON 文本 ---------- */
+let mywfUpFiles = [];   // [{name, content}] 已选择的本地文件
+
+function openMywfUp(){
+  mywfUpFiles = [];
+  const t = document.getElementById('mywfUpText'); if(t) t.value = '';
+  const n = document.getElementById('mywfUpName'); if(n) n.value = '';
+  const fi = document.getElementById('mywfUpFileInfo'); if(fi) fi.textContent = '未选择文件';
+  const f = document.getElementById('mywfUpFile'); if(f) f.value = '';
+  const pv = document.getElementById('mywfUpPreview'); if(pv) pv.innerHTML = '';
+  const rr = document.getElementById('mywfUpRemoteRow');
+  if(rr) rr.style.display = (D && D.is_local === false) ? '' : 'none';
+  const rc = document.getElementById('mywfUpRemote'); if(rc) rc.checked = true;
+  const m = document.getElementById('mywfUpModal'); if(m) m.style.display = 'flex';
+  setTimeout(()=>{ const ta = document.getElementById('mywfUpText'); if(ta) ta.focus(); }, 60);
+}
+function closeMywfUp(){
+  const m = document.getElementById('mywfUpModal'); if(m) m.style.display = 'none';
+}
+async function mywfUpPickFiles(files){
   const arr = [...(files || [])];
   if(!arr.length) return;
-  const payload = [];
+  const added = [];
   for(const f of arr){
-    try{ payload.push({name: f.name, content: await f.text()}); }
+    try{ added.push({name: f.name, content: await f.text()}); }
     catch(e){ toast('读取 ' + f.name + ' 失败：' + e.message); }
   }
-  const inp = document.getElementById('mywfFile'); if(inp) inp.value = '';
-  if(!payload.length) return;
+  mywfUpFiles = added;
+  const fi = document.getElementById('mywfUpFileInfo');
+  if(fi) fi.textContent = added.length ? ('已选择：' + added.map(x => x.name).join('、')) : '未选择文件';
+  const n = document.getElementById('mywfUpName');
+  if(n && !n.value.trim() && added.length === 1) n.value = added[0].name;
+  const t = document.getElementById('mywfUpText'); if(t && added.length) t.value = '';
+  mywfUpPreview();
+}
+function mywfUpDrop(ev){
+  ev.preventDefault(); ev.stopPropagation();
+  const el = document.getElementById('mywfUpDrop'); if(el) el.classList.remove('on');
+  const dt = ev.dataTransfer || {};
+  const files = dt.files;
+  if(files && files.length){ mywfUpPickFiles(files); return false; }
   try{
-    const r = await (await fetch('/api/user_workflows/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({files: payload})})).json();
-    if(r && r.saved && r.saved.length){
-      toast('已导入 ' + r.saved.length + ' 个工作流：' + r.saved.map(s => s.name).join('、').slice(0, 100));
-      mywfLoad(true);
-    } else {
-      toast('导入失败：' + ((r && r.error) || (r && r.errors && r.errors[0]) || '不是有效的 ComfyUI 工作流 JSON'));
+    const txt = dt.getData('text');
+    if(txt && txt.trim()){ const ta = document.getElementById('mywfUpText'); if(ta){ ta.value = txt; mywfUpTextInput(); } }
+  }catch(e){}
+  return false;
+}
+function mywfUpTextInput(){
+  const ta = document.getElementById('mywfUpText');
+  if(ta && ta.value.trim() && mywfUpFiles.length){
+    mywfUpFiles = [];
+    const f = document.getElementById('mywfUpFile'); if(f) f.value = '';
+    const fi = document.getElementById('mywfUpFileInfo'); if(fi) fi.textContent = '未选择文件';
+  }
+  mywfUpPreview();
+}
+function mywfUpFmtOf(obj){
+  if(obj && typeof obj === 'object' && !Array.isArray(obj)){
+    if(Array.isArray(obj.nodes)) return 'ui';
+    const vals = Object.values(obj).filter(v => v && typeof v === 'object');
+    if(vals.length && vals.every(v => 'class_type' in v)) return 'api';
+  }
+  return '';
+}
+function mywfUpParse(){
+  const text = (document.getElementById('mywfUpText')?.value || '').trim();
+  const customName = (document.getElementById('mywfUpName')?.value || '').trim();
+  const items = [];
+  if(mywfUpFiles.length){
+    for(const f of mywfUpFiles){
+      let obj = null;
+      try{ obj = JSON.parse(f.content); }
+      catch(e){ items.push({name: f.name, error: 'JSON 解析失败：' + e.message}); continue; }
+      const nm = (mywfUpFiles.length === 1 && customName) ? customName : f.name;
+      items.push({name: nm, obj});
     }
-  }catch(e){ toast('导入失败：' + e.message); }
+    return items;
+  }
+  if(text){
+    let obj = null;
+    try{ obj = JSON.parse(text); }
+    catch(e){ return [{name: customName || '上传的工作流.json', error: 'JSON 解析失败：' + e.message}]; }
+    let nm = customName || '上传的工作流.json';
+    if(!/\.json$/i.test(nm)) nm += '.json';
+    items.push({name: nm, obj});
+  }
+  return items;
+}
+function mywfUpPreview(){
+  const pv = document.getElementById('mywfUpPreview'); if(!pv) return;
+  const items = mywfUpParse();
+  if(!items.length){ pv.innerHTML = ''; return; }
+  pv.innerHTML = items.map(it => {
+    if(it.error) return `<div class="mywf-up-bad">✗ ${esc(it.name)}：${esc(it.error)}</div>`;
+    const f = mywfUpFmtOf(it.obj);
+    if(!f) return `<div class="mywf-up-bad">✗ ${esc(it.name)}：不是 ComfyUI 工作流 JSON（缺少 nodes 或 class_type）</div>`;
+    const n = f === 'ui' ? (it.obj.nodes || []).length : Object.keys(it.obj).length;
+    const kind = f === 'ui' ? '界面格式（可在 ComfyUI 打开）' : 'API 格式（可直接运行）';
+    return `<div class="mywf-up-ok">✓ ${esc(it.name)}：${kind} · ${n} 个节点，将保存到 config 工作流目录</div>`;
+  }).join('');
+}
+async function mywfUpSubmit(){
+  const pv = document.getElementById('mywfUpPreview');
+  const items = mywfUpParse();
+  if(!items.length){ toast('请先选择 JSON 文件，或把工作流 JSON 粘贴到文本框'); return; }
+  const bad = items.find(it => it.error || !mywfUpFmtOf(it.obj));
+  if(bad){
+    const msg = bad.error || '不是 ComfyUI 工作流 JSON（缺少 nodes 或 class_type）';
+    if(pv) pv.innerHTML = `<div class="mywf-up-bad">✗ ${esc(bad.name)}：${esc(msg)}</div>`;
+    toast('不是有效的 ComfyUI 工作流 JSON');
+    return;
+  }
+  const rr = document.getElementById('mywfUpRemoteRow');
+  const rc = document.getElementById('mywfUpRemote');
+  const remote = !!(rr && rr.style.display !== 'none' && rc && rc.checked && D && D.is_local === false);
+  const btn = document.getElementById('mywfUpBtn'); if(btn) btn.disabled = true;
+  try{
+    const r = await (await fetch('/api/user_workflows/import', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({files: items.map(it => ({name: it.name, content: JSON.stringify(it.obj), remote})), remote})})).json();
+    if(r && r.saved && r.saved.length){
+      const remOk = r.saved.filter(s => s.remote_saved).length;
+      const remErr = r.saved.filter(s => s.remote_error);
+      let msg = '已上传 ' + r.saved.length + ' 个工作流：' + r.saved.map(s => s.name).join('、').slice(0, 80);
+      if(remOk) msg += '（已同步到远端 workflows）';
+      if(remErr.length) msg += '；' + String(remErr[0].remote_error || '同步远端失败').slice(0, 80);
+      if(r.errors && r.errors.length) msg += '；部分失败：' + r.errors[0];
+      toast(msg);
+      closeMywfUp();
+      await mywfLoad(true);
+    } else {
+      const msg = (r && (r.error || (r.errors && r.errors[0]))) || '上传失败';
+      if(pv) pv.innerHTML = `<div class="mywf-up-bad">✗ ${esc(msg)}</div>`;
+      toast('上传失败：' + msg);
+    }
+  }catch(e){ toast('上传失败：' + e.message); }
+  finally{ if(btn) btn.disabled = false; }
 }
 
 let DL = null, dlParsed = null, dlParsedBase = null, dlRec = null, dlPollTimer = null, dlHadActive = false;
