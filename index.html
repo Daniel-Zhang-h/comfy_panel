@@ -153,7 +153,7 @@ pre{background:#1e2433;color:#dfe6f5;border-radius:8px;padding:14px;overflow:aut
 .outitem .sqbox{border-radius:0}
 .outitem .olink{display:block;font-size:10.5px;padding:4px 7px;color:var(--tx2);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .outitem .olink:hover{color:var(--pri)}
-.outitem .odl{display:block;width:100%;border:0;border-top:1px solid var(--line);background:var(--soft);font-size:10.5px;padding:3px 7px;cursor:pointer;color:var(--tx2);text-align:left}
+.outitem .odl{display:block;width:100%;border:0;border-top:1px solid var(--line);background:var(--soft);font-size:10.5px;padding:3px 7px;cursor:pointer;color:var(--tx2);text-align:left;text-decoration:none;box-sizing:border-box}
 .outitem .odl:hover{color:var(--pri);background:var(--pri-bg)}
 /* 资产库 */
 .models-mini .card{padding:11px 13px;margin-bottom:10px}
@@ -220,8 +220,8 @@ pre{background:#1e2433;color:#dfe6f5;border-radius:8px;padding:14px;overflow:aut
 .hcard .hsub{font-size:10.5px;color:var(--tx3);padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hcard .hprompt{font-size:10.5px;color:var(--tx2);padding:3px;min-height:30px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .hcard .hacts{display:flex;gap:4px;padding:4px 2px 1px;border-top:1px solid var(--line);margin-top:3px}
-.hcard .hacts button{flex:1;border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:4px 2px;font-size:10.5px;color:var(--tx2)}
-.hcard .hacts button:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
+.hcard .hacts button,.hcard .hacts a{flex:1;border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:4px 2px;font-size:10.5px;color:var(--tx2);text-decoration:none;text-align:center;white-space:nowrap}
+.hcard .hacts button:hover,.hcard .hacts a:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
 .hcard .hacts button.del:hover{background:var(--err-bg);border-color:var(--err);color:var(--err)}
 #selRect{position:fixed;z-index:70;display:none;border:1px solid var(--pri);background:rgba(59,91,219,.13);pointer-events:none;border-radius:3px}
 .hist-tip{font-size:11px;color:var(--tx3);margin-top:10px}
@@ -584,6 +584,7 @@ input[type=file]{display:none}
     <video class="lbimg" id="lbVid" controls autoplay loop style="display:none"></video>
     <div class="lbbar">
       <div class="lbt"><div class="fn" id="lbName"></div><div class="meta" id="lbMeta"></div></div>
+      <button id="lbDl" onclick="downloadLbCurrent()" title="下载当前预览的图片/视频到本地">⬇ 下载</button>
       <button onclick="closeLB()">关闭 (Esc)</button>
     </div>
   </div>
@@ -1920,7 +1921,7 @@ function pollBatch(){
           ? `<div class="outimgs">${allImgs.map(o=>`<div class="outitem">
               ${sqMedia(o.url,{kind:o.kind,name:o.name,title:o.name,meta:(G((batchInfo&&batchInfo.snap&&batchInfo.snap.group)||groupId)?.name||'')+' · '+o.name})}
               <a class="olink" href="${o.url}" target="_blank" title="${esc(o.name)}">${esc(o.name)}</a>
-              ${isRemoteComfy()?`<button type="button" class="odl" onclick="dlRemoteOutput({url:'${escJs(o.url)}',name:'${escJs(o.name||'')}',title:'${escJs(o.name||'')}'})" title="远程 ComfyUI 的输出：下载保存到本地（支持暂停/删除）">⬇ 下载到本地</button>`:''}
+              ${o.url ? `<button type="button" class="odl" onclick="dlItemDownload('${escJs(o.url)}','${escJs(o.name||'')}')" title="下载这张图/视频到本地">⬇ 下载</button>` : ''}
             </div>`).join('')}</div>`
           : '<div class="empty">执行完成，但没有返回图片/视频，请查看 ComfyUI 控制台。</div>';
         if(bad && info.errors.length) document.getElementById('resultBox').innerHTML +=
@@ -2556,6 +2557,63 @@ async function dlDeleteModel(folder, filename){
 }
 function isRemoteComfy(){ return !!(D && D.is_local === false); }
 
+/* ---------- 统一下载入口：本地直接下载；远程走下载任务（可暂停/继续/删除） ---------- */
+async function downloadOne(url, name){
+  if(!url) return null;
+  if(isRemoteComfy()){
+    const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({kind:'output', url, filename:name||''})})).json();
+    if(r.error) throw new Error(r.error);
+    dlRefreshLight();
+    return r;
+  }
+  const a = document.createElement('a');
+  a.href = url;
+  if(name) a.setAttribute('download', name);
+  a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  return true;
+}
+async function dlItemDownload(url, name){
+  try{
+    if(isRemoteComfy()){
+      const r = await downloadOne(url, name);
+      if(r && r.reused) toast('该文件已在下载队列里：' + (r.task && r.task.filename || name || ''));
+      else toast('已开始下载到本地：' + ((r && r.task && r.task.filename) || name || '') + '（可在「模型下载 → 下载任务」暂停/继续/删除）');
+    } else {
+      await downloadOne(url, name);
+      toast('已开始下载：' + (name || ''));
+    }
+  }catch(e){ toast('下载失败：' + e.message); }
+}
+async function downloadHistSelected(){
+  if(!histSel.size){ toast('请先勾选要下载的记录'); return; }
+  const picked = getHistory().filter(x => histSel.has(x.id));
+  const outs = [];
+  for(const x of picked) for(const o of (x.outputs || [])) if(o && o.url) outs.push(o);
+  if(!outs.length){ toast('所选记录没有可下载的图片/视频'); return; }
+  if(isRemoteComfy()){
+    let ok = 0, bad = 0;
+    for(const o of outs){
+      try{
+        const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({kind:'output', url:o.url, filename:o.name||''})})).json();
+        if(r.error) bad++; else ok++;
+      }catch(e){ bad++; }
+    }
+    dlRefreshLight();
+    toast('已加入远程下载 ' + ok + ' 个文件' + (bad ? '（失败 ' + bad + ' 个）' : '') + '，可在「模型下载 → 下载任务」查看');
+    return;
+  }
+  // 本地：逐个触发浏览器下载（间隔 250ms，避免被浏览器合并/拦截）
+  let n = 0, bad = 0;
+  for(const o of outs){
+    try{ await downloadOne(o.url, o.name || ''); n++; }catch(e){ bad++; }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  toast('已开始下载 ' + n + ' 个文件' + (bad ? '（失败 ' + bad + ' 个）' : '') + '；若浏览器拦截多个下载请点击允许');
+}
+
 /* ---------- 远程 ComfyUI 资源下载（图片/视频/模型 → 本地，支持暂停/继续/删除） ---------- */
 async function dlRemoteOutput(o){
   if(!isRemoteComfy()){ toast('当前连接的是本机 ComfyUI，文件已在本机，无需下载'); return; }
@@ -3043,6 +3101,7 @@ function updateHistSelUI(){
     b.classList.toggle('on',histSel.size>0);
     const sp=b.querySelector('span'); if(sp) sp.innerHTML='已选 <b>'+histSel.size+'</b> 项';
     const dl=b.querySelector('button.danger'); if(dl) dl.textContent='删除所选 ('+histSel.size+')';
+    const dls=b.querySelector('button.dlsel'); if(dls) dls.textContent='⬇ 下载所选 ('+histSel.size+')';
   }
 }
 function clearHistSel(){ histSel.clear(); updateHistSelUI(); }
@@ -3094,6 +3153,7 @@ function viewHistory(){
     </div>
     <div class="hbulk ${histSel.size?'on':''}" id="hbulk"><span>已选 <b>${histSel.size}</b> 项</span>
       <button class="ghost" onclick="clearHistSel()">取消选择</button>
+      <button class="ghost dlsel" onclick="downloadHistSelected()" title="下载所有已勾选记录对应的图片/视频">⬇ 下载所选 (${histSel.size})</button>
       <button class="danger" onclick="delHistSelected()">删除所选 (${histSel.size})</button>
     </div>
     ${arr.length?`<div class="hgrid" id="hgrid">${arr.map(x=>{
@@ -3118,7 +3178,7 @@ function viewHistory(){
         </select>
         <div class="hsub">${esc(r?.name||x.recipe||'')} · ${esc(x.time||'')}</div>
         <div class="hprompt" title="${esc(f.prompt||'')}">${esc(f.prompt||'（无提示词）')}</div>
-        <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button>${isRemoteComfy() && ourl ? `<button title="远程 ComfyUI 的输出：下载保存到本地" onclick="event.stopPropagation();dlRemoteOutput({url:'${escJs(ourl)}',name:'${escJs(o.name||'')}'})">⬇ 下载</button>` : ''}<button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
+        <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button>${ourl ? `<button title="下载这张图/视频到本地" onclick="event.stopPropagation();dlItemDownload('${escJs(ourl)}','${escJs(o.name||'')}')">⬇ 下载</button>` : ''}<button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
       </div>`;
     }).join('')}</div>`:'<div class="empty">当前筛选下没有记录</div>'}
     <div class="hist-tip">拖动卡片可调整排序（顺序自动保存）· 在空白处按住鼠标拖出选框可批量多选 · 点左上角方框或 Ctrl/Shift+点击多选 · 悬浮图片放大，点击查看大图</div>
@@ -3251,6 +3311,11 @@ function moveHover(e){
   hb.style.left = x + 'px'; hb.style.top = y + 'px';
 }
 function hideHover(){ hb.style.display = 'none'; hbv.pause(); }
+let lbCur = null;   // 当前预览的资源 {url, name}
+function lbFileNameFromUrl(u){
+  try{ const x = new URL(u, location.href); const fn = x.searchParams.get('filename'); if(fn) return fn; return decodeURIComponent((x.pathname.split('/').pop() || '').split('?')[0]) || ''; }
+  catch(e){ return ''; }
+}
 function openLB(im){
   const isV = im.dataset.kind === 'video' || im.tagName === 'VIDEO';
   const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
@@ -3259,8 +3324,11 @@ function openLB(im){
   const src = im.dataset.src || im.currentSrc || im.src;
   if(isV){ if(lv.getAttribute('src') !== src) lv.src = src; lv.play().catch(()=>{}); }
   else li.src = src;
-  document.getElementById('lbName').textContent = im.dataset.title || '';
+  const title = im.dataset.title || '';
+  lbCur = { url: src, name: lbFileNameFromUrl(src) || title || (isV ? 'video.mp4' : 'image.png') };
+  document.getElementById('lbName').textContent = title;
   document.getElementById('lbMeta').textContent = im.dataset.meta || '';
+  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = src ? '' : 'none';
   document.getElementById('lightbox').style.display = 'flex';
   hideHover();
 }
@@ -3268,10 +3336,16 @@ function openLBUrl(url,title,meta){
   const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
   li.style.display = 'block'; lv.style.display = 'none';
   li.src = url;
+  lbCur = { url: url, name: lbFileNameFromUrl(url) || title || 'image.png' };
   document.getElementById('lbName').textContent = title || '';
   document.getElementById('lbMeta').textContent = meta || '';
+  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = url ? '' : 'none';
   document.getElementById('lightbox').style.display = 'flex';
   hideHover();
+}
+function downloadLbCurrent(){
+  if(!lbCur || !lbCur.url){ toast('没有可下载的内容'); return; }
+  dlItemDownload(lbCur.url, lbCur.name);
 }
 function closeLB(){
   document.getElementById('lightbox').style.display = 'none';
