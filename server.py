@@ -2731,9 +2731,14 @@ def dl_filename_from_url(url):
 
 def dl_result(url, filename, folder, tlabel, why, size, source, name, desc="", page="", extra=None, candidates=None):
     filename = re.sub(r'[\\/:*?"<>|]+', "_", filename or "")
+    mapped_from = ""
+    _nm, _frm = resolve_model_name(filename, folder)
+    if _frm:
+        mapped_from, filename = _frm, _nm
     dest = os.path.join(dl_models_root(), folder, filename)
     out = {
         "ok": True, "url": url, "filename": filename, "folder": folder,
+        "mapped_from": mapped_from,
         "folder_label": DL_FOLDER_LABELS.get(folder, folder),
         "type": tlabel, "dir_key": folder, "why": why,
         "size": size, "size_text": dl_human(size),
@@ -2751,9 +2756,16 @@ def dl_result(url, filename, folder, tlabel, why, size, source, name, desc="", p
 
 
 def dl_candidate(filename, path, size, folder, tlabel, why, url, desc=""):
-    return {"filename": filename, "path": path, "size": size, "size_text": dl_human(size),
-            "folder": folder, "folder_label": DL_FOLDER_LABELS.get(folder, folder),
-            "type": tlabel, "why": why, "url": url, "desc": desc}
+    mapped_from = ""
+    _nm, _frm = resolve_model_name(filename, folder)
+    if _frm:
+        mapped_from, filename = _frm, _nm
+    out = {"filename": filename, "path": path, "size": size, "size_text": dl_human(size),
+           "folder": folder, "folder_label": DL_FOLDER_LABELS.get(folder, folder),
+           "type": tlabel, "why": why, "url": url, "desc": desc}
+    if mapped_from:
+        out["mapped_from"] = mapped_from
+    return out
 
 
 def dl_parse_url(raw_url):
@@ -3388,6 +3400,11 @@ def dl_start_task(body):
         return {"error": "保存文件名需要以模型扩展名结尾：" + " / ".join(MODEL_FILE_EXTS)}
     if folder not in DL_FOLDER_KEYS:
         return {"error": "目标目录不在允许列表中：" + folder}
+    # 模型名映射：英文来源名自动转成界面使用的中文文件名
+    mapped_from = ""
+    _nm, _frm = resolve_model_name(filename, folder)
+    if _frm:
+        mapped_from, filename = _frm, _nm
     if not tlabel:
         folder2, tlabel, why2 = dl_guess_type(filename, url=url)
         why = why or why2
@@ -3417,7 +3434,10 @@ def dl_start_task(body):
         pass
     dl_save_state()
     dl_ensure_worker()
-    return {"ok": True, "task": out}
+    res = {"ok": True, "task": out}
+    if mapped_from:
+        res["mapped_from"] = mapped_from
+    return res
 
 
 def dl_control_task(body):
@@ -3690,6 +3710,137 @@ DL_KNOWN_LINKS = {
     "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
     "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
 }
+
+
+# ---- 模型名映射：下载来源通常是英文原文件名，界面 / 工作流用的是中文文件名 ----
+MODEL_NAME_MAP_FILE = os.path.join(HERE, "model_name_map.json")
+DEFAULT_MODEL_NAME_MAP = {
+    "checkpoints/Illustrious-XL-v2.0.safetensors": "动漫通用底模-IllustriousXL_v2-SDXL.safetensors",
+    "checkpoints/3Guofeng3_v34.safetensors": "国风3_v34-国风水墨-SD1.5.safetensors",
+    "checkpoints/v1-5-pruned-emaonly-fp16.safetensors": "SD1.5通用底模-fp16.safetensors",
+    "checkpoints/v1-5-pruned-emaonly.safetensors": "SD1.5通用底模-fp16.safetensors",
+    "checkpoints/majicMIX realistic 麦橘写实_v2威力加强典藏版.safetensors": "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
+    "diffusion_models/z_image_turbo_int8_convrot.safetensors": "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
+    "diffusion_models/wan2.1-flf2v-14b-720p-Q3_K_S.gguf": "首尾帧模型-Wan2.1-14B-Q3.gguf",
+    "unet/Wan2.2-TI2V-5B-Q4_K_M.gguf": "图生视频主模型-Wan2.2-5B-Q4.gguf",
+    "text_encoders/umt5-xxl-encoder-Q4_K_M.gguf": "文本编码器-UMT5-XXL-Q4.gguf",
+    "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "文本编码器-Qwen3-4B-ZImage专用.safetensors",
+    "vae/wan2.2_vae.safetensors": "VAE-Wan2.2视频.safetensors",
+    "vae/wan_2.1_vae.safetensors": "VAE-Wan2.1视频.safetensors",
+    "vae/ae.safetensors": "VAE-ZImage-FLUX兼容.safetensors",
+    "loras/wan_2.2_B_anime_v01.safetensors": "Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors",
+    "loras/wan_2.2_B_anime_v01_000153000.safetensors": "Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors",
+}
+
+
+def load_name_map_overrides():
+    try:
+        d = json.load(open(MODEL_NAME_MAP_FILE, encoding="utf-8"))
+        raw = d.get("items") if isinstance(d, dict) else None
+        return {str(k): str(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+
+def load_name_map():
+    """生效中的映射（默认 + 用户覆盖；用户值为空字符串表示停用该条默认映射）"""
+    mp = dict(DEFAULT_MODEL_NAME_MAP)
+    for k, v in load_name_map_overrides().items():
+        if v: mp[k] = v
+        else: mp.pop(k, None)
+    return mp
+
+
+def save_name_map_overrides(ov):
+    tmp = MODEL_NAME_MAP_FILE + ".tmp"
+    json.dump({"items": ov}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, MODEL_NAME_MAP_FILE)
+
+
+def resolve_model_name(filename, folder):
+    """若 folder/filename 命中映射，返回 (目标文件名, 原文件名)；否则 (filename, '')"""
+    if not filename or folder not in DL_FOLDER_KEYS:
+        return filename, ""
+    mp = load_name_map()
+    key = folder + "/" + filename
+    if key in mp:
+        return mp[key], filename
+    low = key.lower()
+    for k, v in mp.items():
+        if k.lower() == low:
+            return v, filename
+    return filename, ""
+
+
+def name_map_payload():
+    return {"ok": True, "items": load_name_map(), "defaults": DEFAULT_MODEL_NAME_MAP,
+            "overrides": load_name_map_overrides(), "folders": list(DL_FOLDER_KEYS)}
+
+
+def dl_name_map_action(body):
+    act = str(body.get("action") or "list")
+    if act == "list":
+        return name_map_payload()
+    ov = load_name_map_overrides()
+    if act == "reset":
+        save_name_map_overrides({})
+        return name_map_payload()
+    folder = str(body.get("folder") or "").strip()
+    if act == "set":
+        src = str(body.get("source") or "").strip().replace("\\", "/")
+        if "/" in src:
+            f0, src = src.split("/", 1)
+            if not folder: folder = f0
+        target = _sanitize_model_basename(body.get("target") or "", src)
+        if folder not in DL_FOLDER_KEYS:
+            return {"error": "请选择模型目录"}
+        if not src or not target:
+            return {"error": "请填写来源文件名和目标文件名"}
+        if not target.lower().endswith(MODEL_FILE_EXTS):
+            return {"error": "目标文件名需要带模型扩展名（如 .safetensors / .gguf）"}
+        ov[folder + "/" + src] = target
+        save_name_map_overrides(ov)
+        return name_map_payload()
+    if act == "delete":
+        key = str(body.get("key") or "").strip()
+        if not key:
+            return {"error": "缺少要删除的映射"}
+        if key in DEFAULT_MODEL_NAME_MAP:
+            ov[key] = ""   # 停用默认映射
+        else:
+            ov.pop(key, None)
+        save_name_map_overrides(ov)
+        return name_map_payload()
+    return {"error": "未知操作：" + act}
+
+
+def dl_find_model_link(body):
+    """为缺失模型查找可用的下载链接（先按中文名查记录，再按映射反查英文原名）"""
+    folder = str(body.get("folder") or "").strip()
+    name = str(body.get("name") or "").strip().replace("\\", "/")
+    if folder not in DL_FOLDER_KEYS or not name:
+        return {"error": "参数不完整"}
+    links = load_model_links()
+    cand_keys = [folder + "/" + name]
+    for k, v in load_name_map().items():
+        if v == name and k.startswith(folder + "/"):
+            cand_keys.append(k)
+    url = ""
+    key_hit = ""
+    for k in cand_keys:
+        if links.get(k, {}).get("url"):
+            url = links[k]["url"]; key_hit = k; break
+    if not url:
+        # 下载任务历史里可能有同模型的 URL
+        try:
+            for t in (DL_TASKS or []):
+                if t.get("folder") == folder and (t.get("filename") == name or t.get("rel") == folder + "/" + name) and t.get("url"):
+                    url = t["url"]; break
+        except Exception:
+            pass
+    return {"ok": True, "folder": folder, "name": name, "url": url, "matched_key": key_hit,
+            "mapped_source": cand_keys[1:] if len(cand_keys) > 1 else [],
+            "installed": os.path.isfile(os.path.join(dl_models_root(), folder, name))}
 
 
 def load_model_links():
@@ -4483,6 +4634,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/set_link":
                 res = dl_set_link(body if isinstance(body, dict) else {})
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/name_map":
+                res = dl_name_map_action(body if isinstance(body, dict) else {})
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/dl/find_model":
+                res = dl_find_model_link(body if isinstance(body, dict) else {})
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/open_dir":
                 res = dl_open_dir(body if isinstance(body, dict) else {})

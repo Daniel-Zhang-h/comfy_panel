@@ -88,6 +88,9 @@ textarea{resize:vertical;line-height:1.6;min-height:92px}
 .mrow .mtoggle:hover{border-color:var(--pri);color:var(--pri)}
 .mrow .mtoggle.on{background:#fff1f1;border-color:#f3c4c6;color:#b02a2e}
 .mrow .mtoggle.dirbtn{padding:4px 6px;font-size:12px;line-height:1}
+.mrow .mtoggle.dlmiss{padding:4px 8px;font-size:12px;line-height:1;color:#1d6b3a;border-color:#9fd3b3;background:#effaf3}
+.mrow .mtoggle.dlmiss:hover{background:#dff5e6}
+.dlmissbtn{font-size:11px;padding:2px 8px;margin-left:6px}
 .mrow .mtoggle.del{padding:4px 6px;font-size:12px;line-height:1;color:var(--err)}
 .mrow .mtoggle.rm.on{background:#fff4e5;border-color:#f0d3a8;color:#a05a00}
 .removed-box{margin-top:10px;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;background:var(--soft);font-size:11.5px;color:var(--tx2)}
@@ -546,6 +549,7 @@ input[type=file]{display:none}
 
       <div class="card" id="dlParseCard">
         <h3>① 粘贴模型下载链接 <small>支持 HuggingFace 文件/仓库页、Civitai 模型页或下载链、任意模型直链</small></h3>
+        <div class="note" id="dlMissingHint" style="display:none;margin-bottom:8px"></div>
         <div class="dlparse">
           <input id="dlUrlInput" type="text" placeholder="https://huggingface.co/.../resolve/main/xxx.safetensors 或 https://civitai.com/models/12345?modelVersionId=67890" spellcheck="false" onkeydown="if(event.key==='Enter')dlParse()">
           <button class="btn pri" id="dlParseBtn" onclick="dlParse()">解析链接</button>
@@ -567,6 +571,19 @@ input[type=file]{display:none}
         <h3>已有模型<button class="btn sec" style="margin-left:auto" onclick="dlOpenDir({})" title="打开本地 models 下载根目录">📂 打开本地目录</button><button class="btn sec" onclick="dlLoad(true)">⟳ 刷新已装列表</button></h3>
         <div id="dlInstalledMeta" style="font-size:11px;color:var(--tx3);margin:-6px 0 10px;line-height:1.5;word-break:break-all"></div>
         <div id="dlInstalledBox"></div>
+      </div>
+
+      <div class="card" id="dlNameMapCard">
+        <h3>模型名映射（英文下载名 → 界面中文名） <small>下载文件名命中映射时，自动按界面/工作流使用的中文名保存</small>
+          <button class="btn sec" style="margin-left:auto" onclick="dlLoadNameMap(true)">⟳ 刷新</button></h3>
+        <div class="dlcfg" style="margin-bottom:8px">
+          <div class="fld" style="width:140px;flex:none"><label>模型目录</label><select id="nmFolder"></select></div>
+          <div class="fld grow"><label>下载来源文件名（英文原名）</label><input id="nmSource" placeholder="例如 Illustrious-XL-v2.0.safetensors" spellcheck="false"></div>
+          <div class="fld grow"><label>界面使用的文件名（中文名）</label><input id="nmTarget" placeholder="例如 动漫通用底模-IllustriousXL_v2-SDXL.safetensors" spellcheck="false"></div>
+          <div class="fld" style="flex:none"><label>&nbsp;</label><button class="btn pri" onclick="dlAddNameMap()">＋ 添加映射</button></div>
+        </div>
+        <div id="dlNameMapBox"><div class="combo-tip">加载中…</div></div>
+        <div class="combo-tip">映射保存在 comfy_panel/model_name_map.json；删除默认映射会停用它（可点「恢复默认映射」找回）。从缺失模型点「⬇ 下载」进入时会自动按这里的中文名保存。</div>
       </div>
 
       <div class="card" id="dlRemoteCard" style="display:none">
@@ -700,7 +717,7 @@ function setView(v, tab){
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
   if(v==='work' && recipeId) renderGroupInfo();
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
-  if(v==='dl') dlLoad(true);
+  if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
   syncQuickNav();
   savePageState();
@@ -1217,7 +1234,7 @@ function renderGroupInfo(){
   const ma = document.getElementById('missingAlert');
   if(s.miss.length){
     ma.innerHTML = `<div class="alert"><b>⚠ 本组还缺 ${s.miss.length} 个模型，下载安装后点右上角「刷新模型」即可解锁</b><ul>
-      ${s.miss.map(m=>`<li><span class="pill miss">缺</span> <b>${m[2]}</b> · <code>${esc(m[1])}</code><div class="hint">下载：${esc(m[3])}　→ 放入 <code>ComfyUI/models/${m[0]}</code></div></li>`).join('')}
+      ${s.miss.map(m=>`<li><span class="pill miss">缺</span> <b>${m[2]}</b> · <code>${esc(m[1])}</code> <button type="button" class="ghost dlmissbtn" onclick="dlDownloadMissing('${escAttr(m[0])}','${escAttr(m[1])}')">⬇ 下载补充</button><div class="hint">下载：${esc(m[3])}　→ 放入 <code>ComfyUI/models/${m[0]}</code></div></li>`).join('')}
       </ul></div>`;
   } else ma.innerHTML = `<div class="note">✓ 本组模型已全部就位${g.recipes.length?'，可以直接生成并运行':''}</div>`;
 }
@@ -1238,12 +1255,13 @@ function modelRow(m, bad, optional, inRecipe){
   const disBtn = `<button type="button" class="mtoggle ${off?'on':''}" onclick="toggleDisable('${escJs(key)}')" title="${off?'取消禁用（取消置灰）':'禁用（置灰）：只在界面上标记，不改动工作流'}">${off?'已禁用 ↺':'禁用'}</button>`;
   const rmBtn = `<button type="button" class="mtoggle rm ${rm?'on':''}" onclick="toggleRemove('${escJs(key)}')" title="${rm?'点击加回本次工作流':'从本次调用的工作流中去掉该模型（不删除文件）；LoRA/细节控/IPAdapter 等自动旁路，主干/VAE/编码器无法去掉时会提示'}">${rm?'↺ 恢复':'✕ 移除'}</button>`;
   const dirBtn = `<button type="button" class="mtoggle dirbtn" onclick="dlLocateModel('${escAttr(dir)}','${escAttr(name)}')" title="跳转到模型下载页并定位该模型">📂</button>`;
+  const dlBtn = bad ? `<button type="button" class="mtoggle dlmiss" onclick="dlDownloadMissing('${escAttr(dir)}','${escAttr(name)}')" title="下载补充这个缺失模型：有记录链接会自动填入，没有则粘贴下载链接并按映射保存为界面文件名">⬇ 下载</button>` : '';
   const note = rm ? `<span class="pill warn">已移除 · 不在本次工作流</span>` : (off ? `<span class="pill miss">已禁用（置灰）</span>` : (canBypass ? `<span class="pill info">可从工作流移除</span>` : ''));
   return `<div class="mrow ${bad?'bad':''} ${(off||rm)?'off':''}">${thumb}<div class="info">
     <div class="fn" title="${esc(name)}">${esc(name)}</div>
     <div class="sub">${st}<span>${role}</span>${info?`<span>${info.size}</span>`:''}<span>${dir}</span>${note}</div>
     ${bad?`<div class="hint">${esc(hint)}</div>`:''}
-  </div>${dirBtn}${disBtn}${rmBtn}</div>`;
+  </div>${dlBtn}${dirBtn}${disBtn}${rmBtn}</div>`;
 }
 
 /* 已移除的模型列表：点「＋ 添加」放回本次工作流 */
@@ -2211,6 +2229,62 @@ function dlInstalledHas(folder, filename){
   return !!(g && g.items.some(it => it.name === filename));
 }
 
+/* ---------- 模型名映射（英文下载名 → 界面中文名） ---------- */
+let dlNameMap = null;
+async function dlLoadNameMap(notify){
+  try{
+    const r = await (await fetch('/api/dl/name_map', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'list'})})).json();
+    if(!r || r.error){ if(notify) toast((r && r.error) || '加载映射失败'); return; }
+    dlNameMap = r;
+    const fsel = document.getElementById('nmFolder');
+    if(fsel && !fsel.options.length){
+      fsel.innerHTML = (r.folders || []).map(f => `<option value="${esc(f)}" ${f==='loras'?'selected':''}>${esc(f)}</option>`).join('');
+    }
+    renderDLNameMap();
+    if(notify) toast('映射表共 ' + Object.keys(r.items || {}).length + ' 条');
+  }catch(e){ if(notify) toast('加载映射失败：' + e.message); }
+}
+function renderDLNameMap(){
+  const box = document.getElementById('dlNameMapBox'); if(!box || !dlNameMap) return;
+  const items = dlNameMap.items || {};
+  const keys = Object.keys(items);
+  if(!keys.length){ box.innerHTML = '<div class="combo-tip">暂无映射</div>'; return; }
+  box.innerHTML = `<div class="dlpick">` + keys.map(k => {
+    const i = k.indexOf('/');
+    const f = i >= 0 ? k.slice(0, i) : '', src = i >= 0 ? k.slice(i + 1) : k;
+    return `<div class="dlpick-row">
+      <span class="pill info" style="flex:none">${esc(f)}</span>
+      <span class="fn" title="${esc(src)}">${esc(src)}</span>
+      <span style="color:var(--tx3);flex:none">→</span>
+      <span class="fn" title="${esc(items[k])}" style="color:var(--pri);font-weight:600">${esc(items[k])}</span>
+      <button type="button" class="ghost" style="font-size:11px;padding:3px 8px;flex:none" onclick="dlDelNameMap('${escJs(k)}')">删除</button>
+    </div>`;
+  }).join('') + `</div><button type="button" class="ghost" style="font-size:11px;margin-top:6px" onclick="dlResetNameMap()">恢复默认映射</button>`;
+}
+async function dlNameMapPost(payload){
+  try{
+    const r = await (await fetch('/api/dl/name_map', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})).json();
+    if(!r || r.error){ toast((r && r.error) || '保存映射失败'); return false; }
+    dlNameMap = r; renderDLNameMap(); return true;
+  }catch(e){ toast('保存映射失败：' + e.message); return false; }
+}
+async function dlAddNameMap(){
+  const folder = dlVal('nmFolder') || 'loras';
+  const src = dlVal('nmSource'), target = dlVal('nmTarget');
+  if(!src || !target){ toast('请填写来源文件名（英文）和目标文件名（中文）'); return; }
+  if(await dlNameMapPost({action:'set', folder, source:src, target})){
+    toast('已添加映射：' + src + ' → ' + target);
+    const a = document.getElementById('nmSource'), b = document.getElementById('nmTarget');
+    if(a) a.value = ''; if(b) b.value = '';
+  }
+}
+async function dlDelNameMap(key){
+  if(await dlNameMapPost({action:'delete', key})) toast('已删除映射：' + key);
+}
+async function dlResetNameMap(){
+  if(!confirm('恢复默认映射表？你手动添加 / 删除的映射会被清空。')) return;
+  if(await dlNameMapPost({action:'reset'})) toast('已恢复默认映射');
+}
 async function dlLoad(force){
   try{
     const s = await (await fetch('/api/dl/state' + (force ? '?t=' + Date.now() : ''))).json();
@@ -2221,6 +2295,7 @@ async function dlLoad(force){
     dlUpdateTabBadge();
     renderDLInstalled();
     renderDLRemote();
+    dlLoadNameMap(false);
     if(dlParsed && dlParsed.ok && !dlParsed.needs_pick) renderDLParsed(dlParsed);
     dlEnsurePoll();
     if(!dlRec) dlLoadRec(false);
@@ -2301,7 +2376,7 @@ function dlFolderOptions(sel){
 }
 function dlCandToParsed(c, base){
   return {
-    ok: true, url: c.url, filename: c.filename, folder: c.folder, type: c.type || '',
+    ok: true, url: c.url, filename: c.filename, folder: c.folder, type: c.type || '', mapped_from: c.mapped_from || '',
     why: c.why || base.repo || '', size: c.size || 0, size_text: c.size_text || '',
     source: base.source || 'huggingface', name: base.name || base.repo || c.filename,
     desc: c.desc || ((base.repo ? 'HuggingFace · ' + base.repo : '') + (c.path ? ' · ' + c.path : '')),
@@ -2309,16 +2384,54 @@ function dlCandToParsed(c, base){
     candidates: base.candidates || null,
   };
 }
+let dlMissingTarget = null;   // 从缺失模型点「下载」进入时的目标 {folder, name}
+function applyMissingTarget(r){
+  // 为缺失模型下载：不管链接解析出的名字是什么，都保存为界面/工作流使用的中文文件名
+  if(!r || !r.ok || r.needs_pick || !dlMissingTarget) return r;
+  const t = dlMissingTarget;
+  if(r.folder !== t.folder || r.filename !== t.name){
+    if(!r.mapped_from) r.mapped_from = r.filename;
+    r.folder = t.folder; r.filename = t.name;
+    r.dest_rel = t.folder + '/' + t.name;
+    r.exists = false;
+    const root = (DL && DL.config && DL.config.models_root) || r.models_root || '';
+    if(root) r.dest = root.replace(/[\\/]+$/, '') + '\\' + t.folder + '\\' + t.name;
+    r.why = (r.why ? r.why + ' · ' : '') + '为缺失模型「' + t.name + '」下载，按目标文件名保存';
+  }
+  dlMissingTarget = null;
+  return r;
+}
+async function dlDownloadMissing(folder, name){
+  dlMissingTarget = {folder, name};
+  setView('dl');
+  await dlLoad(true);
+  const hint = document.getElementById('dlMissingHint');
+  if(hint){ hint.style.display = ''; hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：查找下载链接中…`; }
+  try{
+    const r = await (await fetch('/api/dl/find_model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({folder,name})})).json();
+    const inp = document.getElementById('dlUrlInput');
+    if(r && r.url){
+      if(inp) inp.value = r.url;
+      if(hint) hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：已填入记录中的下载链接，解析后点「开始下载」即可（保存名会自动按映射改为界面中文名）`;
+      await dlParse();
+    } else {
+      if(inp){ inp.value = ''; inp.focus(); }
+      if(hint) hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：没有找到记录的下载链接，请把下载链接粘贴到下面再点「解析链接」，保存时会自动用「${esc(name)}」作为文件名`;
+      toast('没有「' + name + '」的下载链接，请粘贴链接解析');
+    }
+    const card = document.getElementById('dlParseCard'); if(card) card.scrollIntoView({behavior:'smooth', block:'center'});
+  }catch(e){ toast('查找下载链接失败：' + e.message); }
+}
 function dlPickCand(i){
   const list = (dlParsedBase && dlParsedBase.candidates) || (dlParsed && dlParsed.candidates) || [];
   const c = list[i]; if(!c) return;
-  dlParsed = dlCandToParsed(c, dlParsedBase || dlParsed || {});
+  dlParsed = applyMissingTarget(dlCandToParsed(c, dlParsedBase || dlParsed || {}));
   renderDLParsed(dlParsed);
 }
 function dlUsePick(i){
   const r = dlParsed; if(!r || !r.candidates) return;
   const c = r.candidates[i]; if(!c) return;
-  dlParsed = dlCandToParsed(c, r);
+  dlParsed = applyMissingTarget(dlCandToParsed(c, r));
   renderDLParsed(dlParsed);
 }
 
@@ -2330,10 +2443,12 @@ async function dlParse(){
   if(btn){ btn.disabled = true; btn.textContent = '解析中…'; }
   try{
     const r = await (await fetch('/api/dl/parse', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url: u})})).json();
+    if(r && r.ok && !r.needs_pick) applyMissingTarget(r);
     dlParsedBase = r;
     dlParsed = (r && r.ok && !r.needs_pick) ? r : null;
     renderDLParse(r);
     if(r.error) toast(r.error);
+    if(r && r.ok && r.mapped_from) toast('已按模型名映射改名：' + r.mapped_from + ' → ' + r.filename);
   }catch(e){ toast('解析失败：' + e.message); }
   finally{ if(btn){ btn.disabled = false; btn.textContent = '解析链接'; } }
 }
@@ -2376,7 +2491,7 @@ function renderDLParsed(r){
     candHtml = `<div class="dlcand"><span class="fhint">同版本共 ${cands.length} 个文件，点击切换：</span>${btn}</div>`;
   }
   box.innerHTML = `<div class="dlres">
-    <div class="dlres-title">${esc(r.filename)} <span class="pill ok">${esc(r.type || r.folder)}</span>${exists ? '<span class="pill warn">目标目录已有同名文件</span>' : ''}${r.source === 'civitai' && r.model_type ? `<span class="pill info">Civitai · ${esc(r.model_type)}</span>` : ''}</div>
+    <div class="dlres-title">${esc(r.filename)} <span class="pill ok">${esc(r.type || r.folder)}</span>${r.mapped_from ? `<span class="pill info" title="模型名映射：下载来源英文名 → 界面中文名">映射改名：${esc(r.mapped_from)} → ${esc(r.filename)}</span>` : ''}${exists ? '<span class="pill warn">目标目录已有同名文件</span>' : ''}${r.source === 'civitai' && r.model_type ? `<span class="pill info">Civitai · ${esc(r.model_type)}</span>` : ''}</div>
     <div class="dlres-meta">来源：${esc(dlSourceLabel(r.source))}${r.name ? ' · ' + esc(r.name) : ''} · 大小：${esc(r.size_text || '未知（开始下载后获取）')}${r.base_model ? ' · 底模：' + esc(r.base_model) : ''}</div>
     <div class="dlres-desc">${esc(r.desc || '')}${r.why ? '　识别依据：' + esc(r.why) : ''}</div>
     ${r.trigger_words && r.trigger_words.length ? `<div class="dlres-desc">触发词：${esc(r.trigger_words.join(', '))}</div>` : ''}
