@@ -457,6 +457,7 @@ input[type=file]{display:none}
             <div class="gbtnbar">
               <button type="button" class="btn sec" onclick="saveCurrentConfig()" title="把当前配置（配方、模型覆盖、禁用/移除、追加）保存到当前选中的模型组下，下次选中该组自动套用">＋ 保存当前配置</button>
               <button type="button" class="btn sec" onclick="createNewGroup()" title="用当前配置新增一个模型组（需要填写名字）">＋ 新增</button>
+              <button type="button" class="btn pri" onclick="openFreshModal()" title="从空白开始配置：先选主模型，再按主模型筛选可搭配的其他模型/LoRA，保存为全新模型组（不继承旧配置）">＋ 全新配置</button>
               <button type="button" class="btn sec" id="groupRenameBtn" onclick="renameCurrentGroup()" title="修改当前模型组的名字">✎ 改名</button>
               <button type="button" class="btn sec" id="groupDelBtn" onclick="deleteCurrentGroup()" title="删除当前模型组（自定义组直接移除；内置组从下拉隐藏，可随时恢复）">删除</button>
               <button type="button" class="btn sec" id="groupRestoreBtn" onclick="restoreHiddenGroups()" title="恢复被删除（隐藏）的内置模型组" style="display:none">↺ 恢复隐藏组</button>
@@ -612,6 +613,29 @@ input[type=file]{display:none}
   </div>
 </div>
 <div id="toast" class="toast"></div>
+<div id="freshModal" class="modal" onclick="if(event.target===this)closeFreshModal()">
+  <div class="mbox" style="width:min(94vw,780px);max-height:88vh;overflow:auto">
+    <h3>全新配置 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 从空白开始：选主模型 → 按主模型筛选可搭配的其他模型 → 保存为全新的模型组</small></h3>
+    <div class="row">
+      <div class="fld grow"><label>① 配置名称</label><input type="text" id="freshName" placeholder="例如：ZImage 古风 · 我的组合" spellcheck="false"></div>
+      <div class="fld grow"><label>② 工作流模板（配方）</label><select id="freshRecipe" onchange="renderFreshModal()"></select></div>
+    </div>
+    <div class="fld" style="margin-top:11px"><label>③ 主模型（主干底模）<span style="color:var(--err)"> *</span></label>
+      <select id="freshMain" onchange="renderFreshModal()"></select>
+      <div class="fhint" id="freshMainHint" style="font-size:11px;color:var(--tx3);margin-top:4px"></div>
+    </div>
+    <div class="mtitle" style="margin-top:14px">④ 可搭配的其他模型 <small>留空 = 跟随模板默认（若模板需要该角色，建议选上）</small>
+      <label style="margin-left:auto;font-weight:400;font-size:11px;display:inline-flex;align-items:center;gap:4px;color:var(--tx2)"><input type="checkbox" id="freshOnlyCompat" checked onchange="renderFreshModal()" style="width:auto"> 只显示与主模型兼容的</label></div>
+    <div id="freshOthers" class="free-grid"></div>
+    <div class="mtitle" style="margin-top:12px">⑤ LoRA（可选，可多选） <small id="freshLoraMeta"></small></div>
+    <div id="freshLoras" class="flora-grid"></div>
+    <div class="note" id="freshSummary" style="margin-top:12px"></div>
+    <div class="mact">
+      <button class="btn sec" onclick="closeFreshModal()">取消</button>
+      <button class="btn pri" onclick="saveFreshConfig()">保存为全新配置</button>
+    </div>
+  </div>
+</div>
 
 <script>
 let D = null, cat = 't2i', groupId = null, recipeId = null, lastAPI = null, lastUI = null, assetTab = 'samples', pollTimer = null, sampleIdx = 0;
@@ -831,7 +855,7 @@ function renderGroupSel(){
   document.getElementById('groupSel').innerHTML = gs.map(x=>{
     const s = groupState(x);
     const flag = x.recipes.length===0 ? ' · 待下载' : (s.ready?' · 齐全':` · 缺${s.miss.length}`);
-    return `<option value="${x.id}" ${x.id===groupId?'selected':''}>${esc(x.name)}${flag}${x.custom?' [自定义]':''}${x.snapshot && !x.custom ? ' · 已存配置' : ''}</option>`;
+    return `<option value="${x.id}" ${x.id===groupId?'selected':''}>${esc(x.name)}${flag}${x.custom ? ((x.fresh || (x.snapshot && x.snapshot.fresh)) ? ' [全新配置]' : ' [自定义]') : ''}${x.snapshot && !x.custom ? ' · 已存配置' : ''}</option>`;
   }).join('');
   const g = G(groupId);
   const rb = document.getElementById('groupRenameBtn'), db = document.getElementById('groupDelBtn');
@@ -937,6 +961,149 @@ async function createNewGroup(){
     savePageState();
     toast('已新增模型组「' + name + '」，可在「模型组」下拉里选择');
   }catch(e){ toast('新增失败：' + e.message); }
+}
+/* ---------- 全新配置：从空白开始，选主模型 → 按主模型筛选可搭配的其他模型 → 保存（不继承旧配置任何增删） ---------- */
+let freshSel = { loras: new Set(), vae: '', clip: '', clip_vision: '' };
+function openFreshModal(){
+  freshSel = { loras: new Set(), vae: '', clip: '', clip_vision: '' };
+  const r = R(recipeId);
+  const rs = (D.recipes || []).filter(x => x.category === cat || (x.categories || []).includes(cat));
+  const selR = document.getElementById('freshRecipe');
+  selR.innerHTML = rs.map(x => `<option value="${esc(x.id)}" ${x.id === recipeId ? 'selected' : ''}>${esc(x.name)}</option>`).join('')
+    || (r ? `<option value="${esc(r.id)}">${esc(r.name)}</option>` : '');
+  document.getElementById('freshName').value = '全新配置 · ' + ((r && r.name) || '').slice(0, 24);
+  const cb = document.getElementById('freshOnlyCompat'); if(cb) cb.checked = true;
+  renderFreshModal();
+  const m = document.getElementById('freshModal'); if(m) m.style.display = 'flex';
+}
+function closeFreshModal(){ const m = document.getElementById('freshModal'); if(m) m.style.display = 'none'; }
+function freshToggleLora(name){
+  if(freshSel.loras.has(name)) freshSel.loras.delete(name); else freshSel.loras.add(name);
+  renderFreshModal();
+}
+function renderFreshModal(){
+  const rid = document.getElementById('freshRecipe').value;
+  const mods = (D && D.models) || {};
+  const cm = CM();
+  // 主模型候选：已装的 checkpoints / diffusion_models / unet
+  const mains = [];
+  for(const d of ['checkpoints','diffusion_models','unet']) for(const it of (mods[d] || [])){
+    if(!it || !it.name) continue;
+    const k = d + '/' + it.name, m = cm[k] || {arch:'any', name: it.name};
+    mains.push({k, name: m.name || it.name, arch: m.arch || 'any', size: it.size || ''});
+  }
+  const selM = document.getElementById('freshMain');
+  const keep = selM.value || '';
+  selM.innerHTML = '<option value="">— 请选择主模型 —</option>' + mains.map(x =>
+    `<option value="${esc(x.k)}" ${x.k === keep ? 'selected' : ''}>${esc(x.name)} · ${esc(archLabel(x.arch))}${x.size ? ' (' + esc(x.size) + ')' : ''}</option>`).join('');
+  const mainKey = selM.value || '';
+  const m0 = cm[mainKey];
+  const mainArch = m0 ? m0.arch : null;
+  document.getElementById('freshMainHint').textContent = mainArch
+    ? ('主模型架构：' + archLabel(mainArch) + ' · 下面只列出同架构或通用的可搭配模型（可取消勾选查看全部）')
+    : '先选主模型，下面会按主模型架构筛选可搭配的 VAE / 文本编码器 / CLIP Vision / LoRA';
+  const rkeys = recipeModelKeys(rid);
+  const rdir = k => (cm[k] || {}).dir || k.split('/')[0];
+  const hasRole = dirs => rkeys.some(k => dirs.includes(rdir(k)));
+  const onlyCompat = !!document.getElementById('freshOnlyCompat').checked;
+  const compat = (m) => !mainArch || !m || compatibility(mainArch, m.arch);
+  let html = '';
+  for(const [role, label, dirs] of [['vae','VAE 解码器',['vae']], ['clip','文本编码器 CLIP',['text_encoders','clip']], ['clip_vision','CLIP Vision',['clip_vision']]]){
+    if(!hasRole(dirs)) continue;
+    const cur = freshSel[role] || '';
+    const opts = [];
+    for(const d of dirs) for(const it of (mods[d] || [])){
+      if(!it || !it.name) continue;
+      const k = d + '/' + it.name, m = cm[k];
+      if(k !== cur && onlyCompat && m && !compat(m)) continue;
+      opts.push({k, m, size: it.size || ''});
+    }
+    if(!opts.length) continue;
+    html += `<div class="freerow"><label>${label}</label>
+      <select onchange="freshSel['${role}']=this.value; renderFreshModal()">
+        <option value="">不覆盖（跟随模板默认）</option>
+        ${opts.map(o => `<option value="${esc(o.k)}" ${o.k === cur ? 'selected' : ''}>${esc((cm[o.k] || {}).name || o.k.split('/').slice(1).join('/'))}${o.m ? ' · ' + esc(archLabel(o.m.arch)) : ''}${o.size ? ' (' + esc(o.size) + ')' : ''}</option>`).join('')}
+      </select>
+      <div class="fhint">${cur && cm[cur] ? '已选：' + esc(archLabel(cm[cur].arch)) + (mainArch && !compat(cm[cur]) ? ' · ⚠ 与主模型架构不同' : '') : ''}</div>
+    </div>`;
+  }
+  document.getElementById('freshOthers').innerHTML = html || '<div class="combo-tip" style="margin:0">当前模板没有单独的 VAE / 编码器加载器，无需选择（或没有兼容模型，可取消勾选「只显示兼容」）。</div>';
+  // LoRA：按主模型架构筛选，可多选
+  const loras = (mods.loras || []).filter(x => x && x.name).map(it => {
+    const k = 'loras/' + it.name, m = cm[k] || {arch:'any', name: it.name};
+    return {name: it.name, m};
+  }).filter(x => { const cur = freshSel.loras.has(x.name); return cur || !onlyCompat || !mainArch || compat(x.m); });
+  const valid = new Set(loras.map(x => x.name));
+  for(const n of [...freshSel.loras]) if(!valid.has(n)) freshSel.loras.delete(n);
+  document.getElementById('freshLoraMeta').textContent = mainArch
+    ? ('与 ' + archLabel(mainArch) + ' 兼容的 LoRA ' + loras.length + ' 个 · 已选 ' + freshSel.loras.size + ' 个')
+    : '先选主模型以筛选兼容 LoRA';
+  document.getElementById('freshLoras').innerHTML = loras.length ? loras.map(x => {
+    const on = freshSel.loras.has(x.name);
+    return `<button type="button" class="flora ${on ? 'on' : ''}" title="${esc(x.name)}" onclick="freshToggleLora('${escJs(x.name)}')"><span>${on ? '● ' : '○ '}${esc(x.name.replace(/\.safetensors$/i, ''))}</span><i class="flora-tag">${esc(archLabel(x.m.arch || ''))}</i></button>`;
+  }).join('') : '<span class="combo-tip">没有与主模型架构匹配的已装 LoRA</span>';
+  // 汇总
+  const lines = [];
+  if(mainKey && cm[mainKey]) lines.push('主模型：' + esc(cm[mainKey].name) + '（' + esc(archLabel(cm[mainKey].arch)) + '）');
+  for(const [role, lb] of [['vae','VAE'], ['clip','文本编码器'], ['clip_vision','CLIP Vision']]) if(freshSel[role] && cm[freshSel[role]]) lines.push(lb + '：' + esc(cm[freshSel[role]].name));
+  document.getElementById('freshSummary').innerHTML = '<b>本次全新配置只包含以下模型：</b><br>' + (lines.length ? lines.join('<br>') : '（尚未选择主模型）')
+    + (freshSel.loras.size ? '<br>LoRA：' + [...freshSel.loras].map(esc).join('、') : '')
+    + '<br><span style="color:var(--tx3)">模板里自带但这里没选的模型会在生成时自动排除；旧配置里的禁用 / 移除 / 追加都不会带过来。</span>';
+}
+async function saveFreshConfig(){
+  const rid = document.getElementById('freshRecipe').value;
+  const mainKey = document.getElementById('freshMain').value;
+  if(!rid){ toast('请选择工作流模板'); return; }
+  if(!mainKey || !CM()[mainKey]){ toast('请先选择主模型（主干底模）'); return; }
+  const name = (document.getElementById('freshName').value || '').trim();
+  if(!name){ toast('请填写配置名称'); return; }
+  const cm = CM(), rkeys = recipeModelKeys(rid);
+  const rdir = k => (cm[k] || {}).dir || k.split('/')[0];
+  const hasRole = dirs => rkeys.some(k => dirs.includes(rdir(k)));
+  const overrides = { main: mainKey };
+  if(hasRole(['vae']) && freshSel.vae) overrides.vae = freshSel.vae;
+  if(hasRole(['text_encoders','clip']) && freshSel.clip) overrides.clip = freshSel.clip;
+  if(hasRole(['clip_vision']) && freshSel.clip_vision) overrides.clip_vision = freshSel.clip_vision;
+  const models = [], seen = new Set();
+  const push = (k, role) => {
+    if(!k || seen.has(k) || k.indexOf('/') < 0) return;
+    const i = k.indexOf('/'), d = k.slice(0, i), nm = k.slice(i + 1), m = cm[k];
+    seen.add(k); models.push([d, (m && m.name) || nm, role, '']);
+  };
+  push(mainKey, '主干底模');
+  if(overrides.vae) push(overrides.vae, 'VAE');
+  if(overrides.clip) push(overrides.clip, '文本编码器');
+  if(overrides.clip_vision) push(overrides.clip_vision, 'CLIP Vision');
+  const recipeLoras = new Set(rkeys.filter(k => rdir(k) === 'loras'));
+  const extra = [];
+  for(const n of freshSel.loras){
+    const k = 'loras/' + n;
+    push(k, 'LoRA');
+    if(!recipeLoras.has(k) && !extra.includes(n)) extra.push(n);
+  }
+  try{
+    toast('正在保存全新配置…');
+    const res = await (await fetch('/api/groups/save', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({fresh:true, name, category:cat, recipe:rid, overrides, models, extra})})).json();
+    if(!res.ok){ toast(res.error || '保存失败'); return; }
+    D.groups = res.groups;
+    if(Array.isArray(res.hidden_groups)) D.hidden_groups = res.hidden_groups;
+    groupId = res.group.id;
+    const g = G(groupId);
+    const r = R(rid);
+    if(g && g.categories && g.categories[0] && g.categories[0] !== cat){
+      cat = g.categories[0];
+      const cobj = (D.categories || []).find(x => x.id === cat);
+      if(cobj){ document.getElementById('catTitle').textContent = cobj.name; document.getElementById('catSub').textContent = cobj.sub; }
+    }
+    modelOverrides = {main:'',vae:'',clip:'',clip_vision:''};
+    disabledKeys.clear(); removedKeys.clear(); extraNames = [];
+    renderGroupSel();
+    onGroupChange();
+    closeFreshModal();
+    savePageState();
+    toast('已保存全新配置「' + name + '」：只包含你选的模型，在模型组下拉里可直接选它');
+  }catch(e){ toast('保存失败：' + e.message); }
 }
 async function renameCurrentGroup(){
   const g = G(groupId); if(!g){ toast('当前没有选中模型组'); return; }
@@ -1072,8 +1239,14 @@ function modelRow(m, bad, optional, inRecipe){
 function renderRemovedBox(){
   const el = document.getElementById('removedBox'); if(!el) return;
   const cm = CM();
-  // 所有被移除的模型都列出来，随时可「＋ 添加」放回（不依赖它是否还在组模型列表里）
-  const keys = [...removedKeys];
+  const g = G(groupId);
+  const isFresh = !!(g && (g.fresh || (g.snapshot && g.snapshot.fresh)));
+  let keys = [...removedKeys];
+  if(isFresh){
+    // 全新配置：只列出「组里原本就有、被手动移除」的模型；模板默认但从未选过的模型不在这里显示
+    const inGroup = new Set([...(g.models||[]), ...(g.optional||[])].map(m=>m[0]+'/'+m[1]));
+    keys = keys.filter(k=>inGroup.has(k));
+  }
   if(!keys.length){
     el.innerHTML = `<div class="removed-box empty">已移除的模型会列在这里，可点「＋ 追加」放回本次调用的工作流</div>`;
     return;
@@ -1176,17 +1349,32 @@ function renderComboBox(){
   if(!rid){ el.innerHTML = ''; return; }
   const inRecipe = recipeModelKeys(rid);
   const mainArch = effectiveMainArch(rid);
-  // 当前实际接入的模型
-  const chips = inRecipe.filter(k=>!removedKeys.has(k)).map(k=>{
+  // 当前实际接入的模型（按角色覆盖映射：主干/VAE/编码器被替换后显示替换后的模型，追加 LoRA 也显示为 chip；已移除的不显示）
+  const roleOfKey = (k) => {
+    const m = cm[k]; const d = m ? m.dir : (k.split('/')[0] || '');
+    if(d==='checkpoints'||d==='diffusion_models'||d==='unet') return 'main';
+    if(d==='vae') return 'vae';
+    if(d==='text_encoders'||d==='clip') return 'clip';
+    if(d==='clip_vision') return 'clip_vision';
+    return '';
+  };
+  const effKeys = []; const seenEff = new Set();
+  for(const k of inRecipe){
+    const role = roleOfKey(k), ov = role && modelOverrides[role];
+    const kk = (ov && cm[ov]) ? ov : k;
+    if(!seenEff.has(kk)){ seenEff.add(kk); effKeys.push(kk); }
+  }
+  for(const n of extraNames){ const m = Object.values(cm).find(x=>x.name===n && x.addable); const kk = m ? m.dir+'/'+m.name : ''; if(kk && !seenEff.has(kk)){ seenEff.add(kk); effKeys.push(kk); } }
+  const chips = effKeys.filter(k=>!removedKeys.has(k)).map(k=>{
     const m = cm[k]; if(!m) return '';
     const dis = disabledKeys.has(k);
     const style = dis ? 'opacity:.6' : '';
-    return `<span class="chip" style="${style}"><b title="${esc(m.name)}">${esc(m.name)}</b><em style="font-style:normal;color:var(--tx3)">${esc(archLabel(m.arch))}</em><span class="x" style="color:var(--tx3);font-weight:400" title="跳转到模型下载页并定位该模型" onclick="event.stopPropagation();dlLocateModel('${escAttr(m.dir)}','${escAttr(m.name)}')">📂</span><span class="x" title="从本次工作流去掉该模型（可在上方「已移除的模型」里「＋ 追加」回来）" onclick="toggleRemove('${escJs(k)}')">✕</span></span>`;
+    const isExtra = !inRecipe.includes(k);
+    const xAct = isExtra ? `removeCombo('${escJs(m.name)}')` : `toggleRemove('${escJs(k)}')`;
+    const xTitle = isExtra ? '移除追加的 LoRA' : '从本次工作流去掉该模型（可在上方「已移除的模型」里「＋ 追加」回来）';
+    return `<span class="chip" style="${style}"><b title="${esc(m.name)}">${isExtra?'+ ':''}${esc(m.name)}</b><em style="font-style:normal;color:var(--tx3)">${esc(archLabel(m.arch))}</em><span class="x" style="color:var(--tx3);font-weight:400" title="跳转到模型下载页并定位该模型" onclick="event.stopPropagation();dlLocateModel('${escAttr(m.dir)}','${escAttr(m.name)}')">📂</span><span class="x" title="${xTitle}" onclick="${xAct}">✕</span></span>`;
   }).join('');
-  const extraChips = extraNames.map(n=>{
-    const m = Object.values(cm).find(x=>x.name===n && x.addable);
-    return `<span class="chip" style="border-color:#bcd0ff;background:var(--pri-bg)"><b title="${esc(n)}">+ ${esc(n)}</b>${m?`<span class="x" style="color:var(--tx3);font-weight:400" title="跳转到模型下载页并定位该模型" onclick="dlLocateModel('${escAttr(m.dir)}','${escAttr(m.name)}')">📂</span>`:''}<span class="x" onclick="removeCombo('${esc(n).replace(/'/g,"\\'")}')">✕</span></span>`;
-  }).join('');
+  const extraChips = '';
   // 候选：放开选择所有已装 LoRA（架构不同标提醒，不再拦截）
   const cands = Object.values(cm).filter(m=>{
     if(!m.installed || !m.addable) return false;

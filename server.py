@@ -2154,6 +2154,8 @@ def load_custom_groups():
     # 补回 models（选中该组时前端仍会按 removed 隐藏它们，但会出现在「已移除的模型」里可「＋ 添加」回来）
     for g in out:
         sn = g.get("snapshot") if isinstance(g.get("snapshot"), dict) else {}
+        # 全新配置（fresh）的 models 就是用户选定的模型，不补回被排除的模板默认模型
+        if g.get("fresh") or sn.get("fresh"): continue
         rem = sn.get("removed") if isinstance(sn.get("removed"), list) else []
         if not rem: continue
         models = g.get("models") if isinstance(g.get("models"), list) else []
@@ -2249,6 +2251,33 @@ def build_group_models(recipe, overrides, extra):
         m = next((v for v in cm.values() if v["name"] == nm), None)
         if m: add(m["dir"], m["name"], "追加 LoRA")
     return models
+
+def build_effective_models(recipe, overrides, extra):
+    """按模板实际生效的模型链生成清单：模板模型按角色覆盖替换，再追加 LoRA（不含被排除的模板默认模型）"""
+    cm = combos()["models"]
+    out, seen = [], set()
+    role_names = {"main": "主干底模", "vae": "VAE", "clip": "文本编码器", "clip_vision": "CLIP Vision"}
+    def add_k(k, role):
+        if not k or "/" not in k or k in seen: return
+        d, nm = k.split("/", 1)
+        m = cm.get(k)
+        if m: nm = m["name"]
+        seen.add(k); out.append([d, nm, role, ""])
+    for k in combos()["recipe_models"].get(recipe, []):
+        m = cm.get(k) or {}
+        d = m.get("dir") or (k.split("/", 1)[0] if "/" in k else "")
+        role = ""
+        if d in ("checkpoints", "diffusion_models", "unet"): role = "main"
+        elif d == "vae": role = "vae"
+        elif d in ("text_encoders", "clip"): role = "clip"
+        elif d == "clip_vision": role = "clip_vision"
+        ovk = (overrides or {}).get(role) if role else None
+        if ovk: add_k(ovk, role_names.get(role, "自选模型"))
+        else: add_k(k, "配方模型")
+    for nm in (extra or []):
+        m = next((v for v in cm.values() if v["name"] == nm), None)
+        if m: add_k(m["dir"] + "/" + m["name"], "LoRA")
+    return out
 
 def build_custom_group(name, category, recipe, overrides, disabled, extra, removed=None):
     models = build_group_models(recipe, overrides, extra)
@@ -4095,14 +4124,55 @@ class Handler(BaseHTTPRequestHandler):
                 rem = [str(x) for x in (body.get("removed") or []) if x]
                 ext = [str(x) for x in (body.get("extra") or []) if x]
                 snapshot = {"recipe": recipe, "overrides": ov, "disabled": dis, "removed": rem, "extra": ext}
+                # ---- 全新配置：从空白开始，只包含用户选定的主模型 / 其他模型 / LoRA，不继承旧配置任何增删 ----
+                if body.get("fresh"):
+                    f_name = str(body.get("name") or "").strip()[:40] or "全新配置"
+                    models_in = body.get("models") if isinstance(body.get("models"), list) else []
+                    f_models, seen_k = [], set()
+                    for m in models_in:
+                        if not isinstance(m, (list, tuple)) or len(m) < 2: continue
+                        d, nm = str(m[0] or "").strip(), str(m[1] or "").strip()
+                        role = str(m[2]) if len(m) > 2 and m[2] else "自选模型"
+                        k = d + "/" + nm
+                        if not nm or not d or k in seen_k: continue
+                        seen_k.add(k); f_models.append([d, nm, role, ""])
+                    if not f_models:
+                        self.send_json({"error": "请至少选择一个模型（主模型必选）"}, 400); return
+                    recipe_models = combos()["recipe_models"].get(recipe, [])
+                    f_removed = [k for k in recipe_models if k not in seen_k]
+                    rec = next((r for r in RECIPES if r["id"] == recipe), None)
+                    cat_ = str(body.get("category") or "").strip()
+                    cats = [cat_] if cat_ else list((rec or {}).get("categories") or [(rec or {}).get("category") or "t2i"])
+                    g = {"id": "grp_custom_" + uuid.uuid4().hex[:8], "category": cats[0], "categories": cats,
+                         "name": f_name, "tag": "全新配置", "accent": "green",
+                         "desc": "全新配置：基于「" + (rec["name"] if rec else recipe) + "」模板，只使用你选定的主模型 / VAE / 编码器 / LoRA，不继承任何旧配置的模型增删。",
+                         "models": f_models, "optional": [], "recipes": [recipe] if recipe else [],
+                         "custom": True, "fresh": True, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                         "snapshot": {"recipe": recipe, "overrides": ov, "disabled": [], "removed": f_removed,
+                                      "extra": ext, "fresh": True}}
+                    items = load_custom_groups(); items.append(g); save_custom_groups(items)
+                    self.send_json({"ok": True, "saved_to": "fresh", "group": g,
+                                    "groups": effective_groups(), "hidden_groups": load_hidden_groups()}); return
                 target = str(body.get("target_id") or body.get("target_group_id") or "").strip()
                 if target:
                     # 保存到当前选中的模型组下（不新建）
                     items = load_custom_groups()
                     hit = next((g for g in items if g.get("id") == target), None)
                     if hit:
-                        hit["snapshot"] = dict(snapshot, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
-                        hit["models"] = build_group_models(recipe, ov, ext)
+                        is_fresh = bool(hit.get("fresh") or (hit.get("snapshot") or {}).get("fresh"))
+                        snap_new = dict(snapshot, updated_at=time.strftime("%Y-%m-%d %H:%M:%S"))
+                        if is_fresh:
+                            # 全新配置保持「只含实际使用模型」：删除的模板默认模型不写回 models
+                            eff = build_effective_models(recipe, ov, ext)
+                            hit["models"] = eff
+                            eff_keys = {m[0] + "/" + m[1] for m in eff}
+                            base_removed = [k for k in combos()["recipe_models"].get(recipe, []) if k not in eff_keys]
+                            snap_new["removed"] = list(dict.fromkeys(base_removed + rem))
+                            snap_new["fresh"] = True
+                            hit["fresh"] = True
+                        else:
+                            hit["models"] = build_group_models(recipe, ov, ext)
+                        hit["snapshot"] = snap_new
                         rec = next((r for r in RECIPES if r["id"] == recipe), None)
                         if rec and not hit.get("recipes"): hit["recipes"] = [recipe]
                         save_custom_groups(items)
