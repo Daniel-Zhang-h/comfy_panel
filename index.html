@@ -412,6 +412,24 @@ input[type=file]{display:none}
 .dlfile-acts{display:flex;gap:5px;flex-wrap:wrap}
 .dlfile .ghost{font-size:11px;padding:2px 8px}
 .dlfile.flash{background:#fff6d6;outline:2px solid #ffd666;outline-offset:-2px;transition:background .3s}
+/* 我的工作流（config 目录） */
+.mywf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+.mywf-card{border:1px solid var(--line);border-radius:9px;padding:11px 12px;background:#fbfcfe;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mywf-card.cur{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-bg)}
+.mywf-hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mywf-hd b{font-size:13px;font-weight:600;word-break:break-all;margin-right:auto;min-width:0}
+.mywf-meta{font-size:11.5px;color:var(--tx2)}
+.mywf-sub{font-size:11px;color:var(--tx3);word-break:break-all}
+.mywf-prompt{font-size:11.5px;color:var(--tx2);background:var(--soft);border-radius:6px;padding:4px 8px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mywf-models{display:flex;flex-wrap:wrap;gap:4px}
+.mywf-models .pill{font-size:10.5px;padding:2px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.mywf-miss{font-size:11.5px;color:var(--err);word-break:break-all;line-height:1.5}
+.mywf-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.mywf-acts .btn{padding:6px 11px;font-size:12px}
+.mywf-warn{font-size:11.5px;margin-top:8px;background:var(--warn-bg);border:1px solid #f0d9ae;color:#8a5a00;border-radius:7px;padding:7px 10px;line-height:1.55}
+.mywf-warn b{display:block;margin-bottom:2px}
+#mywfJsonView{background:#fbfcfe;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.55 Consolas,"Courier New",monospace;white-space:pre;overflow:auto;max-height:420px;margin:0}
+#mywfResult .alert{margin-top:0}
 </style>
 </head>
 <body>
@@ -420,6 +438,7 @@ input[type=file]{display:none}
   <div class="logo"><i></i>ComfyUI 配置台</div>
   <div class="tabs">
     <button id="tab-work" class="on" onclick="setView('work')">配置与运行</button>
+    <button id="tab-my" onclick="setView('my')">我的工作流</button>
     <button id="tab-asset" onclick="setView('asset')">资产展示</button>
     <button id="tab-dl" onclick="setView('dl')">⤓ 模型下载</button>
   </div>
@@ -441,6 +460,7 @@ input[type=file]{display:none}
     <div id="nav" class="nav"></div>
     <h4 style="margin-top:22px">快捷</h4>
     <div class="nav">
+      <button id="navMyBtn" onclick="setView('my')"><span class="ico">⧉</span>我的工作流</button>
       <button data-tab="samples" onclick="setView('asset','samples')"><span class="ico">▣</span>效果样例库</button>
       <button data-tab="prompts" onclick="setView('asset','prompts')"><span class="ico">✎</span>提示词库</button>
       <button data-tab="models" onclick="setView('asset','models')"><span class="ico">▦</span>模型清单</button>
@@ -510,6 +530,43 @@ input[type=file]{display:none}
           <h3>④ 运行结果</h3>
           <div id="resultBox" class="empty">尚未运行。点击「生成并运行」调用本机 ComfyUI。</div>
         </div>
+      </div>
+    </section>
+
+    <section id="view-my" style="display:none">
+      <div class="hd"><h2>我的工作流</h2><p>读取 ComfyUI config 目录（user/default/workflows）里的 JSON 工作流 —— 别人分享的、你复制进去的，都在这里展示并运行</p></div>
+      <div class="card">
+        <h3>① config 目录里的工作流 <small id="mywfMeta"></small>
+          <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn sec" onclick="mywfLoad(true)">⟳ 重新读取</button>
+            <button type="button" class="btn pri" onclick="document.getElementById('mywfFile').click()">⬆ 导入 JSON 文件</button>
+            <button type="button" class="ghost" onclick="mywfOpenDir()" title="在资源管理器中打开 config 工作流目录">📂 打开目录</button>
+          </span>
+        </h3>
+        <input type="file" id="mywfFile" accept=".json,application/json" multiple style="display:none" onchange="mywfImportFiles(this.files)">
+        <div class="note" id="mywfDirs" style="margin-top:0">加载中…</div>
+        <div id="mywfList" style="margin-top:12px"><div class="combo-tip" style="padding:14px 0">正在读取工作流目录…</div></div>
+      </div>
+      <div class="card" id="mywfRunCard" style="display:none">
+        <h3>② 运行 <small id="mywfRunTitle"></small><label class="pill info" id="mywfJobMsg" style="margin-left:auto">等待操作</label></h3>
+        <div id="mywfWarns"></div>
+        <div id="mywfProgress" class="pbox" style="display:none">
+          <div class="phead"><span id="mywfPState">准备中…</span><span class="pct" id="mywfPPct">0%</span></div>
+          <div class="ptrack"><div id="mywfPFill" class="pfill indet"></div></div>
+          <div class="pmeta"><span id="mywfPNode"></span><span id="mywfPTime"></span></div>
+        </div>
+        <div id="mywfResult" class="empty" style="margin-top:10px;padding:22px 16px">尚未运行。点工作流卡片上的「▶ 运行」直接按这份 JSON 提交给 ComfyUI 执行。</div>
+      </div>
+      <div class="card" id="mywfJsonCard" style="display:none">
+        <h3>③ 转换后的 API 工作流 JSON <small id="mywfJsonMeta"></small>
+          <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn pri" style="padding:6px 12px;font-size:12px" onclick="mywfRunJson()" title="按下面这份 API JSON 直接提交给 ComfyUI 运行">▶ 运行这份 JSON</button>
+            <button type="button" class="btn sec" style="padding:6px 12px;font-size:12px" onclick="mywfCopyJson()">复制 JSON</button>
+            <button type="button" class="ghost" onclick="mywfClearJson()">✕ 收起</button>
+          </span>
+        </h3>
+        <div id="mywfJsonWarns"></div>
+        <pre id="mywfJsonView"></pre>
       </div>
     </section>
 
@@ -745,6 +802,9 @@ const toast = m => { const t=document.getElementById('toast'); t.textContent=m; 
 function syncQuickNav(){
   const inAsset = document.getElementById('view-asset').style.display !== 'none';
   document.querySelectorAll('.nav button[data-tab]').forEach(b=>b.classList.toggle('on', inAsset && b.dataset.tab===assetTab));
+  const mb = document.getElementById('navMyBtn');
+  const vm = document.getElementById('view-my');
+  if(mb) mb.classList.toggle('on', !!(vm && vm.style.display !== 'none'));
 }
 let _modelsRefreshBusy = false, _modelsRefreshAt = 0;
 async function refreshModelsLight(){
@@ -768,13 +828,18 @@ async function refreshModelsLight(){
 function setView(v, tab){
   const vd = document.getElementById('view-dl');
   if(v === 'dl' && !vd) v = 'work';
+  const vm = document.getElementById('view-my');
+  if(v === 'my' && !vm) v = 'work';
   document.getElementById('view-work').style.display = v==='work'?'':'none';
+  if(vm) vm.style.display = v==='my'?'':'none';
   document.getElementById('view-asset').style.display = v==='asset'?'':'none';
   if(vd) vd.style.display = v==='dl'?'':'none';
   document.getElementById('tab-work').classList.toggle('on',v==='work');
+  const tm = document.getElementById('tab-my'); if(tm) tm.classList.toggle('on',v==='my');
   document.getElementById('tab-asset').classList.toggle('on',v==='asset');
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
   if(v==='work'){ renderGroupInfo(); refreshModelsLight(); }
+  if(v==='my'){ mywfLoad(false); }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
@@ -2301,6 +2366,284 @@ function viewPromptLib(){
 
 /* ---------------- 资产展示 ---------------- */
 /* ======================= 模型下载页 ======================= */
+/* ---------------- 我的工作流：config 目录（user/default/workflows）里的 JSON 工作流 ---------------- */
+let MYWF = null, mywfLoading = false, mywfCurId = null, mywfLast = null;
+let mywfRunState = null;   // {timer, pid, item, startedAt}
+
+function mywfSize(n){
+  n = Number(n) || 0;
+  if(n < 1024) return n + ' B';
+  if(n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+function mywfItem(id){ return ((MYWF && MYWF.workflows) || []).find(w => w.id === id) || null; }
+
+async function mywfLoad(force){
+  if(mywfLoading){ if(force) toast('正在读取中，请稍候…'); return; }
+  mywfLoading = true;
+  const el = document.getElementById('mywfList');
+  if(force && el) el.innerHTML = '<div class="combo-tip" style="padding:14px 0">正在重新读取工作流目录…</div>';
+  try{
+    const r = await (await fetch('/api/user_workflows' + (force ? '?refresh=1' : ''))).json();
+    MYWF = (r && !r.error) ? r : {workflows: [], dirs: [], errors: [(r && r.error) || '读取失败']};
+    renderMyWf();
+    if(force) toast('已重新读取：' + (MYWF.workflows || []).length + ' 个工作流');
+  }catch(e){
+    if(el) el.innerHTML = '<div class="empty">读取工作流目录失败：' + esc(e.message) + '</div>';
+    toast('读取工作流失败：' + e.message);
+  }finally{ mywfLoading = false; }
+}
+
+function renderMyWf(){
+  const el = document.getElementById('mywfList'); if(!el) return;
+  const ws = (MYWF && MYWF.workflows) || [];
+  const meta = document.getElementById('mywfMeta');
+  if(meta) meta.textContent = '共 ' + ws.length + ' 个' + (MYWF && MYWF.scanned_at ? ' · 读取于 ' + MYWF.scanned_at : '');
+  const dirsEl = document.getElementById('mywfDirs');
+  if(dirsEl){
+    const ds = (MYWF && MYWF.dirs) || [];
+    let h = ds.length
+      ? '读取目录：' + ds.map(d => `<code style="font-size:11px">${esc(d)}</code>`).join(' 、 ')
+      : '没有找到 config 工作流目录（ComfyUI 项目位置/user/default/workflows）';
+    h += '<br>别人分享的 JSON 工作流：点右上角「⬆ 导入 JSON 文件」，或直接复制到上面的目录后点「⟳ 重新读取」；界面格式（有 nodes）和 API 格式（class_type）都能识别并运行。';
+    if(MYWF && MYWF.remote) h += '<br>当前连接的是远程 ComfyUI：同时读取了远端 workflows 目录（标「远端」的条目）。';
+    if(MYWF && MYWF.errors && MYWF.errors.length) h += `<br><span style="color:#a04a4a">有 ${MYWF.errors.length} 个文件无法识别：${esc(MYWF.errors.slice(0, 3).join('；'))}</span>`;
+    dirsEl.innerHTML = h;
+  }
+  if(!ws.length){
+    el.innerHTML = '<div class="empty">目录里还没有可读取的 JSON 工作流。点「⬆ 导入 JSON 文件」选择别人分享的工作流 JSON，或复制文件到上面的目录后点「⟳ 重新读取」。</div>';
+    return;
+  }
+  el.innerHTML = `<div class="mywf-grid">${ws.map(w => {
+    const idA = escJs(w.id);
+    const isRemote = w.source === 'remote';
+    const miss = w.missing || [];
+    const models = w.models || [];
+    const fmtLabel = w.format === 'api' ? 'API 格式' : '界面格式';
+    return `<div class="mywf-card${mywfCurId === w.id ? ' cur' : ''}">
+      <div class="mywf-hd"><b title="${esc(w.rel)}">${esc(w.title)}</b>
+        <span class="pill ${w.format === 'api' ? 'warn' : 'info'}">${fmtLabel}</span>
+        <span class="pill ${isRemote ? 'warn' : 'ok'}">${isRemote ? '远端' : '本机'}</span></div>
+      <div class="mywf-meta">${w.nodes} 个节点 · ${models.length} 个模型${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 个模型</span>` : ''}${w.mtime ? ' · ' + esc(w.mtime) : ''}${w.size ? ' · ' + mywfSize(w.size) : ''}</div>
+      <div class="mywf-sub" title="${esc(w.rel)}">${esc(w.rel)}</div>
+      ${w.prompt ? `<div class="mywf-prompt" title="${esc(w.prompt)}">${esc(w.prompt)}</div>` : ''}
+      ${models.length ? `<div class="mywf-models">${models.slice(0, 4).map(m => `<span class="pill ${m.exists ? 'ok' : 'miss'}" title="${esc((m.dir ? m.dir + '/' : '') + m.name)}">${m.exists ? '' : '缺 '}${esc(m.name.length > 26 ? m.name.slice(0, 24) + '…' : m.name)}</span>`).join('')}${models.length > 4 ? `<span class="pill">+${models.length - 4}</span>` : ''}</div>` : ''}
+      ${miss.length ? `<div class="mywf-miss" title="缺失的模型（ComfyUI 运行时会报缺模型；可在「模型下载」页补充）">缺少模型：${miss.slice(0, 4).map(esc).join('、')}${miss.length > 4 ? ' 等 ' + miss.length + ' 个' : ''}</div>` : ''}
+      <div class="mywf-acts">
+        <button type="button" class="btn pri" onclick="mywfRun('${idA}')">▶ 运行</button>
+        <button type="button" class="btn sec" onclick="mywfViewJson('${idA}')" title="把这一个工作流转成 API JSON 并在下方展示">查看 JSON</button>
+        ${!isRemote ? `<button type="button" class="btn sec" onclick="mywfOpenInComfy('${idA}')" title="在 ComfyUI 界面里打开这个工作流">↗ ComfyUI 打开</button>` : ''}
+        <button type="button" class="btn sec" style="color:var(--err)" onclick="mywfDelete('${idA}')" title="${isRemote ? '远端工作流请在 ComfyUI 里删除' : '从 config 工作流目录删除这个 JSON 文件'}">删除</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderMyWfWarns(warnings, el){
+  if(!el) return;
+  if(!warnings || !warnings.length){ el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="mywf-warn"><b>提示（不影响提交，但请留意）</b>${warnings.map(w => '· ' + esc(w)).join('<br>')}</div>`;
+}
+function mywfResultHtml(imgs, item){
+  const t = (item && item.title) || '我的工作流';
+  return `<div class="outimgs">${imgs.map(o => `<div class="outitem">
+    ${sqMedia(o.url, {kind: mediaKindOf(o), name: o.name, title: o.name, meta: t + ' · ' + o.name})}
+    <a class="olink" href="${o.url}" target="_blank" title="${esc(o.name)}">${esc(o.name)}</a>
+    ${o.url ? `<button type="button" class="odl" onclick="dlItemDownload('${escJs(o.url)}','${escJs(o.name || '')}')" title="下载这张图/视频到本地">⬇ 下载</button>` : ''}
+  </div>`).join('')}</div>`;
+}
+function mywfShowProgress(state, pct, label, elapsed, err){
+  const box = document.getElementById('mywfProgress'); if(!box) return;
+  box.style.display = 'block';
+  box.className = 'pbox' + (err || state === 'error' ? ' err' : (state === 'done' ? ' done' : ''));
+  const fill = document.getElementById('mywfPFill');
+  const indet = !err && state !== 'done' && (state === 'queued' || !pct);
+  fill.className = 'pfill' + (indet ? ' indet' : '');
+  if(!indet) fill.style.width = Math.max(3, Math.min(100, pct || 0)) + '%';
+  document.getElementById('mywfPState').textContent = err || state === 'error' ? '执行出错' : state === 'done' ? '生成完成 ✓' : state === 'queued' ? '排队等待 ComfyUI' : '正在生成';
+  document.getElementById('mywfPPct').textContent = state === 'done' ? '100%' : (indet ? '…' : Math.round(pct || 0) + '%');
+  document.getElementById('mywfPNode').textContent = label || '';
+  const secs = elapsed != null ? Number(elapsed) : ((Date.now() - ((mywfRunState && mywfRunState.startedAt) || Date.now())) / 1000);
+  document.getElementById('mywfPTime').textContent = '已用 ' + Math.round(secs) + ' 秒';
+}
+
+async function mywfViewJson(id){
+  const w = mywfItem(id); if(!w) return;
+  toast('正在把工作流转成 API JSON…');
+  try{
+    const r = await (await fetch('/api/user_workflows/convert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})})).json();
+    if(!r || r.error || !r.api){ toast('转换失败：' + ((r && r.error) || '未知错误')); return; }
+    lastAPI = r.api; lastUI = null;
+    mywfLast = {id, item: w, res: r};
+    mywfCurId = id; renderMyWf();
+    document.getElementById('mywfJsonCard').style.display = '';
+    document.getElementById('mywfJsonMeta').textContent = w.title + ' · ' + r.node_count + ' 个节点 · ' + (w.format === 'api' ? '原文件就是 API 格式（直接提交）' : '由界面格式 JSON 转换（已按 ComfyUI 节点定义解析）');
+    document.getElementById('mywfJsonView').textContent = JSON.stringify(r.api, null, 2);
+    renderMyWfWarns(r.warnings, document.getElementById('mywfJsonWarns'));
+    document.getElementById('mywfJsonCard').scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  }catch(e){ toast('转换失败：' + e.message); }
+}
+function mywfClearJson(){
+  mywfLast = null; mywfCurId = null;
+  const c = document.getElementById('mywfJsonCard'); if(c) c.style.display = 'none';
+  renderMyWf();
+}
+async function mywfCopyJson(){
+  if(!mywfLast || !mywfLast.res){ toast('请先点「查看 JSON」'); return; }
+  try{
+    await navigator.clipboard.writeText(JSON.stringify(mywfLast.res.api, null, 2));
+    toast('已复制 API JSON 到剪贴板');
+  }catch(e){
+    const ta = document.createElement('textarea'); ta.value = JSON.stringify(mywfLast.res.api, null, 2);
+    document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); toast('已复制 API JSON'); }catch(_){ toast('复制失败，请手动选择复制'); } ta.remove();
+  }
+}
+async function mywfRunJson(){
+  if(!mywfLast || !mywfLast.item){ toast('请先点某个工作流的「查看 JSON」'); return; }
+  mywfRun(mywfLast.id, mywfLast.res);
+}
+
+async function mywfRun(id, pre){
+  const w = mywfItem(id); if(!w) return;
+  if(mywfRunState && mywfRunState.timer){ toast('已有工作流在运行，请等它结束'); return; }
+  let r = pre || null;
+  const card = document.getElementById('mywfRunCard');
+  card.style.display = '';
+  document.getElementById('mywfRunTitle').textContent = w.title + ' · 转换中…';
+  document.getElementById('mywfWarns').innerHTML = '';
+  document.getElementById('mywfProgress').style.display = 'none';
+  const resBox = document.getElementById('mywfResult');
+  resBox.className = 'empty'; resBox.style.display = ''; resBox.innerHTML = '正在转换工作流 JSON…';
+  document.getElementById('mywfJobMsg').textContent = '转换中…';
+  card.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  if(!r || !r.api){
+    try{
+      r = await (await fetch('/api/user_workflows/convert', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})})).json();
+    }catch(e){ toast('转换失败：' + e.message); resBox.innerHTML = '<div class="alert"><b>转换失败</b>' + esc(e.message) + '</div>'; document.getElementById('mywfJobMsg').textContent = '转换失败'; return; }
+    if(!r || r.error || !r.api){
+      const msg = (r && r.error) || '未知错误';
+      toast('转换失败：' + msg);
+      document.getElementById('mywfJobMsg').textContent = '转换失败';
+      resBox.innerHTML = '<div class="alert"><b>转换失败</b>' + esc(String(msg).slice(0, 800)) + '</div>';
+      return;
+    }
+  }
+  document.getElementById('mywfRunTitle').textContent = w.title + ' · ' + r.node_count + ' 个节点 · ' + (w.format === 'api' ? 'API 格式直接提交' : '界面格式 → 已转换');
+  renderMyWfWarns(r.warnings, document.getElementById('mywfWarns'));
+  resBox.innerHTML = '已转换，正在提交给 ComfyUI…';
+  document.getElementById('mywfJobMsg').textContent = '提交中…';
+  try{
+    const rr = await (await fetch('/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({api: r.api})})).json();
+    if(!rr || !rr.ok){
+      const msg = (rr && rr.error) || '提交失败';
+      document.getElementById('mywfJobMsg').textContent = '提交失败';
+      resBox.innerHTML = '<div class="alert"><b>提交失败</b>' + esc(String(msg).slice(0, 1500)) + '</div>';
+      toast('提交失败：' + String(msg).slice(0, 160));
+      return;
+    }
+    mywfRunState = {timer: null, pid: rr.prompt_id, item: w, startedAt: Date.now()};
+    resBox.innerHTML = 'ComfyUI 已排队，等待执行…';
+    document.getElementById('mywfJobMsg').textContent = '执行中 ' + rr.prompt_id.slice(0, 8);
+    mywfShowProgress('queued', 0, '已提交，等待 ComfyUI 调度', 0);
+    mywfPoll();
+  }catch(e){
+    toast('提交失败：' + e.message);
+    resBox.innerHTML = '<div class="alert"><b>提交失败</b>' + esc(e.message) + '</div>';
+    document.getElementById('mywfJobMsg').textContent = '提交失败';
+  }
+}
+
+function mywfPoll(){
+  clearInterval(mywfRunState.timer);
+  let ticks = 0;
+  mywfRunState.timer = setInterval(async () => {
+    ticks++;
+    const st = mywfRunState; if(!st) return;
+    try{
+      const h = await (await fetch('/api/job/' + st.pid)).json();
+      const p = h.progress || {};
+      if(h.done){
+        clearInterval(st.timer); st.timer = null;
+        const resBox = document.getElementById('mywfResult');
+        if(h.status === 'error' || h.error){
+          document.getElementById('mywfJobMsg').textContent = '执行出错';
+          mywfShowProgress('error', 0, '执行出错', (Date.now() - st.startedAt) / 1000, h.error || '执行出错');
+          resBox.className = ''; resBox.innerHTML = '<div class="alert"><b>执行出错</b>' + esc(String(i18nErr(h.error || 'ComfyUI 执行出错')).slice(0, 1500)) + '</div>';
+          toast('工作流执行出错');
+          return;
+        }
+        const imgs = h.outputs || [];
+        document.getElementById('mywfJobMsg').textContent = '完成 · 输出 ' + imgs.length + ' 个';
+        mywfShowProgress('done', 100, '完成', (Date.now() - st.startedAt) / 1000);
+        resBox.className = ''; resBox.style.display = '';
+        resBox.innerHTML = imgs.length ? mywfResultHtml(imgs, st.item)
+          : '<div class="empty">执行完成，但没有返回图片/视频，请查看 ComfyUI 控制台。</div>';
+        if(imgs.length){
+          const title = (st.item && st.item.title) || '我的工作流';
+          addHistory({time: new Date().toLocaleString(), cat: 'my', group: '我的工作流', title: title,
+            recipe: 'workflow:' + title, fields: {workflow: title, prompt: (st.item && st.item.prompt) || ''},
+            outputs: imgs, prompt_id: st.pid});
+          resBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        }
+        return;
+      }
+      const label = [p.node_label, p.max ? `第 ${p.value}/${p.max} 步` : ''].filter(Boolean).join(' · ');
+      const running = (p.pct || 0) > 0 || (p.state && p.state !== 'queued');
+      document.getElementById('mywfJobMsg').textContent = (running ? '执行中 ' : '排队中 ') + Math.round((Date.now() - st.startedAt) / 1000) + 's';
+      mywfShowProgress(running ? 'running' : 'queued', p.pct || 0, label || (running ? '执行中…' : '排队等待 ComfyUI'), p.elapsed);
+    }catch(e){}
+    if(ticks > 4800){
+      clearInterval(st.timer); st.timer = null;
+      document.getElementById('mywfJobMsg').textContent = '超时，请到 ComfyUI 查看';
+    }
+  }, 1500);
+}
+
+function mywfOpenInComfy(id){
+  const w = mywfItem(id); if(!w) return;
+  if(isRemoteComfy()){ toast('这是远端 ComfyUI：请直接在 ComfyUI 左侧工作流列表里打开它'); return; }
+  const comfyBase = String((D && (D.comfy_url || D.comfy)) || 'http://127.0.0.1:8188').replace(/\/+$/, '');
+  window.open(comfyBase + '/?workflow=' + encodeURIComponent(w.rel), '_blank');
+}
+async function mywfOpenDir(){
+  try{
+    const r = await (await fetch('/api/user_workflows/open_dir', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})).json();
+    if(!r || !r.ok) toast((r && r.error) || '无法打开工作流目录');
+  }catch(e){ toast('打开目录失败：' + e.message); }
+}
+async function mywfDelete(id){
+  const w = mywfItem(id); if(!w) return;
+  if(w.source === 'remote'){ toast('远端工作流请在 ComfyUI 里删除（配置台只读）'); return; }
+  if(!confirm('确定从 config 工作流目录删除「' + w.title + '」？\n文件：' + w.rel + '\n（只删除这一个 JSON 文件，需要时可重新导入）')) return;
+  try{
+    const r = await (await fetch('/api/user_workflows/delete', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id})})).json();
+    if(!r || !r.ok){ toast((r && r.error) || '删除失败'); return; }
+    toast('已删除：' + w.title);
+    if(mywfCurId === id) mywfClearJson();
+    mywfLoad(true);
+  }catch(e){ toast('删除失败：' + e.message); }
+}
+async function mywfImportFiles(files){
+  const arr = [...(files || [])];
+  if(!arr.length) return;
+  const payload = [];
+  for(const f of arr){
+    try{ payload.push({name: f.name, content: await f.text()}); }
+    catch(e){ toast('读取 ' + f.name + ' 失败：' + e.message); }
+  }
+  const inp = document.getElementById('mywfFile'); if(inp) inp.value = '';
+  if(!payload.length) return;
+  try{
+    const r = await (await fetch('/api/user_workflows/import', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({files: payload})})).json();
+    if(r && r.saved && r.saved.length){
+      toast('已导入 ' + r.saved.length + ' 个工作流：' + r.saved.map(s => s.name).join('、').slice(0, 100));
+      mywfLoad(true);
+    } else {
+      toast('导入失败：' + ((r && r.error) || (r && r.errors && r.errors[0]) || '不是有效的 ComfyUI 工作流 JSON'));
+    }
+  }catch(e){ toast('导入失败：' + e.message); }
+}
+
 let DL = null, dlParsed = null, dlParsedBase = null, dlRec = null, dlPollTimer = null, dlHadActive = false;
 
 function dlVal(id){ const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
@@ -3128,6 +3471,7 @@ function savePageState(){
   try{
     localStorage.setItem('comfy_panel_page', JSON.stringify({
       view: (document.getElementById('view-dl') && document.getElementById('view-dl').style.display !== 'none') ? 'dl'
+        : (document.getElementById('view-my') && document.getElementById('view-my').style.display !== 'none') ? 'my'
         : (document.getElementById('view-asset').style.display === 'none' ? 'work' : 'asset'),
       assetTab, cat, groupId, recipeId,
       disabled: [...disabledKeys], removed: [...removedKeys], extra: extraNames,
@@ -3139,7 +3483,7 @@ function restorePageState(){
   let s = {};
   try{ s = JSON.parse(localStorage.getItem('comfy_panel_page')||'{}'); }catch(e){}
   // URL 深链：?view=work|asset|dl（也方便直接打开模型下载页）
-  try{ const q = new URLSearchParams(location.search); const qv = q.get('view'); if(qv === 'work' || qv === 'asset' || qv === 'dl') s.view = qv; }catch(e){}
+  try{ const q = new URLSearchParams(location.search); const qv = q.get('view'); if(qv === 'work' || qv === 'asset' || qv === 'dl' || qv === 'my') s.view = qv; }catch(e){}
   if((D.categories||[]).some(c=>c.id===s.cat)) cat = s.cat;
   if(['samples','prompts','models','combos','history'].includes(s.assetTab)) assetTab = s.assetTab;
   const cobj = D.categories.find(x=>x.id===cat);
@@ -3150,7 +3494,7 @@ function restorePageState(){
   disabledKeys = new Set(Array.isArray(s.disabled) ? s.disabled : []);
   removedKeys = new Set(Array.isArray(s.removed) ? s.removed : []);
   extraNames = Array.isArray(s.extra) ? s.extra : [];
-  setView(s.view==='asset' ? 'asset' : (s.view==='dl' ? 'dl' : 'work'), assetTab);
+  setView(s.view==='asset' ? 'asset' : (s.view==='dl' ? 'dl' : (s.view==='my' ? 'my' : 'work')), assetTab);
   onGroupChange();
   if(wantRecipe && G(groupId)?.recipes.includes(wantRecipe)){
     const sel = document.getElementById('recipeSel');
@@ -3514,6 +3858,11 @@ function viewHistory(){
 }
 function loadHist(id){
   const x=getHistory().find(v=>v.id===id); if(!x){ toast('找不到这条生成记录'); return; }
+  if(x.cat === 'my'){
+    setView('my');
+    toast('这是「我的工作流」的记录：可在列表里找到同名工作流重新运行' + (x.title ? '（' + x.title + '）' : ''));
+    return;
+  }
   const r = R(x.recipe);
   const g = G(x.group);
   // 旧记录可能缺 cat / group / recipe：按配方或模型组反推

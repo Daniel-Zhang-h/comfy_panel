@@ -1,8 +1,26 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-  "synced_at": "2026-12-23 15:12:47",
+  "synced_at": "2026-12-23 15:52:52",
   "models": {
     "checkpoints": [
+      {
+        "name": "3Guofeng3_v34.safetensors",
+        "dir": "checkpoints",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "SD1.5通用底模-fp16.safetensors",
+        "dir": "checkpoints",
+        "size": "2.0 GB",
+        "preview": "/file/model/checkpoints/SD1.5%E9%80%9A%E7%94%A8%E5%BA%95%E6%A8%A1-fp16.png"
+      },
+      {
+        "name": "国风3_v34-国风水墨-SD1.5.safetensors",
+        "dir": "checkpoints",
+        "size": "2.1 GB",
+        "preview": "/file/model/checkpoints/%E5%9B%BD%E9%A3%8E3_v34-%E5%9B%BD%E9%A3%8E%E6%B0%B4%E5%A2%A8-SD1.5.png"
+      },
       {
         "name": "夜明Yoake-Illustrious_V4.safetensors",
         "dir": "checkpoints",
@@ -36,9 +54,21 @@
         "dir": "unet",
         "size": "3.2 GB",
         "preview": "/file/model/unet/%E5%9B%BE%E7%94%9F%E8%A7%86%E9%A2%91%E4%B8%BB%E6%A8%A1%E5%9E%8B-Wan2.2-5B-Q4.png"
+      },
+      {
+        "name": "首尾帧模型-Wan2.1-14B-Q3.gguf",
+        "dir": "unet",
+        "size": "—",
+        "preview": null
       }
     ],
     "diffusion_models": [
+      {
+        "name": "wan_2.2_B_anime_v01_000153000.safetensors",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "z_image_turbo_bf16.safetensors",
         "dir": "diffusion_models",
@@ -56,6 +86,12 @@
         "dir": "diffusion_models",
         "size": "5.8 GB",
         "preview": "/file/model/diffusion_models/%E6%96%87%E7%94%9F%E5%9B%BE%E5%BA%95%E6%A8%A1-ZImageTurbo-int8-%E5%8F%A4%E9%A3%8E%E5%86%99%E5%AE%9E.png"
+      },
+      {
+        "name": "首尾帧模型-Wan2.1-14B-Q3.gguf",
+        "dir": "diffusion_models",
+        "size": "7.4 GB",
+        "preview": "/file/model/diffusion_models/%E9%A6%96%E5%B0%BE%E5%B8%A7%E6%A8%A1%E5%9E%8B-Wan2.1-14B-Q3.png"
       }
     ],
     "text_encoders": [
@@ -67,6 +103,12 @@
       },
       {
         "name": "qwen_3_4b_fp8_mixed.safetensors",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "umt5-xxl-encoder-Q4_K_M.gguf",
         "dir": "text_encoders",
         "size": "—",
         "preview": null
@@ -86,6 +128,12 @@
     ],
     "vae": [
       {
+        "name": "VAE-Wan2.1视频.safetensors",
+        "dir": "vae",
+        "size": "242.1 MB",
+        "preview": "/file/model/vae/VAE-Wan2.1%E8%A7%86%E9%A2%91.png"
+      },
+      {
         "name": "VAE-Wan2.2视频.safetensors",
         "dir": "vae",
         "size": "1.3 GB",
@@ -102,11 +150,29 @@
         "dir": "vae",
         "size": "—",
         "preview": null
+      },
+      {
+        "name": "wan2.2_vae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "wan_2.1_vae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
       }
     ],
     "clip_vision": [
       {
         "name": "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors",
+        "dir": "clip_vision",
+        "size": "1.2 GB",
+        "preview": null
+      },
+      {
+        "name": "clip_vision_h.safetensors",
         "dir": "clip_vision",
         "size": "1.2 GB",
         "preview": null
@@ -141,7 +207,25 @@
         "preview": null
       },
       {
+        "name": "face_yolov8m.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "hand_yolov8s.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
         "name": "segm/person_yolov8m-seg.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "yolov8m.pt",
         "dir": "ultralytics",
         "size": "—",
         "preview": null

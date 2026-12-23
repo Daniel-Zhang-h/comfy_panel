@@ -1285,6 +1285,600 @@ def build_api(wf):
         api[str(nid)] = e
     return api, key_to_nid, warnings
 
+# ---------------------------------------------------------------------------
+# config 目录里的自备 / 复制来的 JSON 工作流（user/default/workflows）
+# 列出来 → 界面展示 → 一键转成 API prompt 并运行
+# ---------------------------------------------------------------------------
+OBJ_INFO_FILE = os.path.join(HERE, "object_info_cache.json")
+OBJ_INFO_TTL = 300
+_OBJ_INFO = {"url": "", "ts": 0.0, "data": None}
+_OBJ_INFO_LOCK = threading.Lock()
+
+def get_object_info(force=False, timeout=30):
+    """读取所连 ComfyUI 的 /object_info（所有节点及输入定义）。
+    用于把别人分享的任意界面工作流转成 API prompt（支持自定义节点）。
+    取不到时回退到上次缓存（内存 / object_info_cache.json）。"""
+    with _OBJ_INFO_LOCK:
+        if (not force and _OBJ_INFO["data"] is not None and _OBJ_INFO["url"] == COMFY
+                and time.time() - _OBJ_INFO["ts"] < OBJ_INFO_TTL):
+            return _OBJ_INFO["data"]
+    data = None
+    try:
+        data = comfy_get("/object_info", timeout)
+    except Exception:
+        data = None
+    if isinstance(data, dict) and data:
+        with _OBJ_INFO_LOCK:
+            _OBJ_INFO.update(url=COMFY, ts=time.time(), data=data)
+        try:
+            tmp = OBJ_INFO_FILE + ".tmp"
+            json.dump({"url": COMFY, "ts": time.time()}, open(tmp, "w", encoding="utf-8"))
+            # 单独存 data，避免大对象重复序列化到同一个文件
+            os.replace(tmp, OBJ_INFO_FILE + ".meta")
+            tmp2 = OBJ_INFO_FILE + ".tmp2"
+            json.dump(data, open(tmp2, "w", encoding="utf-8"), ensure_ascii=False)
+            os.replace(tmp2, OBJ_INFO_FILE)
+        except Exception:
+            pass
+        return data
+    with _OBJ_INFO_LOCK:
+        if _OBJ_INFO["data"] is not None:
+            return _OBJ_INFO["data"]
+    try:
+        cached = json.load(open(OBJ_INFO_FILE, encoding="utf-8"))
+        if isinstance(cached, dict) and cached:
+            with _OBJ_INFO_LOCK:
+                _OBJ_INFO.update(url="", ts=0.0, data=cached)
+            return cached
+    except Exception:
+        pass
+    return None
+
+_LINK_ONLY_NATIVE = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
+_WIDGET_KIND_EXTRA = {"COMFY_DYNAMICCOMBO_V3", "COMFY_MATCHTYPE_V3"}
+_SKIP_NODE_TYPES = {"MarkdownNote", "Note", "Reroute", "PrimitiveNode", "Label (rgthree)",
+                    "Reroute (rgthree)", "Fast Groups Bypasser (rgthree)", "Fast Groups Muter (rgthree)",
+                    "Note (rgthree)", "Note Plus (mtb)", "Note Plus"}
+
+def _ui_link_list(wf):
+    links = wf.get("links", []) or []
+    flat = []
+    for l in links:
+        if isinstance(l, list) and l and isinstance(l[0], list):
+            flat.extend(l)
+        elif isinstance(l, dict) and "id" in l:
+            flat.append([l.get("id"), l.get("origin_id"), l.get("origin_slot"),
+                         l.get("target_id"), l.get("target_slot"), l.get("type")])
+        else:
+            flat.append(l)
+    return flat
+
+def _obj_input_specs(info):
+    """object_info 里某节点的输入定义，按前端创建控件的顺序（required → optional）：
+    返回 [(name, kind, opts)]"""
+    inp = info.get("input") or {}
+    order = info.get("input_order") or {}
+    out = []
+    for sec in ("required", "optional"):
+        d = inp.get(sec) or {}
+        if not isinstance(d, dict): continue
+        names = order.get(sec) or list(d.keys())
+        for nm in names:
+            if nm not in d: continue
+            spec = d[nm]
+            if not isinstance(spec, (list, tuple)) or not spec: continue
+            kind = spec[0]
+            opts = spec[1] if len(spec) > 1 and isinstance(spec[1], dict) else {}
+            out.append((nm, kind, opts))
+    return out
+
+def _widget_plan(info, node_type):
+    """widgets_values 每一项对应的输入名；None 表示占位控制值（WIDGET_MAP 里的 None）。
+    ctrl=True 表示该值后面可能紧跟一个 control_after_generate 控件值需要跳过。
+    返回 None 表示节点类型未知、无法按定义对应。"""
+    if info:
+        out = []
+        for nm, kind, opts in _obj_input_specs(info):
+            if opts.get("forceInput"): continue
+            is_widget = isinstance(kind, list) or kind in _LINK_ONLY_NATIVE or kind in _WIDGET_KIND_EXTRA
+            if not is_widget: continue
+            ctrl = bool(opts.get("control_after_generate")) or (kind == "INT" and nm in ("seed", "noise_seed"))
+            out.append((nm, ctrl))
+        return out
+    wnames = WIDGET_MAP.get(node_type)
+    if wnames is not None:
+        return [((nm, False) if nm is not None else (None, False)) for nm in wnames]
+    return None
+
+def build_api_dynamic(wf, object_info=None):
+    """界面格式（UI）工作流 → API prompt，优先基于 ComfyUI /object_info 的节点定义，
+    支持别人分享的工作流里的任意/自定义节点；支持 mute(2)/bypass(4)、Reroute、PrimitiveNode。
+    也接受已是 API 格式的 JSON（直接规范化后返回）。
+    返回 (api, warnings, meta)"""
+    if not isinstance(wf, dict):
+        raise ValueError("工作流不是 JSON 对象")
+    # API 格式：{id: {"class_type": ..., "inputs": {...}}}
+    if not isinstance(wf.get("nodes"), list):
+        vals = [v for v in wf.values() if isinstance(v, dict)]
+        if vals and all("class_type" in v for v in vals):
+            api = {}
+            for k, v in wf.items():
+                if not isinstance(v, dict) or "class_type" not in v: continue
+                api[str(k)] = {"class_type": v["class_type"], "inputs": dict(v.get("inputs") or {})}
+            return api, [], {"format": "api"}
+        raise ValueError("工作流 JSON 缺少 nodes（既不是界面格式也不是 API 格式）")
+    nodes = {}
+    for n in wf.get("nodes", []):
+        if isinstance(n, dict) and n.get("id") is not None:
+            nodes[str(n["id"])] = n
+    link_src = {}
+    links_by_dst = {}
+    flat_links = _ui_link_list(wf)
+    for l in flat_links:
+        if not (isinstance(l, list) and len(l) >= 5): continue
+        try:
+            lid = int(l[0])
+            link_src[lid] = (str(l[1]), int(l[2]))
+            links_by_dst.setdefault(str(l[3]), []).append((lid, l[4]))
+        except Exception:
+            continue
+
+    def node_out_type(nid, slot):
+        n = nodes.get(str(nid))
+        if not n: return None
+        outs = n.get("outputs") or []
+        if 0 <= slot < len(outs) and isinstance(outs[slot], dict):
+            return outs[slot].get("type") or outs[slot].get("name")
+        return None
+
+    def resolve_link(lid, seen=None):
+        seen = seen or set()
+        try: lid = int(lid)
+        except Exception: return None
+        if lid in seen or lid not in link_src: return None
+        seen.add(lid)
+        oid, oslot = link_src[lid]
+        n = nodes.get(oid)
+        if not n: return None
+        t = str(n.get("type") or "")
+        if t in ("Reroute", "Reroute (rgthree)"):
+            for i in n.get("inputs") or []:
+                if isinstance(i, dict) and i.get("link") is not None:
+                    return resolve_link(i["link"], seen)
+            return None
+        if t == "PrimitiveNode":
+            wv = n.get("widgets_values")
+            val = None
+            if isinstance(wv, list) and wv: val = wv[0]
+            elif isinstance(wv, dict) and wv: val = list(wv.values())[0]
+            return ("value", val) if val is not None else None
+        mode = n.get("mode", 0)
+        if mode == 2: return None          # muted：不执行
+        if mode == 4:                      # bypass：按同类型输入透传
+            ot = node_out_type(oid, oslot)
+            cands = [i for i in (n.get("inputs") or []) if isinstance(i, dict) and i.get("link") is not None]
+            for i in cands:
+                it = i.get("type") or ""
+                if ot and (it == ot or i.get("name") == ot):
+                    r = resolve_link(i["link"], seen)
+                    if r is not None: return r
+            if ot:
+                for i in cands:
+                    it = i.get("type") or ""
+                    if it in ("*", "ANY", "COMBO"):
+                        r = resolve_link(i["link"], seen)
+                        if r is not None: return r
+            return None
+        return [str(oid), oslot]
+
+    api, warnings, missing_types = {}, [], set()
+    bypassed = []
+    for nid, n in nodes.items():
+        t = str(n.get("type") or "")
+        if not t or t in SKIP_TYPES or t in _SKIP_NODE_TYPES or t.startswith("Note"):
+            continue
+        mode = n.get("mode", 0)
+        if mode == 2: continue             # 禁用的节点不提交
+        if mode == 4: bypassed.append(t)
+        info = object_info.get(t) if isinstance(object_info, dict) else None
+        e_inputs = {}
+        # 1) 连线输入（含被转成输入的 widget）
+        node_ins = [i for i in (n.get("inputs") or []) if isinstance(i, dict)]
+        for idx, i in enumerate(node_ins):
+            nm = i.get("name")
+            if not nm: continue
+            lid = i.get("link")
+            if lid is None:
+                # 兜底：部分工作流节点 inputs[].link 为空，但 links 表里记录了指向该节点/端口的连线
+                for cand_id, dp in links_by_dst.get(str(nid), []):
+                    if dp == idx or (isinstance(dp, str) and dp == nm):
+                        lid = cand_id; break
+            if lid is None: continue
+            r = resolve_link(lid)
+            if r is None: continue
+            e_inputs[nm] = r[1] if (isinstance(r, tuple) and len(r) == 2 and r[0] == "value") else r
+        # 2) widgets_values → 具名输入
+        wv = n.get("widgets_values")
+        if isinstance(wv, dict):
+            for k, v in wv.items():
+                if k in ("control_after_generate",) or k in e_inputs: continue
+                e_inputs[k] = v
+        elif isinstance(wv, list) and wv:
+            plan = _widget_plan(info, t)
+            if plan is not None:
+                wi = 0
+                for nm, ctrl in plan:
+                    if nm is None:            # WIDGET_MAP 的 None = 控制值占位
+                        if wi < len(wv): wi += 1
+                        continue
+                    if wi >= len(wv): break
+                    val = wv[wi]; wi += 1
+                    if ctrl and wi < len(wv) and isinstance(wv[wi], str) and wv[wi] in ("fixed", "increment", "decrement", "randomize"):
+                        wi += 1
+                    if nm not in e_inputs:
+                        e_inputs[nm] = val
+                if info is None:
+                    missing_types.add(t)
+            else:
+                # 完全未知的节点：尝试按 node.inputs 里声明的 widget 顺序取值
+                wnames = [i.get("name") for i in (n.get("inputs") or []) if isinstance(i, dict) and i.get("widget")]
+                if wnames:
+                    for idx, nm in enumerate(wnames):
+                        if idx < len(wv) and nm and nm not in e_inputs:
+                            e_inputs[nm] = wv[idx]
+                missing_types.add(t)
+        api[str(nid)] = {"class_type": t, "inputs": e_inputs}
+    if missing_types:
+        warnings.append("以下节点类型未在 ComfyUI 的 /object_info 里找到（可能未安装对应自定义节点）：" + "、".join(sorted(missing_types)))
+    if bypassed:
+        warnings.append("工作流里有 %d 个被旁路(bypass)的节点，已按 ComfyUI 前端语义透传/忽略：%s" % (len(bypassed), "、".join(sorted(set(bypassed))[:12])))
+    return api, warnings, {"format": "ui"}
+
+def build_api_best(wf, object_info=None):
+    """有 object_info 用动态映射（支持任意/自定义节点）；没有则回退面板自带的 WIDGET_MAP 映射。"""
+    if isinstance(object_info, dict) and object_info:
+        try:
+            api, warns, meta = build_api_dynamic(wf, object_info)
+            if api:
+                return api, warns, meta
+        except Exception:
+            pass
+    if isinstance(wf, dict) and not isinstance(wf.get("nodes"), list):
+        return build_api_dynamic(wf, {})
+    api, _key_to_nid, warns = build_api(wf)
+    return api, warns, {"format": "ui"}
+
+def wf_config_dirs():
+    """配置台读取的工作流目录：<ComfyUI 项目位置>/user/default/workflows"""
+    out = []
+    try:
+        root = dl_project_root()
+    except Exception:
+        root = ROOT
+    for r in (root, ROOT, WF_DIR and os.path.dirname(os.path.dirname(os.path.dirname(WF_DIR)))):
+        if not r: continue
+        d = os.path.join(r, "user", "default", "workflows")
+        if os.path.isdir(d) and os.path.abspath(d) not in out:
+            out.append(os.path.abspath(d))
+    return out
+
+def _wf_detect_format(obj):
+    if isinstance(obj, dict):
+        if isinstance(obj.get("nodes"), list): return "ui"
+        vals = [v for v in obj.values() if isinstance(v, dict)]
+        if vals and all("class_type" in v for v in vals): return "api"
+    return ""
+
+_MODEL_EXTS = (".safetensors", ".gguf", ".pt", ".pth", ".ckpt", ".bin")
+
+def _wf_models_used(obj, fmt):
+    """工作流里引用的模型（按已装模型/别名匹配；未装的按模型扩展名兜底列出）"""
+    try: models_map = current_models()
+    except Exception: models_map = {}
+    name2key = {}
+    for d, arr in (models_map or {}).items():
+        for it in arr or []:
+            nm = it.get("name") if isinstance(it, dict) else None
+            if not nm: continue
+            name2key[nm] = d + "/" + nm
+            name2key[nm.replace("\\", "/").split("/")[-1]] = d + "/" + nm
+    alias = installed_alias_basename_map()
+    vals = []
+    if fmt == "ui":
+        for n in obj.get("nodes") or []:
+            if not isinstance(n, dict): continue
+            wv = n.get("widgets_values")
+            if isinstance(wv, dict): vals.extend(v for v in wv.values() if isinstance(v, str))
+            elif isinstance(wv, list): vals.extend(v for v in wv if isinstance(v, str))
+    elif fmt == "api":
+        for v in obj.values():
+            if not isinstance(v, dict): continue
+            for iv in (v.get("inputs") or {}).values():
+                if isinstance(iv, str): vals.append(iv)
+    out, seen = [], set()
+    for v in vals:
+        s = str(v).strip()
+        if not s or len(s) > 260: continue
+        b = s.replace("\\", "/").split("/")[-1]
+        key = name2key.get(s) or name2key.get(b)
+        if not key and b in alias: key = name2key.get(alias[b])
+        if key:
+            if key in seen: continue
+            seen.add(key)
+            d, nm = key.split("/", 1)
+            out.append({"key": key, "name": nm, "dir": d, "exists": True})
+        elif b.lower().endswith(_MODEL_EXTS):
+            mk = "missing/" + b
+            if mk in seen: continue
+            seen.add(mk)
+            out.append({"key": mk, "name": s, "dir": "", "exists": False})
+    return out
+
+def _wf_primary_prompt(obj, fmt):
+    """尽量取出工作流的主提示词：采样器 positive 输入所连的 CLIPTextEncode 文本（取不到再退回最长文本）"""
+    texts = []
+    primary = ""
+    if fmt == "ui":
+        nodes = {str(n.get("id")): n for n in (obj.get("nodes") or []) if isinstance(n, dict)}
+        link_src = {}
+        for l in _ui_link_list(obj):
+            if isinstance(l, list) and len(l) >= 3:
+                try: link_src[int(l[0])] = str(l[1])
+                except Exception: pass
+        def text_of(nid):
+            n = nodes.get(str(nid))
+            if not isinstance(n, dict) or "CLIPTextEncode" not in str(n.get("type") or ""): return ""
+            wv = n.get("widgets_values")
+            if isinstance(wv, list) and wv and isinstance(wv[0], str): return wv[0].strip()
+            if isinstance(wv, dict) and isinstance(wv.get("text"), str): return wv["text"].strip()
+            return ""
+        for n in nodes.values():
+            if not isinstance(n, dict) or n.get("mode") == 2: continue
+            t = str(n.get("type") or "")
+            if not any(k in t for k in ("KSampler", "SamplerCustom", "CFGGuider")):
+                continue
+            for i in n.get("inputs") or []:
+                if isinstance(i, dict) and i.get("name") == "positive" and i.get("link") is not None:
+                    oid = link_src.get(int(i["link"]))
+                    if oid:
+                        tx = text_of(oid)
+                        if tx: primary = tx; break
+            if primary: break
+            wv = n.get("widgets_values")
+            if isinstance(wv, dict) and isinstance(wv.get("positive"), str):
+                primary = wv["positive"].strip(); break
+        for n in nodes.values():
+            if isinstance(n, dict) and n.get("mode") != 2:
+                tx = text_of(n.get("id"))
+                if tx: texts.append(tx)
+    elif fmt == "api":
+        for v in obj.values():
+            if isinstance(v, dict) and any(k in str(v.get("class_type") or "") for k in ("KSampler", "SamplerCustom", "CFGGuider")):
+                pos = (v.get("inputs") or {}).get("positive")
+                if isinstance(pos, list) and pos:
+                    src = obj.get(str(pos[0]))
+                    if isinstance(src, dict) and isinstance((src.get("inputs") or {}).get("text"), str):
+                        primary = src["inputs"]["text"].strip()
+                        if primary: break
+        for v in obj.values():
+            if isinstance(v, dict) and "CLIPTextEncode" in str(v.get("class_type") or ""):
+                t = (v.get("inputs") or {}).get("text")
+                if isinstance(t, str) and t.strip(): texts.append(t.strip())
+    if primary: return primary[:300]
+    if not texts: return ""
+    return max(texts, key=len)[:300]
+
+def _wf_entry(oid, title, rel, source, obj, fmt, size, mtime, extra=None):
+    if fmt == "ui":
+        nodes = obj.get("nodes") or []
+        types = sorted({str(n.get("type")) for n in nodes if isinstance(n, dict) and n.get("type")})
+        types = [t for t in types if t not in _SKIP_NODE_TYPES and t not in SKIP_TYPES]
+        ncount = len(nodes)
+    else:
+        types = sorted({str(v.get("class_type")) for v in obj.values() if isinstance(v, dict) and v.get("class_type")})
+        ncount = len(obj)
+    models = _wf_models_used(obj, fmt)
+    miss = [m["name"] for m in models if not m["exists"]]
+    e = {"id": oid, "title": title, "rel": rel, "source": source, "format": fmt,
+         "nodes": ncount, "node_types": types[:80], "models": models, "missing": miss,
+         "prompt": _wf_primary_prompt(obj, fmt),
+         "size": size, "mtime": time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime)) if mtime else ""}
+    if extra: e.update(extra)
+    return e
+
+_CONFIG_WF_LOCK = threading.Lock()
+_CONFIG_WF_CACHE = {"ts": 0.0, "data": None}
+
+def _wf_parse_file(fp):
+    try:
+        raw = open(fp, "r", encoding="utf-8-sig", errors="replace").read()
+    except Exception as ex:
+        return None, "", "读取失败：" + str(ex)[:80]
+    if not raw.strip():
+        return None, "", "文件为空"
+    try:
+        obj = json.loads(raw)
+    except Exception as ex:
+        return None, "", "JSON 解析失败：" + str(ex)[:100]
+    fmt = _wf_detect_format(obj)
+    if not fmt:
+        return None, "", "不是 ComfyUI 工作流 JSON（缺少 nodes / class_type）"
+    return obj, fmt, ""
+
+def _remote_userdata_wf_names():
+    """远端 ComfyUI 的 user/default/workflows 文件列表（含一层子文件夹）"""
+    out = []
+    try:
+        names = comfy_get("/api/userdata?dir=workflows", 8)
+    except Exception:
+        return out
+    if not isinstance(names, list): return out
+    for nm in names:
+        if not isinstance(nm, str) or not nm: continue
+        if nm.endswith(".json") and not nm.endswith(".api.json"):
+            out.append(nm)
+        elif "/" not in nm and "." not in nm:
+            # 可能是子文件夹：尝试列出里面的 json
+            try:
+                sub = comfy_get("/api/userdata?dir=" + urllib.parse.quote("workflows/" + nm, safe=""), 6)
+                if isinstance(sub, list):
+                    for s2 in sub:
+                        if isinstance(s2, str) and s2.endswith(".json") and not s2.endswith(".api.json"):
+                            out.append(nm + "/" + s2)
+            except Exception:
+                pass
+    return out
+
+def list_config_workflows(force=False, include_remote=True):
+    """列出 config 目录（本机 + 所连远端 ComfyUI）里的全部 JSON 工作流，带格式/节点/模型信息"""
+    now = time.time()
+    with _CONFIG_WF_LOCK:
+        c = _CONFIG_WF_CACHE["data"]
+        if not force and c is not None and now - _CONFIG_WF_CACHE["ts"] < 8:
+            return json.loads(json.dumps(c, ensure_ascii=False))
+    items, errors = [], []
+    dirs = wf_config_dirs()
+    local_rels = set()
+    for d in dirs:
+        for root, subdirs, files in os.walk(d):
+            subdirs[:] = [x for x in sorted(subdirs) if not x.startswith(".") and not x.startswith("_backup")]
+            for fn in sorted(files):
+                if fn.startswith("."): continue
+                if not fn.lower().endswith(".json") or fn.lower().endswith(".api.json"): continue
+                fp = os.path.abspath(os.path.join(root, fn))
+                rel = os.path.relpath(fp, d).replace("\\", "/")
+                if rel in local_rels: continue
+                local_rels.add(rel)
+                obj, fmt, err = _wf_parse_file(fp)
+                if not obj:
+                    errors.append(rel + "：" + err); continue
+                try: st = os.stat(fp)
+                except Exception: st = None
+                title = os.path.splitext(fn)[0] if "/" not in rel else os.path.splitext(rel)[0].replace("/", " / ")
+                items.append(_wf_entry("local::" + rel, title, rel, "local", obj, fmt,
+                                       st.st_size if st else 0, st.st_mtime if st else 0))
+    remote_on = False
+    if include_remote and not is_local_comfy():
+        remote_on = True
+        for rel in _remote_userdata_wf_names():
+            fn = rel.split("/")[-1]
+            if fn.startswith("__") or rel in local_rels: continue
+            try:
+                obj = comfy_get("/api/userdata/" + urllib.parse.quote("workflows/" + rel, safe=""), 12)
+            except Exception:
+                continue
+            fmt = _wf_detect_format(obj)
+            if not fmt: continue
+            title = os.path.splitext(fn)[0] if "/" not in rel else os.path.splitext(rel)[0].replace("/", " / ")
+            items.append(_wf_entry("remote::" + rel, title, rel, "remote", obj, fmt, 0, 0))
+    items.sort(key=lambda x: (0 if x["source"] == "local" else 1, x["title"].lower()))
+    data = {"workflows": items, "dirs": dirs, "errors": errors, "remote": remote_on,
+            "scanned_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+    with _CONFIG_WF_LOCK:
+        _CONFIG_WF_CACHE["ts"] = time.time()
+        _CONFIG_WF_CACHE["data"] = data
+    return json.loads(json.dumps(data, ensure_ascii=False))
+
+def load_config_workflow(wf_id):
+    """按列表 id 读取工作流 JSON：返回 (obj, fmt, title, meta)"""
+    s = str(wf_id or "")
+    if s.startswith("remote::"):
+        rel = s[len("remote::"):]
+        obj = comfy_get("/api/userdata/" + urllib.parse.quote("workflows/" + rel, safe=""), 20)
+        fmt = _wf_detect_format(obj)
+        if not fmt: raise ValueError("远端文件不是有效的 ComfyUI 工作流 JSON")
+        title = os.path.splitext(rel.split("/")[-1])[0]
+        return obj, fmt, title, {"source": "remote", "rel": rel}
+    rel = s[len("local::"):] if s.startswith("local::") else s
+    fp = None
+    for d in wf_config_dirs():
+        base = os.path.abspath(d)
+        cand = os.path.abspath(os.path.join(base, *rel.replace("\\", "/").split("/")))
+        if cand.lower().startswith(base.lower() + os.sep) and os.path.isfile(cand):
+            fp = cand; break
+    if not fp:
+        raise FileNotFoundError("工作流文件不存在：" + rel + "（可能已被移动或删除）")
+    obj, fmt, err = _wf_parse_file(fp)
+    if not obj: raise ValueError(err or "无法读取工作流")
+    title = os.path.splitext(os.path.basename(fp))[0]
+    return obj, fmt, title, {"source": "local", "rel": rel, "path": fp}
+
+def convert_config_workflow(wf_id):
+    """把 config 目录里的工作流转成可直接提交的 API prompt"""
+    obj, fmt, title, meta = load_config_workflow(wf_id)
+    warnings = []
+    if fmt == "api":
+        api, w2, m = build_api_dynamic(obj, None)
+        warnings.extend(w2)
+    else:
+        oi = get_object_info()
+        api, warnings, m = build_api_best(obj, oi)
+        if not oi:
+            warnings.append("暂时连不上 ComfyUI / 没有节点定义缓存，已回退到面板内置节点映射；自定义节点可能不完整")
+    if not api:
+        raise ValueError("工作流里没有可执行的节点")
+    return {"ok": True, "api": api, "warnings": warnings, "format": fmt, "title": title,
+            "meta": meta, "node_count": len(api)}
+
+def import_config_workflows(files):
+    """导入别人分享的工作流 JSON 到 config 工作流目录（user/default/workflows）"""
+    dirs = wf_config_dirs()
+    if not dirs:
+        root = os.path.join(dl_project_root(), "user", "default", "workflows")
+        try: os.makedirs(root, exist_ok=True); dirs = [root]
+        except Exception as ex:
+            return {"ok": False, "error": "无法创建工作流目录：" + str(ex)}
+    target = dirs[0]
+    saved, errors = [], []
+    for f in files or []:
+        if not isinstance(f, dict): continue
+        raw_name = str(f.get("name") or "导入的工作流.json").replace("\\", "/").split("/")[-1]
+        content = f.get("content")
+        if isinstance(content, (dict, list)):
+            obj = content
+        else:
+            try: obj = json.loads(str(content or ""))
+            except Exception as ex:
+                errors.append(raw_name + "：JSON 解析失败 " + str(ex)[:60]); continue
+        fmt = _wf_detect_format(obj)
+        if not fmt:
+            errors.append(raw_name + "：不是有效的 ComfyUI 工作流（缺 nodes 或 class_type）"); continue
+        name = safe_wf_filename(raw_name)
+        stem, ext = os.path.splitext(name)
+        cand = name; i = 2
+        while os.path.exists(os.path.join(target, cand)):
+            cand = f"{stem}-{i}{ext}"; i += 1
+        try:
+            with open(os.path.join(target, cand), "w", encoding="utf-8") as fh:
+                json.dump(obj, fh, ensure_ascii=False, indent=2)
+            saved.append({"name": cand, "rel": cand, "format": fmt, "title": os.path.splitext(cand)[0]})
+        except Exception as ex:
+            errors.append(raw_name + "：写入失败 " + str(ex)[:80])
+    with _CONFIG_WF_LOCK:
+        _CONFIG_WF_CACHE["ts"] = 0.0
+    return {"ok": bool(saved), "saved": saved, "errors": errors, "dir": target}
+
+def delete_config_workflow(wf_id):
+    s = str(wf_id or "")
+    if s.startswith("remote::"):
+        return {"ok": False, "error": "远端工作流请在 ComfyUI 里删除（配置台只读）"}
+    rel = s[len("local::"):] if s.startswith("local::") else s
+    fp = None
+    for d in wf_config_dirs():
+        base = os.path.abspath(d)
+        cand = os.path.abspath(os.path.join(base, *rel.replace("\\", "/").split("/")))
+        if cand.lower().startswith(base.lower() + os.sep) and os.path.isfile(cand):
+            fp = cand; break
+    if not fp:
+        return {"ok": False, "error": "工作流文件不存在"}
+    try:
+        os.remove(fp)
+    except Exception as ex:
+        return {"ok": False, "error": "删除失败：" + str(ex)[:120]}
+    with _CONFIG_WF_LOCK:
+        _CONFIG_WF_CACHE["ts"] = 0.0
+    return {"ok": True, "deleted": rel}
+
 def check_group(group):
     missing, ok = [], []
     for d, name, role, hint in group["models"]:
@@ -4894,6 +5488,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not (isinstance(wf_obj, dict) and isinstance(wf_obj.get("nodes"), list) and wf_obj.get("nodes")):
                     self.send_json({"error": "工作流不是界面格式（缺少 nodes），无法在 ComfyUI 前端打开"}, 422); return
                 self.send_raw(raw, "application/json; charset=utf-8"); return
+            if path == "/api/user_workflows":
+                try:
+                    d = list_config_workflows(force=bool(qs.get("refresh")))
+                except Exception as ex:
+                    d = {"workflows": [], "dirs": [], "errors": ["扫描失败：" + str(ex)], "remote": False}
+                self.send_json(d); return
             if path == "/api/prompts":
                 self.send_json(load_prompts()); return
             if path == "/api/history":
@@ -5297,6 +5897,29 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": bool(out.strip()), "text": out, "to": body.get("to") or "zh"}); return
                 except Exception as ex:
                     self.send_json({"error": "翻译失败：" + str(ex)}, 502); return
+            if path == "/api/user_workflows/convert":
+                try:
+                    self.send_json(convert_config_workflow(body.get("id"))); return
+                except Exception as ex:
+                    self.send_json({"error": str(ex)}, 400); return
+            if path == "/api/user_workflows/import":
+                files = body.get("files")
+                if not isinstance(files, list):
+                    files = [{"name": body.get("filename"), "content": body.get("content")}] if body.get("content") else []
+                res = import_config_workflows(files)
+                self.send_json(res, 200 if res.get("ok") else 400); return
+            if path == "/api/user_workflows/delete":
+                res = delete_config_workflow(body.get("id"))
+                self.send_json(res, 200 if res.get("ok") else 400); return
+            if path == "/api/user_workflows/open_dir":
+                dirs_ = wf_config_dirs()
+                if not dirs_:
+                    self.send_json({"ok": False, "error": "没有找到工作流目录（user/default/workflows）"}, 404); return
+                try:
+                    dl_open_explorer(dirs_[0])
+                    self.send_json({"ok": True, "path": dirs_[0]}); return
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": "打开目录失败：" + str(ex)[:120]}, 500); return
             if path == "/api/generate":
                 res = generate_workflow(body.get("recipe"), body.get("fields", {}),
                                         disabled=body.get("disabled") or [],
