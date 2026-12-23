@@ -821,8 +821,42 @@ def save_url_book(book, current=None):
     if current: st["comfy_url"] = current
     save_settings(st)
 
+_LOCAL_IP_CACHE = {"ts": 0.0, "ips": set()}
+
+
+def _local_machine_ips():
+    """本机所有地址（含主机名解析、Linux hostname -I 的 tailscale/内网 IP）"""
+    now = time.time()
+    if _LOCAL_IP_CACHE["ips"] and now - _LOCAL_IP_CACHE["ts"] < 120:
+        return _LOCAL_IP_CACHE["ips"]
+    ips = {"127.0.0.1", "localhost", "0.0.0.0", "::1"}
+    try:
+        import socket
+        hn = socket.gethostname()
+        for res in socket.getaddrinfo(hn, None):
+            ip = str(res[4][0] or "").split("%")[0]
+            if ip: ips.add(ip)
+    except Exception:
+        pass
+    try:
+        import subprocess
+        out = subprocess.check_output(["hostname", "-I"], timeout=2).decode("utf-8", "ignore")
+        for ip in out.split():
+            if ip: ips.add(ip)
+    except Exception:
+        pass
+    _LOCAL_IP_CACHE["ts"] = now
+    _LOCAL_IP_CACHE["ips"] = ips
+    return ips
+
+
 def is_local_comfy():
-    return COMFY_HOST in ("127.0.0.1", "localhost", "0.0.0.0", "::1") and COMFY_PORT == 8188 and os.path.isdir(ROOT)
+    # 本机地址（loopback + 本机各网卡/tailscale IP）且端口 8188 且本机存在 ComfyUI 目录 → 视为本机模式
+    host = COMFY_HOST or ""
+    if host not in ("127.0.0.1", "localhost", "0.0.0.0", "::1"):
+        if host not in _local_machine_ips():
+            return False
+    return COMFY_PORT == 8188 and os.path.isdir(ROOT)
 
 # 同步缓存（避免每次页面加载都去请求 ComfyUI 的模型/工作流信息）
 _CACHE_MEM = {"mtime": -1, "data": None}
@@ -898,9 +932,9 @@ def safe_folder_name(name, default=""):
     return s
 
 def current_models():
-    c = load_sync_cache()
-    if c and isinstance(c.get("models"), dict):
-        return c["models"]
+    """模型清单永远来自配置台所在机器的 models 目录（实时扫描），
+    与当前填的 ComfyUI 地址无关：下载到哪里，就看哪里有哪些模型。
+    连别的服务器的 ComfyUI 时，对方服务器有哪些模型另存为 comfy_models 供上传对比。"""
     return scan_models()
 
 def human_size(p):
@@ -1132,9 +1166,11 @@ def save_prompts(data):
     os.replace(tmp, PROMPT_FILE)
 
 def scan_models():
+    """扫描本机（配置台所在服务器）models 目录：以界面上配置的 ComfyUI 项目位置 / models 目录为准"""
     result = {}
+    base_models = dl_models_root()
     for d in MODEL_DIRS:
-        folder = os.path.join(MODELS, d)
+        folder = os.path.join(base_models, d)
         items = []
         if os.path.isdir(folder):
             for root, _, files in os.walk(folder):
@@ -1155,7 +1191,7 @@ def scan_models():
     return result
 
 def model_exists(d, name):
-    return os.path.isfile(os.path.join(MODELS, d, name))
+    return os.path.isfile(os.path.join(dl_models_root(), d, name))
 
 def list_inputs():
     items = []
@@ -1999,11 +2035,12 @@ def _comfy_api_get(path, timeout=15):
 def _enrich_local_model(d, name):
     item = {"name": name, "dir": d, "size": "—", "preview": None}
     try:
-        full = os.path.join(MODELS, d, *name.split("/"))
+        _base = dl_models_root()
+        full = os.path.join(_base, d, *name.split("/"))
         if os.path.isfile(full):
             item["size"] = human_size(full)
             png_rel = os.path.splitext(name)[0] + ".png"
-            png_full = os.path.join(MODELS, d, *png_rel.split("/"))
+            png_full = os.path.join(_base, d, *png_rel.split("/"))
             if os.path.isfile(png_full):
                 item["preview"] = ("/file/model/" + urllib.parse.quote(d) + "/" +
                                    "/".join(urllib.parse.quote(x) for x in png_rel.split("/")))
@@ -2124,9 +2161,116 @@ def sync_from_comfy():
              "workflows_remote": remote_wfs, "workflows_fetched": fetched}
     save_sync_cache(cache)
     total = sum(len(v) for v in models.values())
+    _REMOTE_MODELS_SYNC["ts"] = time.time()
     info.update({"ok": True, "models_count": total, "workflows_fetched": len(fetched),
                  "workflows_remote": len(remote_wfs), "synced_at": cache["synced_at"], "system": system})
     return info
+
+_REMOTE_MODELS_SYNC = {"ts": 0.0}
+_REMOTE_MODELS_LOCK = threading.Lock()
+API_DIR_SOURCES = {
+    "checkpoints": ["checkpoints"], "loras": ["loras"],
+    "unet": ["unet", "unet_gguf"],
+    "diffusion_models": ["diffusion_models", "unet_gguf", "diffusion_models_gguf"],
+    "text_encoders": ["text_encoders", "clip_gguf", "text_encoders_gguf"],
+    "vae": ["vae"], "clip_vision": ["clip_vision"], "controlnet": ["controlnet"],
+    "ipadapter": ["ipadapter"], "ultralytics": ["ultralytics"], "style_models": ["style_models"],
+}
+
+
+def fetch_comfy_models_only(timeout=8):
+    """只拉取当前 ComfyUI 的模型文件列表（不改工作流/不写其它缓存）；失败返回 None"""
+    models = {}
+    try:
+        api_dirs = _comfy_api_get("/api/models", timeout)
+        if not isinstance(api_dirs, list): api_dirs = []
+    except Exception:
+        try:
+            api_dirs = _comfy_api_get("/models", timeout)
+            if not isinstance(api_dirs, list): api_dirs = []
+        except Exception:
+            return None
+    if api_dirs:
+        for d in MODEL_DIRS:
+            names = []
+            for src in API_DIR_SOURCES.get(d, [d]):
+                try:
+                    got = _comfy_api_get("/api/models/" + urllib.parse.quote(src), timeout + 4)
+                except Exception:
+                    got = []
+                if isinstance(got, list):
+                    names.extend(x for x in got if isinstance(x, str) and x)
+            seen = set(); items = []
+            for nm in names:
+                rel = nm.replace("\\", "/")
+                if rel in seen: continue
+                seen.add(rel)
+                items.append(_enrich_local_model(d, rel))
+            items.sort(key=lambda x: x["name"])
+            models[d] = items
+        return models
+    # 旧版 ComfyUI 无 /api/models：退化为 /object_info 下拉选项
+    try:
+        obj = _comfy_api_get("/object_info", 6)
+    except Exception:
+        return None
+    MAP_OBJ = {
+        "checkpoints": [("CheckpointLoaderSimple", "ckpt_name")],
+        "loras": [("LoraLoader", "lora_name"), ("LoraLoaderModelOnly", "lora_name")],
+        "diffusion_models": [("UNETLoader", "unet_name"), ("UnetLoaderGGUF", "unet_name"), ("UnetLoaderGGUFAdvanced", "unet_name")],
+        "unet": [("UNETLoader", "unet_name"), ("UnetLoaderGGUF", "unet_name"), ("UnetLoaderGGUFAdvanced", "unet_name")],
+        "text_encoders": [("CLIPLoader", "clip_name"), ("CLIPLoaderGGUF", "clip_name")],
+        "vae": [("VAELoader", "vae_name")],
+        "clip_vision": [("CLIPVisionLoader", "clip_name")],
+        "controlnet": [("ControlNetLoader", "control_net_name")],
+    }
+    for d in MODEL_DIRS:
+        names = []
+        for node, key in MAP_OBJ.get(d, []):
+            try:
+                opts = (obj.get(node) or {}).get("input", {}).get("required", {}).get(key, [[]])[0]
+                if isinstance(opts, list): names.extend(opts)
+            except Exception:
+                pass
+        names = sorted(set(str(x).replace("\\", "/") for x in names if isinstance(x, str)))
+        models[d] = [_enrich_local_model(d, n) for n in names]
+    return models
+
+
+def refresh_remote_models(min_interval=4.0):
+    """远程模式：刷新 sync_cache 里的模型清单（有变化时清 combos 缓存）。返回是否执行了刷新。"""
+    if is_local_comfy():
+        return False
+    now = time.time()
+    if now - _REMOTE_MODELS_SYNC["ts"] < min_interval:
+        return False
+    if not _REMOTE_MODELS_LOCK.acquire(blocking=False):
+        return False
+    try:
+        if time.time() - _REMOTE_MODELS_SYNC["ts"] < min_interval:
+            return False
+        models = fetch_comfy_models_only(2.5)
+        _REMOTE_MODELS_SYNC["ts"] = time.time()
+        if models is None:
+            return False
+        cache = load_sync_cache() or {}
+        changed = cache.get("models") != models
+        cache["models"] = models
+        cache["comfy_url"] = COMFY
+        cache["synced_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        save_sync_cache(cache)
+        if changed:
+            _COMBOS_CACHE["ts"] = 0.0
+        try:
+            _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
+        except Exception:
+            pass
+        return True
+    except Exception:
+        return False
+    finally:
+        _REMOTE_MODELS_LOCK.release()
+
 
 def remote_output_url(name, sub="", kind="output"):
     if is_local_comfy():
@@ -3149,7 +3293,7 @@ def dl_run_task(tid):
         overwrite = bool(t.get("overwrite"))
         t["status"] = "downloading"; t["error"] = ""; t["speed"] = 0
         t["updated_at"] = time.time()
-        _DL_INSTALLED_CACHE["ts"] = 0.0
+        _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
 
     if os.path.isfile(dest) and not overwrite:
         dl_set_task(tid, status="error", error="目标位置已有同名文件（如需覆盖请重新开始并选择覆盖）")
@@ -3171,7 +3315,7 @@ def dl_run_task(tid):
                 os.replace(part, dest)
                 dl_set_task(tid, status="done", downloaded=os.path.getsize(dest), size=os.path.getsize(dest),
                             speed=0, finished_at=time.time())
-                _DL_INSTALLED_CACHE["ts"] = 0.0
+                _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
                 dl_save_state()
                 return
             raise
@@ -3243,7 +3387,7 @@ def dl_run_task(tid):
         actual = os.path.getsize(dest)
         dl_set_task(tid, status="done", downloaded=actual, size=actual or t.get("size") or 0,
                     speed=0, finished_at=time.time(), error="")
-        _DL_INSTALLED_CACHE["ts"] = 0.0
+        _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
         dl_save_state()
     except Exception as ex:
         if f:
@@ -3285,7 +3429,7 @@ def dl_run_task_sftp(tid):
         part = dest + ".part"
         overwrite = bool(t.get("overwrite"))
         t["status"] = "downloading"; t["error"] = ""; t["speed"] = 0; t["updated_at"] = time.time()
-        _DL_INSTALLED_CACHE["ts"] = 0.0
+        _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
     if os.path.isfile(dest) and not overwrite:
         dl_set_task(tid, status="error", error="目标位置已有同名文件（如需覆盖请重新开始并选择覆盖）")
         return
@@ -3351,7 +3495,7 @@ def dl_run_task_sftp(tid):
         actual = os.path.getsize(dest)
         dl_set_task(tid, status="done", downloaded=actual, size=actual or total,
                     speed=0, finished_at=time.time(), error="")
-        _DL_INSTALLED_CACHE["ts"] = 0.0
+        _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
         dl_save_state()
     except Exception as ex:
         if f:
@@ -3513,40 +3657,6 @@ def dl_start_task(body):
         folder2, tlabel, why2 = dl_guess_type(filename, url=url)
         why = why or why2
     overwrite = bool(body.get("overwrite"))
-    # 连接的是远程 ComfyUI：下载直接通过 SSH 在远端主机上完成，保存到远端 models 目录（不动本机）
-    if not is_local_comfy():
-        cfg, err = dl_ssh_ready_for_download()
-        if err:
-            return {"error": err, "need_ssh": True}
-        remote_dir = str(cfg.get("remote_dir") or "").strip().rstrip("/")
-        rfolder = posixpath.join(remote_dir, folder)
-        rpath = posixpath.join(rfolder, filename)
-        with DL_LOCK:
-            for t in DL_TASKS:
-                if t.get("proto") == "ssh" and t.get("dest") == rpath and t.get("status") in ("queued", "downloading"):
-                    return {"ok": True, "task": dl_task_public(t), "reused": True, "remote": True}
-            task = {"id": "dl_" + uuid.uuid4().hex[:10], "url": url, "filename": filename, "folder": folder,
-                    "rel": folder + "/" + filename, "dest": rpath, "size": size,
-                    "downloaded": 0, "status": "queued", "speed": 0, "error": "",
-                    "source": source, "type": tlabel, "why": why, "overwrite": overwrite,
-                    "proto": "ssh", "remote": True, "remote_dir": remote_dir,
-                    "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
-            DL_TASKS.insert(0, task)
-            del DL_TASKS[60:]
-            if task["id"] not in DL_QUEUE:
-                DL_QUEUE.append(task["id"])
-            DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
-            out = dl_task_public(task)
-        try:
-            dl_remember_link(folder, filename, url, "download")
-        except Exception:
-            pass
-        dl_save_state()
-        dl_ensure_worker()
-        res = {"ok": True, "task": out, "remote": True}
-        if mapped_from:
-            res["mapped_from"] = mapped_from
-        return res
     root = dl_models_root()
     dest = os.path.join(root, folder, filename)
     if os.path.isfile(dest) and not overwrite:
@@ -3662,7 +3772,7 @@ def dl_control_task(body):
             deleted_file = None
             if (in_models or in_dl) and os.path.isfile(ap):
                 try:
-                    os.remove(ap); deleted_file = ap; _DL_INSTALLED_CACHE["ts"] = 0.0
+                    os.remove(ap); deleted_file = ap; _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
                 except Exception as ex:
                     return {"error": "删除本地文件失败（可能被 ComfyUI 占用）：" + str(ex)[:140]}
             DL_TASKS.remove(t)
@@ -4256,7 +4366,7 @@ def dl_remember_link(folder, rel, url, source="download"):
     links[key] = {"url": url, "source": source, "at": time.strftime("%Y-%m-%d %H:%M:%S")}
     try:
         save_model_links(links)
-        _DL_INSTALLED_CACHE["ts"] = 0.0
+        _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
     except Exception:
         pass
 
@@ -4274,7 +4384,7 @@ def dl_set_link(body):
     links = load_model_links()
     links[folder + "/" + filename] = {"url": url, "source": "manual", "at": time.strftime("%Y-%m-%d %H:%M:%S")}
     save_model_links(links)
-    _DL_INSTALLED_CACHE["ts"] = 0.0
+    _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
     return {"ok": True, "url": url}
 
 
@@ -4336,7 +4446,7 @@ def dl_delete_model(folder, filename):
         if os.path.isfile(path + ".part"): os.remove(path + ".part")
     except Exception:
         pass
-    _DL_INSTALLED_CACHE["ts"] = 0.0
+    _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
     return {"ok": True, "folder": folder, "filename": rel, "freed": size, "freed_text": dl_human(size)}
 
 
@@ -4512,7 +4622,7 @@ def dl_rename_model(body):
         _COMBOS_CACHE["ts"] = 0.0
     except Exception:
         pass
-    _DL_INSTALLED_CACHE["ts"] = 0.0
+    _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
     return {"ok": True, "folder": folder, "old_name": filename, "new_name": new_rel,
             "original_name": original, "renamed_previews": renamed_previews, "updated_refs": updated}
 
@@ -4698,8 +4808,9 @@ class Handler(BaseHTTPRequestHandler):
                     "status": status, "categories": CATEGORIES, "groups": effective_groups(),
                     "hidden_groups": load_hidden_groups(),
                     "recipes": RECIPES, "models": current_models(),
-                    # 远程模式下工作页按远程模型判断已装；同时带上本机已装模型与改名别名，本机下载/改名后也能识别
-                    "local_models": (None if is_local_comfy() else scan_models()),
+                    # 所连 ComfyUI（可能是另一台服务器）上报的模型清单：仅用于提示「本机已有、远端未装 → 上传」
+                    "comfy_models": (None if is_local_comfy() else ((load_sync_cache() or {}).get("models") or {})),
+                    "local_models": None,
                     "model_aliases": model_alias_key_map(),
                     "inputs": list_inputs(),
                     "samples": build_samples(),
@@ -4839,7 +4950,7 @@ class Handler(BaseHTTPRequestHandler):
                 if len(parts) != 2:
                     self.send_json({"error": "bad path"}, 400); return
                 kind, rel = parts
-                base = {"model": MODELS, "input": INPUT_DIR, "output": OUTPUT_DIR}.get(kind)
+                base = {"model": dl_models_root(), "input": INPUT_DIR, "output": OUTPUT_DIR}.get(kind)
                 if not base:
                     self.send_json({"error": "bad kind"}, 400); return
                 self.send_file(safe_join(base, rel)); return
@@ -5026,7 +5137,7 @@ class Handler(BaseHTTPRequestHandler):
                     cfg = dl_save_config(body if isinstance(body, dict) else {})
                 except Exception as ex:
                     self.send_json({"error": "保存配置失败：" + str(ex)}, 400); return
-                _DL_INSTALLED_CACHE["ts"] = 0.0
+                _DL_INSTALLED_CACHE["ts"] = 0.0; _COMBOS_CACHE["ts"] = 0.0
                 self.send_json({"ok": True, "config": cfg}); return
             if path == "/api/dl/ssh_test":
                 if isinstance(body.get("ssh"), dict):
@@ -5136,6 +5247,23 @@ class Handler(BaseHTTPRequestHandler):
                     book.append({"url": nu, "name": _url_default_name(nu)})
                 save_url_book(book, nu)
                 self.send_json({"ok": True, "comfy_url": COMFY, "comfy_urls": book}); return
+            if path == "/api/refresh_models":
+                if not is_local_comfy():
+                    _REMOTE_MODELS_SYNC["ts"] = 0.0
+                    try: refresh_remote_models(0)
+                    except Exception: pass
+                _COMBOS_CACHE["ts"] = 0.0
+                try:
+                    stats = comfy_get("/system_stats", 3)
+                    status = {"online": True, "device": stats.get("devices", [{}])[0].get("name", "GPU")}
+                except Exception:
+                    status = {"online": False, "device": None}
+                cache = load_sync_cache() or {}
+                self.send_json({"ok": True, "models": current_models(),
+                                "comfy_models": (None if is_local_comfy() else ((cache.get("models") or {}))),
+                                "combos": combos(), "status": status,
+                                "synced_at": cache.get("synced_at")}); return
+
             if path == "/api/sync":
                 if body.get("comfy_url"):
                     nu = _norm_comfy_url(body.get("comfy_url") or "")

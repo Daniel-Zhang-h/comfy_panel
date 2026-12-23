@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-    "synced_at": "2026-12-23 14:31:38",
+  "synced_at": "2026-12-23 15:12:47",
   "models": {
     "checkpoints": [
       {
@@ -17,6 +17,12 @@
       }
     ],
     "loras": [
+      {
+        "name": "Wan2.2官方动漫LoRA_v01-视频动漫化.safetensors",
+        "dir": "loras",
+        "size": "307.6 MB",
+        "preview": "/file/model/loras/Wan2.2%E5%AE%98%E6%96%B9%E5%8A%A8%E6%BC%ABLoRA_v01-%E8%A7%86%E9%A2%91%E5%8A%A8%E6%BC%AB%E5%8C%96.png"
+      },
       {
         "name": "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
         "dir": "loras",
@@ -70,9 +76,21 @@
         "dir": "text_encoders",
         "size": "5.2 GB",
         "preview": "/file/model/text_encoders/%E6%96%87%E6%9C%AC%E7%BC%96%E7%A0%81%E5%99%A8-Qwen3-4B-ZImage%E4%B8%93%E7%94%A8.png"
+      },
+      {
+        "name": "文本编码器-UMT5-XXL-Q4.gguf",
+        "dir": "text_encoders",
+        "size": "3.4 GB",
+        "preview": "/file/model/text_encoders/%E6%96%87%E6%9C%AC%E7%BC%96%E7%A0%81%E5%99%A8-UMT5-XXL-Q4.png"
       }
     ],
     "vae": [
+      {
+        "name": "VAE-Wan2.2视频.safetensors",
+        "dir": "vae",
+        "size": "1.3 GB",
+        "preview": "/file/model/vae/VAE-Wan2.2%E8%A7%86%E9%A2%91.png"
+      },
       {
         "name": "VAE-ZImage-FLUX兼容.safetensors",
         "dir": "vae",

@@ -708,6 +708,25 @@ function syncQuickNav(){
   const inAsset = document.getElementById('view-asset').style.display !== 'none';
   document.querySelectorAll('.nav button[data-tab]').forEach(b=>b.classList.toggle('on', inAsset && b.dataset.tab===assetTab));
 }
+let _modelsRefreshBusy = false, _modelsRefreshAt = 0;
+async function refreshModelsLight(){
+  // 轻量刷新：只更新模型清单/组合/连接状态，不重置表单
+  if(_modelsRefreshBusy || Date.now() - _modelsRefreshAt < 5000) return;
+  _modelsRefreshBusy = true;
+  try{
+    const r = await (await fetch('/api/refresh_models', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    if(r && r.ok){
+      if(r.models) D.models = r.models;
+      if(r.comfy_models !== undefined) D.comfy_models = r.comfy_models;
+      if(r.combos) D.combos = r.combos;
+      if(r.status) D.status = r.status;
+      if(r.synced_at !== undefined) D.synced_at = r.synced_at;
+      _modelsRefreshAt = Date.now();
+      renderGroupSel(); renderGroupInfo(); syncConnUI();
+    }
+  }catch(e){}
+  finally{ _modelsRefreshBusy = false; }
+}
 function setView(v, tab){
   const vd = document.getElementById('view-dl');
   if(v === 'dl' && !vd) v = 'work';
@@ -717,7 +736,7 @@ function setView(v, tab){
   document.getElementById('tab-work').classList.toggle('on',v==='work');
   document.getElementById('tab-asset').classList.toggle('on',v==='asset');
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
-  if(v==='work' && recipeId) renderGroupInfo();
+  if(v==='work'){ renderGroupInfo(); refreshModelsLight(); }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
@@ -840,7 +859,6 @@ function groupState(g){
   const miss = g.models.filter(m=>!removedKeys.has(m[0]+'/'+m[1]) && !hasModel(m[0],m[1]));
   return {miss, ok: g.models.length-miss.length, ready: miss.length===0};
 }
-function _localModels(dir){ return (D && D.local_models && D.local_models[dir]) || []; }
 function _aliasCurName(dir, name){
   // 改名后的当前文件名（server 返回 "folder/旧名" -> "folder/新名"）
   const a = D && D.model_aliases || {};
@@ -848,21 +866,23 @@ function _aliasCurName(dir, name){
   return cur ? cur.split('/').slice(1).join('/') : '';
 }
 function hasModel(dir,name){
-  // 远程模式：远程已装；或 本机已装（含改名后文件名）——本机已有不再显示缺失
-  if((D?.models?.[dir]||[]).some(m=>m.name===name)) return true;
-  const loc = _localModels(dir);
-  if(!loc.length) return false;
-  if(loc.some(m=>m.name===name)) return true;
+  // 已装/缺失一律看配置台本机配置的 models 目录（D.models = 本机实时扫描）
+  const list = D?.models?.[dir] || [];
+  if(list.some(m=>m.name===name)) return true;
   const cur = _aliasCurName(dir, name);
-  return !!(cur && loc.some(m=>m.name===cur));
+  return !!(cur && list.some(m=>m.name===cur));
 }
-function remoteHasModel(dir,name){ return (D?.models?.[dir]||[]).some(m=>m.name===name); }
+function remoteHasModel(dir,name){
+  // 所连 ComfyUI 服务器上报的模型清单（仅当 ComfyUI 在另一台机器上时有对比意义；同机时即本机清单）
+  const cm = (D && D.comfy_models) || (D && D.models) || {};
+  return (cm?.[dir]||[]).some(m=>m.name===name);
+}
 function modelInfo(dir,name){
-  const a = (D?.models?.[dir]||[]).find(m=>m.name===name);
+  const list = D?.models?.[dir]||[];
+  const a = list.find(m=>m.name===name);
   if(a) return a;
-  const loc = _localModels(dir);
-  if(!loc.length) return undefined;
-  return loc.find(m=>m.name===name) || (()=>{ const cur = _aliasCurName(dir,name); return cur ? loc.find(m=>m.name===cur) : undefined; })();
+  const cur = _aliasCurName(dir,name);
+  return cur ? list.find(m=>m.name===cur) : undefined;
 }
 
 function renderNav(){
@@ -1261,8 +1281,11 @@ function renderGroupInfo(){
       ${s.miss.map(m=>`<li><span class="pill miss">缺</span> <b>${m[2]}</b> · <code>${esc(m[1])}</code> <button type="button" class="ghost dlmissbtn" onclick="dlDownloadMissing('${escAttr(m[0])}','${escAttr(m[1])}')">⬇ 下载补充</button><div class="hint">下载：${esc(m[3])}　→ 放入 <code>ComfyUI/models/${m[0]}</code></div></li>`).join('')}
       </ul></div>`;
   } else {
-    const needUp = isRemoteComfy() ? (g.models||[]).filter(m=>!removedKeys.has(m[0]+'/'+m[1]) && !remoteHasModel(m[0],m[1]) && hasModel(m[0],m[1])) : [];
-    if(needUp.length){
+    const remoteOffline = isRemoteComfy() && !!(D && D.status && D.status.online === false);
+    const needUp = (isRemoteComfy() && !remoteOffline && D && D.comfy_models) ? (g.models||[]).filter(m=>!removedKeys.has(m[0]+'/'+m[1]) && !remoteHasModel(m[0],m[1]) && hasModel(m[0],m[1])) : [];
+    if(remoteOffline){
+      ma.innerHTML = `<div class="alert warn"><b>⚠ 远程 ComfyUI 当前离线</b>：当前按上次同步的模型列表显示（上次同步：${esc((D && D.synced_at) || '未知')}），远端恢复后刷新页面/切回本页会自动重新拉取。</div>`;
+    } else if(needUp.length){
       ma.innerHTML = `<div class="alert warn"><b>⚠ 有 ${needUp.length} 个模型本机已装，但远程 ComfyUI 还没装</b>：${needUp.map(m=>esc(m[1])).join('、')}。在下方模型卡片点「⇧ 上传远端」上传后，点右上角「⟳ 同步」刷新远程模型列表即可在远程生成使用。</div>`;
     } else {
       ma.innerHTML = `<div class="note">✓ 本组模型已全部就位${g.recipes.length?'，可以直接生成并运行':''}</div>`;
@@ -1278,9 +1301,10 @@ function modelRow(m, bad, optional, inRecipe){
   const canBypass = !bad && cm && cm.bypassable;
   const off = disabledKeys.has(key);      // 仅置灰
   const rm = removedKeys.has(key);        // 从本次工作流移除
-  const localOnly = !bad && isRemoteComfy() && !remoteHasModel(dir, name) && hasModel(dir, name);
+  const remoteOffline = isRemoteComfy() && !!(D && D.status && D.status.online === false);
+  const localOnly = !bad && isRemoteComfy() && !remoteOffline && !!(D && D.comfy_models) && !remoteHasModel(dir, name) && hasModel(dir, name);
   const st = bad ? (optional?'未装可选':'<span class="pill miss">缺失</span>')
-    : (localOnly ? '<span class="pill warn">本机已装 · 远端未装</span>' : '<span class="pill ok">已装</span>');
+    : (localOnly ? '<span class="pill warn">本机已装 · 所连 ComfyUI 未装</span>' : '<span class="pill ok">已装</span>');
   const sm = sampleForModel(dir,name);
   const thumb = sm
     ? `<div class="thumb">${sampleMedia(sm,'','width:100%;height:100%;object-fit:contain')}</div>`
@@ -1330,7 +1354,7 @@ async function dlLocateModel(folder, name){
   setView('dl');
   await dlLoad(true);
   await new Promise(r=>setTimeout(r, 80));
-  const box = document.getElementById(isRemoteComfy() ? 'dlRemoteBox' : 'dlInstalledBox');
+  const box = document.getElementById('dlInstalledBox');
   let el = null;
   if(box){
     const items = box.querySelectorAll('.dlfile');
@@ -1339,7 +1363,7 @@ async function dlLocateModel(folder, name){
     }
   }
   if(!el){
-    toast(isRemoteComfy() ? ('远端主机没有安装「' + name + '」，可在下方粘贴链接下载补充') : ('「' + name + '」当前未安装，可在下方粘贴链接下载'));
+    toast('「' + name + '」当前未安装，可在下方粘贴链接下载');
     const card = document.getElementById('dlParseCard');
     if(card) card.scrollIntoView({behavior:'smooth', block:'center'});
     return;
@@ -2344,20 +2368,16 @@ async function dlLoad(force){
 }
 
 function applyRemoteDlUI(c){
-  const remote = isRemoteComfy();
+  // 下载永远保存到「配置台所在机器」的项目位置 / models 目录；ComfyUI 地址只决定工作流在哪里执行
   const h3 = document.getElementById('dlCfgH3');
-  if(h3) h3.innerHTML = remote
-    ? '⚙ 远端下载配置（SSH） <small>当前连接远程 ComfyUI：模型直接下载到远端主机 models 目录，不保存到本机</small>'
-    : '⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small>';
-  const lr = document.getElementById('dlLocalCfgRow'); if(lr) lr.style.display = remote ? 'none' : '';
-  const mr = document.getElementById('dlMirrorRow'); if(mr) mr.style.display = remote ? 'none' : '';
+  if(h3) h3.innerHTML = '⚙ 项目位置 &amp; SSH 上传配置 <small>下载目录 = 项目位置 / models / 类型子目录（本机模型清单也按这个目录扫描）</small>';
+  const lr = document.getElementById('dlLocalCfgRow'); if(lr) lr.style.display = '';
+  const mr = document.getElementById('dlMirrorRow'); if(mr) mr.style.display = '';
   const st = document.getElementById('dlSshSub');
-  if(st) st.innerHTML = remote
-    ? 'SSH 远端配置（必填） <small>远端下载与上传共用：主机 / 用户名 / 密码或私钥 / 远端 models 目录</small>'
-    : 'SSH 远端上传 <small>上传到 远端 models 目录 / 类型目录 / 文件名（自动建目录，先传 .part 再改名）</small>';
-  const warn = document.getElementById('dlSshWarn');
-  if(warn) warn.style.display = (remote && !(c && c.ssh_ready)) ? '' : 'none';
-  const ic = document.getElementById('dlInstalledCard'); if(ic) ic.style.display = remote ? 'none' : '';
+  if(st) st.innerHTML = 'SSH 上传到别的服务器（可选） <small>把本机模型上传到另一台 ComfyUI 服务器：远端 models 目录 / 类型目录 / 文件名</small>';
+  const warn = document.getElementById('dlSshWarn'); if(warn) warn.style.display = 'none';
+  const ic = document.getElementById('dlInstalledCard'); if(ic) ic.style.display = '';
+  const rn = document.getElementById('dlRemoteNote'); if(rn) rn.style.display = 'none';
 }
 function dlFillCfg(){
   const c = DL && DL.config; if(!c) return;
@@ -2372,8 +2392,6 @@ function dlFillCfg(){
     try{ shHost = new URL(D.comfy_url || D.comfy || '').hostname || ''; }catch(e){}
   }
   dlSetVal('dlSshHost', shHost);
-  const rn = document.getElementById('dlRemoteNote');
-  if(rn) rn.style.display = isRemoteComfy() ? '' : 'none';
   applyRemoteDlUI(c);
   dlSetVal('dlSshPort', sh.port || 22);
   dlSetVal('dlSshUser', sh.user || '');
@@ -2573,7 +2591,7 @@ function renderDLParsed(r){
       <button type="button" class="btn pri" onclick="dlStartParsed()">开始下载</button>
       <button type="button" class="btn sec" onclick="dlCopyParsed()" title="复制这个模型的下载直链，发给别人可直接下载">📋 复制下载链接</button>
     </div>
-    <div class="dlres-desc">将下载到：<code>${isRemoteComfy() ? esc('远端主机 ' + (((DL && DL.config && DL.config.ssh) || {}).remote_dir || '（请先在下方填写远端 models 目录）') + '/' + (dlVal('dlPickFolder') || r.folder) + '/' + (dlVal('dlPickName') || r.filename)) : esc((DL && DL.config && DL.config.models_root) || r.models_root || '') + '\\<所选目录>\\<保存文件名>'}</code></div>
+    <div class="dlres-desc">将下载到：<code>${esc((DL && DL.config && DL.config.models_root) || r.models_root || '')}\&lt;所选目录&gt;\&lt;保存文件名&gt;</code></div>
   </div>`;
 }
 function dlStartPayloadFromParsed(){
@@ -2931,30 +2949,8 @@ async function dlRemoteModel(folder, name){
   }catch(e){ toast('下载失败：' + e.message); }
 }
 function renderDLRemote(){
-  const card = document.getElementById('dlRemoteCard'); if(!card) return;
-  if(!isRemoteComfy()){ card.style.display = 'none'; return; }
-  card.style.display = '';
-  const h3 = card.querySelector('h3');
-  if(h3) h3.innerHTML = '远端已有模型 <small id="dlRemoteMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlLoad(true)">⟳ 刷新列表</button>';
-  const box = document.getElementById('dlRemoteBox'); if(!box) return;
-  const meta = document.getElementById('dlRemoteMeta');
-  const mods = (D && D.models) || {};
-  const groups = Object.keys(mods).filter(d => Array.isArray(mods[d]) && mods[d].length);
-  if(meta) meta.textContent = '远端主机 ' + ((D && (D.comfy_url || D.comfy)) || '') + ' 上的模型（从缺失模型点下载会直接保存到这里）';
-  if(!groups.length){
-    box.innerHTML = '<div class="combo-tip">还没有同步到远端模型列表，点右上角「⟳ 同步模型」后刷新。</div>';
-    return;
-  }
-  box.innerHTML = `<div class="dlgroups">` + groups.map(d => {
-    const rows = mods[d].map(it => {
-      const nm = (it && it.name) || it;
-      if(!nm) return '';
-      return `<div class="dlfile" data-folder="${esc(d)}" data-name="${esc(nm)}">
-        <div class="dlfile-top"><span class="dlfn" title="${esc(nm)}">${esc(nm)}</span><span class="pill ok" style="flex:none">已装</span></div>
-      </div>`;
-    }).join('');
-    return `<div class="dlgroup"><div class="dlgroup-h"><b>${esc(d)}</b><span class="fhint">${mods[d].length} 个</span></div><div class="dlfiles">${rows}</div></div>`;
-  }).join('') + `</div>`;
+  // 模型清单与下载都以配置台本机配置的 models 目录为准，不再显示「下载到本地」的远端模型卡片
+  const card = document.getElementById('dlRemoteCard'); if(card) card.style.display = 'none';
 }
 
 function dlUpdateTabBadge(){
