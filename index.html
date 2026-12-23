@@ -527,14 +527,15 @@ input[type=file]{display:none}
       <div class="hd"><h2>模型下载</h2><p>粘贴模型链接自动识别类型并归入对应模型目录；下载到本地后可经 SSH 上传到远端 ComfyUI</p></div>
 
       <div class="card">
-        <h3>⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small></h3>
-        <div class="dlcfg">
+        <h3 id="dlCfgH3">⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small></h3>
+        <div class="dlcfg" id="dlLocalCfgRow">
           <div class="fld" style="flex:2;min-width:260px"><label>ComfyUI 项目位置</label><input id="dlProjectRoot" type="text" placeholder="C://soft//ComfyUI-aki-v3//ComfyUI" spellcheck="false"></div>
           <div class="fld" style="flex:2;min-width:260px"><label>models 目录 <span class="fhint">留空 = 项目位置\models</span></label><input id="dlModelsRoot" type="text" placeholder="留空则用 项目位置\models" spellcheck="false"></div>
           <div class="fld" style="flex:none"><label>&nbsp;</label><div style="display:flex;gap:6px"><button class="btn pri" onclick="dlSaveCfg()">保存位置</button><button class="btn sec" onclick="dlOpenDir({})" title="在资源管理器中打开本地 models 下载目录">📂 打开下载目录</button></div></div>
         </div>
-        <label class="dlchk"><input type="checkbox" id="dlMirror"> HuggingFace 下载走 hf-mirror.com 镜像加速（国内推荐）</label>
-        <div class="mtitle" style="margin-top:14px">SSH 远端上传 <small>上传到 远端 models 目录 / 类型目录 / 文件名（自动建目录，先传 .part 再改名）</small></div>
+        <label class="dlchk" id="dlMirrorRow"><input type="checkbox" id="dlMirror"> HuggingFace 下载走 hf-mirror.com 镜像加速（国内推荐）</label>
+        <div class="note" id="dlSshWarn" style="display:none;margin-bottom:8px;border-color:#f3c4c6;background:#fff1f1;color:#b02a2e">还没配置 SSH：当前连接的是远程 ComfyUI，模型下载需要直接登录远端主机并保存到远端 models 目录。请填好下面的主机、用户名、密码（或私钥路径）和「远端 models 目录」，然后点「保存 SSH」。</div>
+        <div class="mtitle" style="margin-top:14px" id="dlSshSub">SSH 远端上传 <small>上传到 远端 models 目录 / 类型目录 / 文件名（自动建目录，先传 .part 再改名）</small></div>
         <div class="dlcfg">
           <div class="fld" style="flex:2;min-width:170px"><label>主机 Host</label><input id="dlSshHost" placeholder="192.168.1.10 或域名" spellcheck="false"></div>
           <div class="fld" style="width:88px;flex:none"><label>端口</label><input id="dlSshPort" type="number" placeholder="22"></div>
@@ -568,7 +569,7 @@ input[type=file]{display:none}
         <div id="dlRecBox"><div class="combo-tip">加载中…</div></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="dlInstalledCard">
         <h3>已有模型<button class="btn sec" id="dlResetAllNamesBtn" style="margin-left:auto;display:none" onclick="dlResetAllModelNames()" title="把所有改过名的模型重置回改名前的原始文件名">⟲ 全部重置名字</button><button class="btn sec" style="margin-left:auto" onclick="dlOpenDir({})" title="打开本地 models 下载根目录">📂 打开本地目录</button><button class="btn sec" onclick="dlLoad(true)">⟳ 刷新已装列表</button></h3>
         <div id="dlInstalledMeta" style="font-size:11px;color:var(--tx3);margin:-6px 0 10px;line-height:1.5;word-break:break-all"></div>
         <div id="dlInstalledBox"></div>
@@ -1329,7 +1330,7 @@ async function dlLocateModel(folder, name){
   setView('dl');
   await dlLoad(true);
   await new Promise(r=>setTimeout(r, 80));
-  const box = document.getElementById('dlInstalledBox');
+  const box = document.getElementById(isRemoteComfy() ? 'dlRemoteBox' : 'dlInstalledBox');
   let el = null;
   if(box){
     const items = box.querySelectorAll('.dlfile');
@@ -1338,7 +1339,7 @@ async function dlLocateModel(folder, name){
     }
   }
   if(!el){
-    toast('「' + name + '」当前未安装，可在下方粘贴链接下载');
+    toast(isRemoteComfy() ? ('远端主机没有安装「' + name + '」，可在下方粘贴链接下载补充') : ('「' + name + '」当前未安装，可在下方粘贴链接下载'));
     const card = document.getElementById('dlParseCard');
     if(card) card.scrollIntoView({behavior:'smooth', block:'center'});
     return;
@@ -2342,6 +2343,22 @@ async function dlLoad(force){
   }catch(e){ toast('下载中心加载失败：' + e.message); }
 }
 
+function applyRemoteDlUI(c){
+  const remote = isRemoteComfy();
+  const h3 = document.getElementById('dlCfgH3');
+  if(h3) h3.innerHTML = remote
+    ? '⚙ 远端下载配置（SSH） <small>当前连接远程 ComfyUI：模型直接下载到远端主机 models 目录，不保存到本机</small>'
+    : '⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small>';
+  const lr = document.getElementById('dlLocalCfgRow'); if(lr) lr.style.display = remote ? 'none' : '';
+  const mr = document.getElementById('dlMirrorRow'); if(mr) mr.style.display = remote ? 'none' : '';
+  const st = document.getElementById('dlSshSub');
+  if(st) st.innerHTML = remote
+    ? 'SSH 远端配置（必填） <small>远端下载与上传共用：主机 / 用户名 / 密码或私钥 / 远端 models 目录</small>'
+    : 'SSH 远端上传 <small>上传到 远端 models 目录 / 类型目录 / 文件名（自动建目录，先传 .part 再改名）</small>';
+  const warn = document.getElementById('dlSshWarn');
+  if(warn) warn.style.display = (remote && !(c && c.ssh_ready)) ? '' : 'none';
+  const ic = document.getElementById('dlInstalledCard'); if(ic) ic.style.display = remote ? 'none' : '';
+}
 function dlFillCfg(){
   const c = DL && DL.config; if(!c) return;
   dlSetVal('dlProjectRoot', c.project_root || '');
@@ -2357,10 +2374,17 @@ function dlFillCfg(){
   dlSetVal('dlSshHost', shHost);
   const rn = document.getElementById('dlRemoteNote');
   if(rn) rn.style.display = isRemoteComfy() ? '' : 'none';
+  applyRemoteDlUI(c);
   dlSetVal('dlSshPort', sh.port || 22);
   dlSetVal('dlSshUser', sh.user || '');
   dlSetVal('dlSshKey', sh.key_path || '');
   dlSetVal('dlSshDir', sh.remote_dir || '');
+  const sd = document.getElementById('dlSshDir');
+  if(sd && !sh.remote_dir){
+    if(!sd.placeholder || sd.placeholder.indexOf('远端 models') < 0) sd.placeholder = isRemoteComfy() ? '/root/ComfyUI/models（远端主机上的 models 路径）' : '/root/ComfyUI/models 或 ~/ComfyUI/models';
+  }
+  const su = document.getElementById('dlSshUser');
+  if(su && isRemoteComfy() && !sh.user && !su.placeholder) su.placeholder = 'root';
   const hint = document.getElementById('dlSshPwHint');
   if(hint) hint.textContent = sh.has_password ? '（已保存，留空沿用）' : '（未保存）';
   const pass = document.getElementById('dlSshPass');
@@ -2549,7 +2573,7 @@ function renderDLParsed(r){
       <button type="button" class="btn pri" onclick="dlStartParsed()">开始下载</button>
       <button type="button" class="btn sec" onclick="dlCopyParsed()" title="复制这个模型的下载直链，发给别人可直接下载">📋 复制下载链接</button>
     </div>
-    <div class="dlres-desc">将下载到：<code>${esc((DL && DL.config && DL.config.models_root) || r.models_root || '')}\\&lt;所选目录&gt;\\&lt;保存文件名&gt;</code></div>
+    <div class="dlres-desc">将下载到：<code>${isRemoteComfy() ? esc('远端主机 ' + (((DL && DL.config && DL.config.ssh) || {}).remote_dir || '（请先在下方填写远端 models 目录）') + '/' + (dlVal('dlPickFolder') || r.folder) + '/' + (dlVal('dlPickName') || r.filename)) : esc((DL && DL.config && DL.config.models_root) || r.models_root || '') + '\\<所选目录>\\<保存文件名>'}</code></div>
   </div>`;
 }
 function dlStartPayloadFromParsed(){
@@ -2910,30 +2934,27 @@ function renderDLRemote(){
   const card = document.getElementById('dlRemoteCard'); if(!card) return;
   if(!isRemoteComfy()){ card.style.display = 'none'; return; }
   card.style.display = '';
+  const h3 = card.querySelector('h3');
+  if(h3) h3.innerHTML = '远端已有模型 <small id="dlRemoteMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlLoad(true)">⟳ 刷新列表</button>';
   const box = document.getElementById('dlRemoteBox'); if(!box) return;
   const meta = document.getElementById('dlRemoteMeta');
   const mods = (D && D.models) || {};
   const groups = Object.keys(mods).filter(d => Array.isArray(mods[d]) && mods[d].length);
-  if(meta) meta.textContent = '当前连接：' + ((D && (D.comfy_url || D.comfy)) || '') + ' · 经 SSH/SFTP 下载到本地 models 目录';
+  if(meta) meta.textContent = '远端主机 ' + ((D && (D.comfy_url || D.comfy)) || '') + ' 上的模型（从缺失模型点下载会直接保存到这里）';
   if(!groups.length){
-    box.innerHTML = '<div class="combo-tip">还没有同步到远程模型列表，点右上角「⟳ 刷新列表」或顶栏「⟳ 同步模型」。</div>';
+    box.innerHTML = '<div class="combo-tip">还没有同步到远端模型列表，点右上角「⟳ 同步模型」后刷新。</div>';
     return;
   }
-  const ssh = (DL && DL.config && DL.config.ssh) || {};
-  const sshTip = (ssh.host && ssh.user) ? '' : '<div class="alert" style="margin:0 0 8px">还没配置 SSH：请先在上方「项目位置 &amp; SSH 远端上传」填好 SSH 主机、用户名、密码/私钥和「远端 models 目录」并保存，否则无法下载远端模型。</div>';
-  box.innerHTML = sshTip + `<div class="combo-tip" style="margin:0 0 8px">远程 ComfyUI 的模型文件经 SSH/SFTP 下载到本机 models 目录；下载后可在上方「② 下载任务」里暂停、继续、取消或删除。</div>
-    <div class="dlgroups">` + groups.map(d => {
-      const rows = mods[d].map(it => {
-        const nm = (it && it.name) || it;
-        if(!nm) return '';
-        const local = dlInstalledHas(d, nm);
-        return `<div class="dlfile" data-folder="${esc(d)}" data-name="${esc(nm)}">
-          <div class="dlfile-top"><span class="dlfn" title="${esc(nm)}">${esc(nm)}</span>${local ? '<span class="pill ok">本地已有</span>' : ''}</div>
-          <div class="dlfile-acts"><button type="button" class="ghost" onclick="dlRemoteModel('${escJs(d)}','${escJs(nm)}')" title="通过 SSH 下载到本地 models/${esc(d)}">⬇ 下载到本地</button></div>
-        </div>`;
-      }).join('');
-      return `<div class="dlgroup"><div class="dlgroup-h"><b>${esc(d)}</b><span class="fhint">${mods[d].length} 个</span></div><div class="dlfiles">${rows}</div></div>`;
-    }).join('') + `</div>`;
+  box.innerHTML = `<div class="dlgroups">` + groups.map(d => {
+    const rows = mods[d].map(it => {
+      const nm = (it && it.name) || it;
+      if(!nm) return '';
+      return `<div class="dlfile" data-folder="${esc(d)}" data-name="${esc(nm)}">
+        <div class="dlfile-top"><span class="dlfn" title="${esc(nm)}">${esc(nm)}</span><span class="pill ok" style="flex:none">已装</span></div>
+      </div>`;
+    }).join('');
+    return `<div class="dlgroup"><div class="dlgroup-h"><b>${esc(d)}</b><span class="fhint">${mods[d].length} 个</span></div><div class="dlfiles">${rows}</div></div>`;
+  }).join('') + `</div>`;
 }
 
 function dlUpdateTabBadge(){
