@@ -502,6 +502,7 @@ input[type=file]{display:none}
         <div id="modelCheck"></div>
         <div id="comboBox"></div>
         <div id="freeModelsBox"></div>
+        <div id="missingCompAlert"></div>
         <div id="missingAlert"></div>
       </div>
 
@@ -755,13 +756,14 @@ let modelOverrides = { main:'', vae:'', clip:'', clip_vision:'' };  // 自由组
 let freeMainInfo = '';                            // 自由组合：原配方主干加载器类型提示
 let seedRandom = false, seedLast = null;          // 种子随机开关 / 上一轮实际使用的种子
 let batchInfo = null;                             // { total, done, results:[], errors:[] } 批量排队记录
+let curMissingComps = [], _depsSeq = 0;           // 当前配方用到的节点里，所连 ComfyUI 尚未安装的自定义组件（缺组件提示）
 const ARCH_LABEL = {zimage:'Z-Image 架构', sdxl_illustrious:'SDXL Illustrious 架构', sd15:'SD1.5 架构',
   wan21:'Wan2.1 视频', wan22:'Wan2.2 视频', wan:'Wan 文本编码', any:'通用辅助件'};
 const archLabel = a => ARCH_LABEL[a] || a;
 const CM = () => (D?.combos?.models) || {};
 const recipeModelKeys = rid => (D?.combos?.recipe_models||{})[rid] || [];
 let promptsDB = {styles:[],items:[]}, jobStartAt = 0, lastPct = 0, activePromptId = null, lastOutputs = [];
-const ICONS = {image:'▣',swap:'⇄',play:'▶',film:'▤',spark:'✦',layers:'▥',sliders:'⚙'};
+const ICONS = {image:'▣',swap:'⇄',play:'▶',film:'▤',spark:'✦',layers:'▥',sliders:'⚙',zoom:'⤢'};
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const G = id => (D?.groups||[]).find(g=>g.id===id);
 const R = id => (D?.recipes||[]).find(r=>r.id===id);
@@ -1755,7 +1757,32 @@ function onRecipeChange(){
   document.getElementById('resultBox').textContent='尚未运行。点击「生成并运行」调用本机 ComfyUI。';
   lastOutputs = []; batchInfo = null;
   renderGroupInfo();   // 当前配方的模型组合随配方变化，需刷新
+  checkRecipeDeps();   // 检查该配方用到的节点里有没有未安装的自定义组件（缺组件提示 + 下载/跳转）
   savePageState();
+}
+
+/* ---------- 缺少组件（自定义节点）检测：提示 + 下载/跳转链接 ---------- */
+function missingCompHtml(comps){
+  if(!comps || !comps.length) return '';
+  return `<div class="alert"><b>⚠ 缺少组件（自定义节点）：本工作流用到了 ${comps.length} 个所连 ComfyUI 尚未安装的节点</b><ul>
+    ${comps.map(c=>`<li><span class="pill miss">缺组件</span> <b>${esc(c.type)}</b>${c.pack && c.pack!==c.type ? ' · '+esc(c.pack) : ''}
+      <a class="ghost" style="text-decoration:none;display:inline-block;margin:2px 0 0 6px" href="${esc(c.url)}" target="_blank" rel="noopener" title="打开组件仓库页面（可下载源码/ZIP）">⬇ 下载组件</a>
+      ${c.download && c.download!==c.url ? `<a class="ghost" style="text-decoration:none;display:inline-block;margin:2px 0 0 4px" href="${esc(c.download)}" target="_blank" rel="noopener" title="直接下载组件 ZIP，解压到 ComfyUI/custom_nodes 后重启 ComfyUI">⬇ 下载 ZIP</a>` : ''}
+      <div class="hint">${esc(c.hint || '下载/安装后在 ComfyUI 里重启，再刷新本页即可运行')}</div></li>`).join('')}
+    </ul></div>`;
+}
+async function checkRecipeDeps(){
+  const el = document.getElementById('missingCompAlert');
+  if(!el) return;
+  const rid = recipeId;
+  if(!rid){ curMissingComps = []; el.innerHTML = ''; return; }
+  const seq = ++_depsSeq;
+  try{
+    const r = await (await fetch('/api/workflow_deps?recipe=' + encodeURIComponent(rid))).json();
+    if(seq !== _depsSeq || rid !== recipeId) return;   // 期间切换了配方，丢弃旧结果
+    curMissingComps = (r && r.ok && Array.isArray(r.missing_components)) ? r.missing_components : [];
+    el.innerHTML = missingCompHtml(curMissingComps);
+  }catch(e){ /* 网络错误不打扰 */ }
 }
 
 function renderSampleBox(r){
@@ -2162,6 +2189,11 @@ async function runWorkflowRandom(){ return runWorkflow(true, true); }
 async function runWorkflow(batch, forceRandom){
   const g = G(groupId), s = groupState(g);
   if(s.miss.length){toast('还缺 '+s.miss.length+' 个模型，无法运行');return;}
+  if(curMissingComps && curMissingComps.length){
+    toast('缺少组件：'+curMissingComps.map(c=>c.type).join('、')+'，请先点「⬇ 下载组件」安装并重启 ComfyUI');
+    const ca = document.getElementById('missingCompAlert'); if(ca) ca.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
   if(!D.status.online){toast('ComfyUI 未启动，请先运行 127.0.0.1:8188');return;}
   const total = batch ? Math.max(1, Math.min(50, parseInt(document.getElementById('batchN')?.value||'1',10)||1)) : 1;
   const randomize = !!forceRandom;
@@ -2545,16 +2577,19 @@ function renderMyWf(){
     const isRemote = w.source === 'remote';
     const miss = w.missing || [];
     const models = w.models || [];
+    const comps = w.components || [];
     const fmtLabel = w.format === 'api' ? 'API 格式' : '界面格式';
     return `<div class="mywf-card${mywfCurId === w.id ? ' cur' : ''}">
       <div class="mywf-hd"><b title="${esc(w.rel)}">${esc(w.title)}</b>
+        ${comps.length ? `<span class="pill miss" title="用到了所连 ComfyUI 未安装的自定义节点">缺组件 ${comps.length}</span>` : ''}
         <span class="pill ${w.format === 'api' ? 'warn' : 'info'}">${fmtLabel}</span>
         <span class="pill ${isRemote ? 'warn' : 'ok'}">${isRemote ? '远端' : '本机'}</span></div>
-      <div class="mywf-meta">${w.nodes} 个节点 · ${models.length} 个模型${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 个模型</span>` : ''}${w.mtime ? ' · ' + esc(w.mtime) : ''}${w.size ? ' · ' + mywfSize(w.size) : ''}</div>
+      <div class="mywf-meta">${w.nodes} 个节点 · ${models.length} 个模型${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 个模型</span>` : ''}${comps.length ? ` · <span style="color:var(--err)">缺 ${comps.length} 个组件</span>` : ''}${w.mtime ? ' · ' + esc(w.mtime) : ''}${w.size ? ' · ' + mywfSize(w.size) : ''}</div>
       <div class="mywf-sub" title="${esc(w.rel)}">${esc(w.rel)}</div>
       ${w.prompt ? `<div class="mywf-prompt" title="${esc(w.prompt)}">${esc(w.prompt)}</div>` : ''}
       ${models.length ? `<div class="mywf-models">${models.slice(0, 4).map(m => `<span class="pill ${m.exists ? 'ok' : 'miss'}" title="${esc((m.dir ? m.dir + '/' : '') + m.name)}">${m.exists ? '' : '缺 '}${esc(m.name.length > 26 ? m.name.slice(0, 24) + '…' : m.name)}</span>`).join('')}${models.length > 4 ? `<span class="pill">+${models.length - 4}</span>` : ''}</div>` : ''}
       ${miss.length ? `<div class="mywf-miss" title="缺失的模型（ComfyUI 运行时会报缺模型；可在「模型下载」页补充）">缺少模型：${miss.slice(0, 4).map(esc).join('、')}${miss.length > 4 ? ' 等 ' + miss.length + ' 个' : ''}</div>` : ''}
+      ${comps.length ? `<div class="mywf-miss" style="border-top:1px dashed var(--line);padding-top:5px">缺少组件（自定义节点）：${comps.map(c => `<b>${esc(c.type)}</b>${c.pack && c.pack !== c.type ? '（' + esc(c.pack) + '）' : ''} <a href="${esc(c.url)}" target="_blank" rel="noopener" style="color:var(--pri);font-weight:600">⬇ 下载组件</a>${c.download && c.download !== c.url ? ` / <a href="${esc(c.download)}" target="_blank" rel="noopener" style="color:var(--pri)">ZIP</a>` : ''}`).join('；')}<div style="color:var(--tx3);font-size:11px;margin-top:2px">下载/安装组件并放到 ComfyUI/custom_nodes 后重启 ComfyUI（也可在 ComfyUI-Manager 里搜索安装）</div></div>` : ''}
       <div class="mywf-acts">
         <button type="button" class="btn pri" onclick="mywfLoadToPanel('${idA}')" title="把这份工作流载入到「配置与运行」：自动映射成模型组（缺失模型可点「⬇ 下载」），并按工作流里的节点生成可编辑的配置表单">⤓ 载入到配置台</button>
         <button type="button" class="btn sec" onclick="mywfRun('${idA}')" title="不改参数，直接按原工作流转成 API 提交运行">▶ 直接运行</button>
@@ -2647,6 +2682,8 @@ async function mywfLoadToPanel(id){
 
 async function mywfRun(id, pre){
   const w = mywfItem(id); if(!w) return;
+  const comps = w.components || [];
+  if(comps.length){ toast('缺少组件：' + comps.map(c => c.type).join('、') + '，请先点卡片上的「⬇ 下载组件」安装并重启 ComfyUI'); return; }
   if(mywfRunState && mywfRunState.timer){ toast('已有工作流在运行，请等它结束'); return; }
   let r = pre || null;
   const card = document.getElementById('mywfRunCard');

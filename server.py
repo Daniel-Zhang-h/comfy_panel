@@ -34,7 +34,8 @@ GROUP_ALIAS_FILE = os.path.join(HERE, "group_names.json")
 CLIENT_ID = str(uuid.uuid4())
 
 MODEL_DIRS = ["checkpoints", "loras", "unet", "diffusion_models", "text_encoders",
-              "vae", "clip_vision", "controlnet", "ipadapter", "ultralytics", "style_models"]
+              "vae", "clip_vision", "controlnet", "ipadapter", "ultralytics", "style_models",
+              "upscale_models"]
 
 # ---------------------------------------------------------------------------
 # 节点 widget 顺序（与 ComfyUI 前端 widgets_values 一一对应）
@@ -79,6 +80,10 @@ WIDGET_MAP = {
                                  "inpaint_model", "noise_mask_feather", "tiled_encode", "tiled_decode"],
     "ComfySwitchNode":          ["switch"],
     "CLIPVisionEncode":         ["crop"],
+    # 放大 / 超分
+    "UpscaleModelLoader":       ["model_name"],
+    "ImageUpscaleWithModel":    [],
+    "ImageScaleBy":             ["upscale_method", "scale_by"],
 }
 
 SKIP_TYPES = {"MarkdownNote", "Note"}
@@ -222,6 +227,15 @@ GROUPS = [
             ("controlnet", "control_v11f1p_sd15_depth.pth", "深度控制", "ComfyUI Manager 搜 ControlNet depth SD1.5"),
         ],
         "optional": [], "recipes": [], "categories": ["extra"],
+    },
+    {
+        "id": "grp_upscale", "category": "upscale", "name": "图片放大 2 倍 · AI 超分工作流",
+        "tag": "1024×720 → 2048×1440", "accent": "green",
+        "desc": "AI 超分放大：LoadImage → UpscaleModelLoader(4x-UltraSharp 4 倍超分) → ImageScaleBy 0.5（缩回 2 倍）→ SaveImage。1024×720 的图输出 2048×1440，画面更清晰、构图不变。需要放大模型 upscale_models/4x-UltraSharp.pth，缺失时点「⬇ 下载」直接下载（约 67MB，自动走 HF 镜像）。",
+        "models": [
+            ("upscale_models", "4x-UltraSharp.pth", "AI 超分放大模型（4×，输出缩回 2×）", "点「⬇ 下载」自动下载（HF Kim2091/UltraSharp，约 67MB）；或去 OpenModelDB 搜 4x-UltraSharp"),
+        ],
+        "optional": [], "recipes": ["upscale_2x"], "categories": ["upscale"],
     },
 ]
 
@@ -457,6 +471,16 @@ RECIPES = [
                    "length": ["Wan22ImageToVideoLatent#0", "length"],
                    "image": ["LoadImage#0", "image"]},
         "size_presets": [[704,480,"16:9 · 省显存"], [1024,576,"16:9 · 默认"], [512,512,"1:1 · 省显存"]],
+    },
+    {
+        "id": "upscale_2x", "group": "grp_upscale", "category": "upscale",
+        "name": "图片放大 2 倍 · AI 超分（1024×720 → 2048×1440）",
+        "workflow": "图片放大-2倍超分-4x-UltraSharp.json",
+        "speed": "约 5-15 秒 / 张",
+        "note": "图片放大 2 倍工作流：LoadImage → UpscaleModelLoader(4x-UltraSharp 4× 超分) → ImageScaleBy ×0.5（缩回 2 倍）→ SaveImage。如 1024×720 输出 2048×1440。图片可直接选 input / output 目录里的图；缺放大模型 4x-UltraSharp.pth 时点「⬇ 下载」即可，下载完成后就能运行。",
+        "defaults": {"image": "1.png"},
+        "fields": {"image": ["LoadImage#0", "image"]},
+        "size_presets": [],
     },
 ]
 
@@ -719,6 +743,7 @@ def build_samples():
 CATEGORIES = [
     {"id": "t2i",   "name": "文生图",       "sub": "文字 → 图片",     "icon": "image"},
     {"id": "i2i",   "name": "图生图",       "sub": "图片 → 改风格",   "icon": "swap"},
+    {"id": "upscale", "name": "放大 / 超分", "sub": "图片放大 2 倍 · 画质提升", "icon": "zoom"},
     {"id": "i2v",   "name": "图生视频",     "sub": "首帧图 → 视频",   "icon": "play"},
     {"id": "flf2v", "name": "首尾帧视频",   "sub": "首帧+尾帧 → 视频", "icon": "film"},
     {"id": "t2v",   "name": "文生视频",     "sub": "文字 → 视频",     "icon": "spark"},
@@ -1781,19 +1806,176 @@ def _wf_primary_prompt(obj, fmt):
     if not texts: return ""
     return max(texts, key=len)[:300]
 
-def _wf_entry(oid, title, rel, source, obj, fmt, size, mtime, extra=None):
+# ---------------------------------------------------------------------------
+# 缺少组件（自定义节点）检测：节点类型不在所连 ComfyUI 的 /object_info 里 → 提示并给仓库/下载链接
+# ---------------------------------------------------------------------------
+EXT_NODE_MAP_FILE = os.path.join(HERE, "extension_node_map.json")
+_EXT_MAP_URL = "https://raw.githubusercontent.com/ltdrdata/ComfyUI-Manager/main/extension-node-map.json"
+_EXT_MAP = {"ts": 0.0, "map": None}
+_EXT_MAP_LOCK = threading.Lock()
+_COMP_ZIP_CACHE = {}
+_BUILTIN_NODE_REPOS = {
+    "UltimateSDUpscale": ("https://github.com/ssitu/ComfyUI_UltimateSDUpscale", "ComfyUI_UltimateSDUpscale"),
+    "UltimateSDUpscaleNoUpscale": ("https://github.com/ssitu/ComfyUI_UltimateSDUpscale", "ComfyUI_UltimateSDUpscale"),
+    "FaceDetailer": ("https://github.com/ltdrdata/ComfyUI-Impact-Pack", "ComfyUI-Impact-Pack"),
+    "DetailerForEach": ("https://github.com/ltdrdata/ComfyUI-Impact-Pack", "ComfyUI-Impact-Pack"),
+    "UltralyticsDetectorProvider": ("https://github.com/ltdrdata/ComfyUI-Impact-Pack", "ComfyUI-Impact-Pack"),
+    "VHS_VideoCombine": ("https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite", "ComfyUI-VideoHelperSuite"),
+    "VHS_LoadVideo": ("https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite", "ComfyUI-VideoHelperSuite"),
+}
+
+def _node_map_from_raw(raw):
+    mp = {}
+    if not isinstance(raw, dict): return mp
+    for repo, val in raw.items():
+        nodes = val[0] if isinstance(val, list) and val and isinstance(val[0], list) else []
+        title = ""
+        if isinstance(val, list) and len(val) > 1 and isinstance(val[1], dict):
+            title = str(val[1].get("title_aux") or val[1].get("title") or "")
+        if not title: title = str(repo).rstrip("/").split("/")[-1]
+        for nt in nodes:
+            if isinstance(nt, str) and nt:
+                mp.setdefault(nt, []).append({"repo": str(repo), "title": title})
+    return mp
+
+def load_extension_node_map(force=False):
+    """节点类型 → 所属自定义节点包/仓库（ComfyUI-Manager 的 extension-node-map.json，本地缓存 7 天）"""
+    with _EXT_MAP_LOCK:
+        if not force and _EXT_MAP["map"] is not None and time.time() - _EXT_MAP["ts"] < 600:
+            return _EXT_MAP["map"]
+    mp = None
+    try:
+        if not force and time.time() - os.path.getmtime(EXT_NODE_MAP_FILE) < 7 * 86400:
+            mp = _node_map_from_raw(json.load(open(EXT_NODE_MAP_FILE, encoding="utf-8")))
+    except Exception:
+        mp = None
+    if not mp:
+        try:
+            req = urllib.request.Request(_EXT_MAP_URL, headers={"User-Agent": "comfy-panel"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                raw = json.loads(r.read().decode("utf-8"))
+            got = _node_map_from_raw(raw)
+            if got:
+                mp = got
+                try:
+                    tmp = EXT_NODE_MAP_FILE + ".tmp"
+                    json.dump(raw, open(tmp, "w", encoding="utf-8"), ensure_ascii=False)
+                    os.replace(tmp, EXT_NODE_MAP_FILE)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+    if not mp:
+        mp = {}
+        for nt, (repo, title) in _BUILTIN_NODE_REPOS.items():
+            mp.setdefault(nt, []).append({"repo": repo, "title": title})
+    with _EXT_MAP_LOCK:
+        _EXT_MAP["map"] = mp; _EXT_MAP["ts"] = time.time()
+    return mp
+
+def _github_zip_url(repo_url):
+    """GitHub 仓库 → 可直接下载的组件 zip 链接（自动探测 main / master，结果缓存）"""
+    m = re.match(r"^https?://github\.com/([^/]+)/([^/#?]+)", str(repo_url or ""))
+    if not m: return ""
+    owner, name = m.group(1), m.group(2)
+    if name.endswith(".git"): name = name[:-4]
+    key = (owner + "/" + name).lower()
+    if key in _COMP_ZIP_CACHE: return _COMP_ZIP_CACHE[key]
+    base = "https://github.com/" + owner + "/" + name
+    zip_url = ""
+    for br in ("main", "master"):
+        try:
+            req = urllib.request.Request(base + "/archive/refs/heads/" + br + ".zip", method="HEAD",
+                                         headers={"User-Agent": "comfy-panel"})
+            with urllib.request.urlopen(req, timeout=6) as r:
+                if 200 <= r.status < 400:
+                    zip_url = base + "/archive/refs/heads/" + br + ".zip"; break
+        except Exception:
+            continue
+    _COMP_ZIP_CACHE[key] = zip_url
+    return zip_url
+
+def missing_components_for_nodes(node_types, oi=None):
+    """对比所连 ComfyUI 的 /object_info：返回用到了但没安装的自定义节点（组件）清单，带仓库与下载链接"""
+    if oi is None:
+        try: oi = get_object_info(timeout=6)
+        except Exception: oi = None
+    if not isinstance(oi, dict) or not oi:
+        return []
+    miss = []
+    for t in sorted(set(str(x) for x in (node_types or []) if x)):
+        if t in SKIP_TYPES or t in _SKIP_NODE_TYPES or t.startswith("Note"): continue
+        if t in oi: continue
+        miss.append(t)
+    if not miss: return []
+    mp = load_extension_node_map() or {}
+    def _norm(s):
+        return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
+    out = []
+    for t in miss:
+        cands = mp.get(t) or []
+        tn = _norm(t)
+        def _score(e, _tn=tn):
+            hay = _norm(str(e.get("title", "")) + " " + str(e.get("repo", "")))
+            return (0 if "github.com" in str(e.get("repo", "")) else 1,
+                    0 if (_tn and _tn in hay) else 1,
+                    len(str(e.get("repo", ""))))
+        best = sorted(cands, key=_score)[0] if cands else None
+        repo = best["repo"] if best else ""
+        title = best["title"] if best else ""
+        if not repo and t in _BUILTIN_NODE_REPOS:
+            repo, title = _BUILTIN_NODE_REPOS[t]
+        pack = title or (repo.rstrip("/").split("/")[-1] if repo else t)
+        url = repo or ("https://github.com/search?q=" + urllib.parse.quote(t + " comfyui") + "&type=repositories")
+        dl = _github_zip_url(repo) if repo else ""
+        out.append({"type": t, "pack": pack, "repo": repo, "url": url, "download": dl or url,
+                    "hint": "可在 ComfyUI-Manager → Custom Nodes Manager 搜索安装，或下载组件 ZIP 解压到 ComfyUI/custom_nodes 后重启 ComfyUI"})
+    return out
+
+def recipe_node_types(recipe):
+    """配方/工作流里会实际运行的节点类型（跳过 Note 与已禁用/旁路节点），用于缺少组件检查"""
+    types = set()
+    try:
+        if recipe.get("is_workflow_recipe"):
+            obj, fmt, _t, _m = load_config_workflow(recipe.get("wf_source_id") or ("local::" + str(recipe.get("wf_rel") or "")))
+        else:
+            fp = wf_template_path((recipe.get("workflow") or "").replace("（图生图派生）", ""))
+            if not fp: return []
+            obj = json.load(open(fp, encoding="utf-8"))
+            fmt = _wf_detect_format(obj)
+        if fmt == "ui":
+            for n in obj.get("nodes") or []:
+                if isinstance(n, dict) and n.get("type") and n.get("mode", 0) not in (2, 4):
+                    types.add(str(n["type"]))
+        elif fmt == "api":
+            for v in obj.values():
+                if isinstance(v, dict) and v.get("class_type"): types.add(str(v["class_type"]))
+    except Exception:
+        pass
+    return sorted(types)
+
+def _wf_entry(oid, title, rel, source, obj, fmt, size, mtime, extra=None, oi=None):
     if fmt == "ui":
         nodes = obj.get("nodes") or []
-        types = sorted({str(n.get("type")) for n in nodes if isinstance(n, dict) and n.get("type")})
-        types = [t for t in types if t not in _SKIP_NODE_TYPES and t not in SKIP_TYPES]
+        all_types = sorted({str(n.get("type")) for n in nodes if isinstance(n, dict) and n.get("type")})
+        active_types = sorted({str(n.get("type")) for n in nodes if isinstance(n, dict) and n.get("type")
+                               and n.get("mode", 0) not in (2, 4)})
+        types = [t for t in active_types if t not in _SKIP_NODE_TYPES and t not in SKIP_TYPES]
         ncount = len(nodes)
     else:
         types = sorted({str(v.get("class_type")) for v in obj.values() if isinstance(v, dict) and v.get("class_type")})
+        all_types = types
         ncount = len(obj)
     models = _wf_models_used(obj, fmt)
     miss = [m["name"] for m in models if not m["exists"]]
+    missing_nodes, components = [], []
+    if isinstance(oi, dict) and oi:
+        missing_nodes = [t for t in types if t not in oi and not t.startswith("Note")]
+        if missing_nodes:
+            components = missing_components_for_nodes(missing_nodes, oi=oi)
     e = {"id": oid, "title": title, "rel": rel, "source": source, "format": fmt,
          "nodes": ncount, "node_types": types[:80], "models": models, "missing": miss,
+         "missing_nodes": missing_nodes, "components": components,
          "prompt": _wf_primary_prompt(obj, fmt),
          "size": size, "mtime": time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime)) if mtime else ""}
     if extra: e.update(extra)
@@ -1852,6 +2034,9 @@ def list_config_workflows(force=False, include_remote=True):
     items, errors = [], []
     dirs = wf_config_dirs()
     local_rels = set()
+    # 节点定义（用于判断缺少的自定义组件）：拿不到（ComfyUI 离线且无缓存）时跳过组件检查
+    try: oi = get_object_info(timeout=6)
+    except Exception: oi = None
     for d in dirs:
         for root, subdirs, files in os.walk(d):
             subdirs[:] = [x for x in sorted(subdirs) if not x.startswith(".") and not x.startswith("_backup")]
@@ -1869,7 +2054,7 @@ def list_config_workflows(force=False, include_remote=True):
                 except Exception: st = None
                 title = os.path.splitext(fn)[0] if "/" not in rel else os.path.splitext(rel)[0].replace("/", " / ")
                 items.append(_wf_entry("local::" + rel, title, rel, "local", obj, fmt,
-                                       st.st_size if st else 0, st.st_mtime if st else 0))
+                                       st.st_size if st else 0, st.st_mtime if st else 0, oi=oi))
     remote_on = False
     if include_remote and not is_local_comfy():
         remote_on = True
@@ -1883,7 +2068,7 @@ def list_config_workflows(force=False, include_remote=True):
             fmt = _wf_detect_format(obj)
             if not fmt: continue
             title = os.path.splitext(fn)[0] if "/" not in rel else os.path.splitext(rel)[0].replace("/", " / ")
-            items.append(_wf_entry("remote::" + rel, title, rel, "remote", obj, fmt, 0, 0))
+            items.append(_wf_entry("remote::" + rel, title, rel, "remote", obj, fmt, 0, 0, oi=oi))
     items.sort(key=lambda x: (0 if x["source"] == "local" else 1, x["title"].lower()))
     data = {"workflows": items, "dirs": dirs, "errors": errors, "remote": remote_on,
             "scanned_at": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -2048,6 +2233,7 @@ _LOADER_MODEL_INPUTS = {
     "IPAdapterModelLoader": [("ipadapter_file", "ipadapter", "IPAdapter")],
     "StyleModelLoader": [("style_model_name", "style_models", "Style Model")],
     "UltralyticsDetectorProvider": [("model_name", "ultralytics", "检测模型")],
+    "UpscaleModelLoader": [("model_name", "upscale_models", "AI 超分放大模型")],
 }
 _GENERIC_MODEL_INPUTS = {
     "ckpt_name": ("checkpoints", "底模 Checkpoint"),
@@ -2587,6 +2773,12 @@ def wf_model_refs_all(wf_path, known=None):
     nodes = {str(n["id"]): n for n in wf.get("nodes", [])}
     # 改名前 / 改名后的模型名都识别：工作流里写旧名时自动解析到当前文件名
     alias = model_alias_basename_map()
+    # 未安装的模型（如 upscale_models/4x-UltraSharp.pth）也按加载节点类型归到对应目录，便于提示缺失并提供下载
+    loader_dir = {"UpscaleModelLoader": "upscale_models", "CLIPVisionLoader": "clip_vision",
+                  "VAELoader": "vae", "CLIPLoader": "text_encoders", "CLIPLoaderGGUF": "text_encoders",
+                  "UNETLoader": "diffusion_models", "UnetLoaderGGUF": "diffusion_models",
+                  "CheckpointLoaderSimple": "checkpoints",
+                  "LoraLoader": "loras", "LoraLoaderModelOnly": "loras"}
     out, used, unreferenced = [], set(), 0
     for nid, e in api.items():
         t = e["class_type"]
@@ -2601,6 +2793,16 @@ def wf_model_refs_all(wf_path, known=None):
                                 "node": nid, "bypassable": t in BYPASSABLE_TYPES})
                 elif nid not in seen:
                     unreferenced += 1
+            else:
+                d0 = loader_dir.get(t)
+                if d0 and vv.lower().endswith((".safetensors", ".gguf", ".pth", ".pt", ".ckpt", ".bin")):
+                    k = model_key(d0, vv)
+                    if nid in seen and k not in used:
+                        used.add(k)
+                        out.append({"key": k, "dir": d0, "name": vv, "type": t,
+                                    "node": nid, "bypassable": t in BYPASSABLE_TYPES, "missing": True})
+                    elif nid not in seen:
+                        unreferenced += 1
     return out, unreferenced
 
 def recipe_wf_path(recipe):
@@ -2964,6 +3166,9 @@ NODE_PORT_DEFS = {
     "DetailerForEach": ([("image", "IMAGE"), ("segs", "SEGS"), ("model", "MODEL"), ("clip", "CLIP"), ("vae", "VAE"),
                           ("positive", "CONDITIONING"), ("negative", "CONDITIONING")], [("图像", "IMAGE")]),
     "ComfySwitchNode": ([("on_false", "ANY"), ("on_true", "ANY"), ("switch", "COMBO")], [("output", "ANY")]),
+    "UpscaleModelLoader": ([], [("模型", "UPSCALE_MODEL")]),
+    "ImageUpscaleWithModel": ([("upscale_model", "UPSCALE_MODEL"), ("image", "IMAGE")], [("图像", "IMAGE")]),
+    "ImageScaleBy": ([("image", "IMAGE")], [("图像", "IMAGE")]),
 }
 
 def api_to_ui_wf(api, recipe_id=None):
@@ -4016,7 +4221,8 @@ def dl_guess_type(filename, url="", meta_type="", repo=""):
         return "ipadapter", DL_TYPE_LABELS["ipadapter"], "文件名/路径包含 IPAdapter"
     if "controlnet" in name or name.startswith("control_") or "controlnet" in u or "controlnet" in rp:
         return "controlnet", DL_TYPE_LABELS["controlnet"], "文件名/路径包含 ControlNet"
-    if any(k in name for k in ("esrgan", "upscale", "swinir", "dat2", "codeformer", "gfpgan")):
+    if any(k in name for k in ("esrgan", "upscale", "ultrasharp", "ultra_sharp", "remacri", "nmkd", "siax",
+                               "swinir", "dat2", "codeformer", "gfpgan", "waifu2x", "hat_gan", "aniscale")):
         return "upscale_models", DL_TYPE_LABELS["upscale_models"], "文件名匹配放大/修复模型"
     if "embedding" in name or "textual_inversion" in name or "/embeddings/" in u:
         return "embeddings", DL_TYPE_LABELS["embeddings"], "文件名/路径包含 embedding"
@@ -4118,6 +4324,11 @@ DL_RECOMMEND_SPECS = [
     {"group": "通用底模 / 编码器", "repo": "Comfy-Org/flux1-schnell",
      "path": "flux1-schnell-fp8.safetensors", "folder": "checkpoints",
      "type": "FLUX.1 schnell（fp8 单文件）", "desc": "约 17GB，本地 4GB 显存偏大，适合下载后上传到远端。"},
+    # 放大 / 超分
+    {"group": "放大 / 超分模型", "repo": "Kim2091/UltraSharp",
+     "path": "4x-UltraSharp.pth", "folder": "upscale_models",
+     "type": "4x-UltraSharp 放大模型（4×）",
+     "desc": "「图片放大 2 倍」工作流（放大 / 超分）用的 AI 超分模型：4 倍超分后缩回 2 倍，1024×720 → 2048×1440，约 67MB。"},
 ]
 
 
@@ -5425,6 +5636,7 @@ DL_KNOWN_LINKS = {
     "ultralytics/bbox/face_yolov8m.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
     "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
     "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
+    "upscale_models/4x-UltraSharp.pth": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
 }
 
 
@@ -6132,6 +6344,17 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as ex:
                     d = {"workflows": [], "dirs": [], "errors": ["扫描失败：" + str(ex)], "remote": False}
                 self.send_json(d); return
+            if path == "/api/workflow_deps":
+                rid = (qs.get("recipe") or [""])[0]
+                rec = next((r for r in all_recipes() if r.get("id") == rid), None)
+                if not rec:
+                    self.send_json({"ok": False, "error": "配方不存在", "missing_components": []}); return
+                try:
+                    types = recipe_node_types(rec)
+                    comps = missing_components_for_nodes(types)
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex), "missing_components": []}); return
+                self.send_json({"ok": True, "recipe": rid, "missing_components": comps, "node_types": types}); return
             if path == "/api/prompts":
                 self.send_json(load_prompts()); return
             if path == "/api/history":
