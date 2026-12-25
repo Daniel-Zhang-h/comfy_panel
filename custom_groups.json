@@ -40,6 +40,53 @@
         "extra": [],
         "updated_at": "2026-12-23 13:37:47"
       }
+    },
+    {
+      "id": "grp_custom_ed79f5ae",
+      "category": "t2i",
+      "categories": [
+        "t2i"
+      ],
+      "name": "我的工作流 · z-image",
+      "tag": "自定义工作流",
+      "accent": "purple",
+      "desc": "从 config 工作流「z-image.json」载入到配置台：工作流里用到的模型已映射到本组（共 3 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "models": [
+        [
+          "diffusion_models",
+          "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
+          "扩散主模型",
+          ""
+        ],
+        [
+          "vae",
+          "VAE-ZImage-FLUX兼容.safetensors",
+          "VAE",
+          ""
+        ],
+        [
+          "text_encoders",
+          "文本编码器-Qwen3-4B-ZImage专用.safetensors",
+          "文本编码器",
+          ""
+        ]
+      ],
+      "optional": [],
+      "recipes": [
+        "wf_a29fa898"
+      ],
+      "custom": true,
+      "workflow_group": true,
+      "wf_source_id": "local::z-image.json",
+      "snapshot": {
+        "recipe": "wf_a29fa898",
+        "overrides": {},
+        "disabled": [],
+        "removed": [],
+        "extra": []
+      },
+      "created_at": "2026-12-25 16:18:58",
+      "updated_at": "2026-12-25 16:18:58"
     }
   ]
 }

@@ -7459,6 +7459,10 @@ class Handler(BaseHTTPRequestHandler):
                            "path": COMFY + "/userdata/workflows/" + rel}
                     if unknown:
                         res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
+                    # 保存后让「我的工作流」列表缓存立即失效，否则 8 秒内刷新还是旧列表（看不到刚保存的）
+                    with _CONFIG_WF_LOCK:
+                        _CONFIG_WF_CACHE["ts"] = 0.0
+                        _CONFIG_WF_CACHE["data"] = None
                     self.send_json(res); return
                 dst = os.path.join(WF_DIR, name)
                 # ComfyUI 前端只能读 node-graph 界面格式；API prompt 单独另存，避免跳转报 setGraph 错
@@ -7479,6 +7483,10 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 if unknown:
                     res["ui_fallback"] = True; res["unknown_types"] = sorted(set(unknown))
+                # 保存后让「我的工作流」列表缓存立即失效
+                with _CONFIG_WF_LOCK:
+                    _CONFIG_WF_CACHE["ts"] = 0.0
+                    _CONFIG_WF_CACHE["data"] = None
                 self.send_json(res); return
             self.send_json({"error": "not found"}, 404)
         except Exception as ex:

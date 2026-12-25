@@ -1115,7 +1115,7 @@ function setView(v, tab){
   document.getElementById('tab-asset').classList.toggle('on',v==='asset');
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
   if(v==='work'){ renderGroupInfo(); refreshModelsLight(); }
-  if(v==='my'){ mywfLoad(false); }
+  if(v==='my'){ if(mywfStale){ mywfStale = false; mywfLoad(true); } else { mywfLoad(false); } }
   if(v==='canvas'){ if(cvCur){ cvRenderList(); cvRenderAll(); cvAttachSession(); cvRenderRunPanel(); cvRenderDock(); } else { cvLoad(); } }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
@@ -2426,7 +2426,8 @@ async function saveToComfy(){
   const name = safeWfName('面板-'+(R(recipeId)?.name||'workflow'));
   const r = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({filename:name,api:lastAPI,ui:lastUI})})).json();
-  toast(r.ok?'已保存界面格式到 ComfyUI 工作流目录：'+(r.name||name)+(r.api_path?('（API 版另存 '+r.api_path+'）'):''):r.error);
+  if(r.ok){ mywfStale = true; }
+  toast(r.ok?('已保存界面格式到 ComfyUI 工作流目录：'+(r.name||name)+(r.api_path?('（API 版另存 '+r.api_path+'）'):'')+'；可在「我的工作流」查看'):r.error);
 }
 
 async function runWorkflowRandom(){ return runWorkflow(true, true); }
@@ -2770,6 +2771,7 @@ function viewPromptLib(){
 /* ======================= 模型下载页 ======================= */
 /* ---------------- 我的工作流：config 目录（user/default/workflows）里的 JSON 工作流 ---------------- */
 let MYWF = null, mywfLoading = false, mywfCurId = null, mywfLast = null;
+let mywfStale = false;   // 保存/导入/删除工作流后置为 true，切到「我的工作流」时强制重新读取
 let mywfRunState = null;   // {timer, pid, item, startedAt}
 
 function mywfSize(n){

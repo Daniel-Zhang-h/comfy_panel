@@ -4,10 +4,37 @@
       "id": "cv_cf7e27f1",
       "name": "z-image",
       "desc": "",
-      "nodes": [],
+      "nodes": [
+        {
+          "id": "nmy2pz5unn0c",
+          "recipe_id": "wf_a29fa898",
+          "x": 0,
+          "y": 0,
+          "title": "z-image",
+          "fields": {
+            "seed": "-1",
+            "steps": "8",
+            "cfg": "1",
+            "denoise": "1",
+            "prompt": "金发、猫耳、蝴蝶结的迷人动漫角色，散发着俏皮天真的气息。人物的蓝色大眼睛富有表情，脸颊上有精致的腮红痕迹，增强了整体的青春活力感。该角色穿着剪裁考究、以音乐为主题的服装，将一个小物体靠近脸部，暗示着好奇或沉思的时刻。艺术作品中柔和的色调和对细节的细致关注营造出和谐而可爱的视觉体验。",
+            "width": "1280",
+            "height": "720"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "Z-Image-Turbo_00008_.png",
+              "url": "/api/view?filename=Z-Image-Turbo_00008_.png&subfolder=&type=output"
+            }
+          ]
+        }
+      ],
       "edges": [],
       "created_at": "2026-12-25 16:14:16",
-      "updated_at": "2026-12-25 16:14:16"
+      "updated_at": "2026-12-25 16:20:41"
     },
     {
       "id": "cv_b829a9d9",
