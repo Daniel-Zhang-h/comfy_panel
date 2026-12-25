@@ -6620,6 +6620,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"done": bool(entry), "status": st.get("status_str"),
                                     "error": st.get("message") if st.get("status_str") == "error" else None,
                                     "outputs": outputs,
+                                    "in_queue": bool(in_pending or in_running),
                                     "progress": progress_of(pid, in_pending, in_running)})
                 except Exception as ex:
                     self.send_json({"done": False, "error": str(ex)})

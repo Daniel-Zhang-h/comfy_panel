@@ -3639,7 +3639,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 129362940121800,
         "steps": 30,
-        "cfg": 8,
+        "cfg": 8.0,
         "width": 1024,
         "height": 1536
       },
@@ -3664,7 +3664,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 1026910702572473,
         "steps": 30,
-        "cfg": 8,
+        "cfg": 8.0,
         "width": 1024,
         "height": 1536
       },
@@ -3689,7 +3689,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 182355487702970,
         "steps": 30,
-        "cfg": 8,
+        "cfg": 8.0,
         "width": 1024,
         "height": 1536
       },

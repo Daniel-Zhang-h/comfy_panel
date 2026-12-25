@@ -547,6 +547,49 @@ input[type=file]{display:none}
 .cv-out-acts button{border:0;border-radius:5px;font-size:10.5px;padding:2px 7px;cursor:pointer;background:rgba(15,20,32,.68);color:#fff;line-height:1.5}
 .cv-out-acts button:hover{background:rgba(15,20,32,.88)}
 .cv-out-more{font-size:10px;color:var(--tx3);margin-top:3px}
+.cv-dock{position:fixed;right:16px;bottom:16px;z-index:85;width:min(390px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(15,25,50,.22);padding:10px 12px;font-size:12px}
+.cv-dock-hd{display:flex;align-items:center;gap:6px}
+.cv-dock-hd b{font-size:12.5px}
+.cv-dock-time{margin-left:auto;font-weight:600;color:var(--pri);font-variant-numeric:tabular-nums}
+.cv-dock-x{border:0;background:none;color:var(--tx3);cursor:pointer;font-size:12px;padding:2px 4px;margin-left:4px}
+.cv-dock-x:hover{color:var(--err)}
+.cv-dock-prog{height:6px;background:var(--soft);border-radius:4px;overflow:hidden;margin:7px 0 5px}
+.cv-dock-prog i{display:block;height:100%;background:var(--pri);border-radius:4px;transition:width .3s ease}
+.cv-dock-meta{font-size:11px;color:var(--tx2);line-height:1.5}
+.cv-dock-cur{font-size:11.5px;color:var(--tx2);margin-top:4px;line-height:1.5;word-break:break-all}
+.cv-dock-cur b{color:var(--tx)}
+.cv-dock-err{font-size:11px;color:var(--err);margin-top:3px;line-height:1.45;word-break:break-all}
+.cv-dock-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cv-dock-acts .btn,.cv-dock-acts .ghost{font-size:11.5px;padding:4px 9px}
+.cv-run-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cv-run-hd h3{margin:0}
+.cv-run-hd h3 small{font-weight:400;color:var(--tx3);font-size:12px;margin-left:6px}
+.cv-run-hd .rbtns{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.cv-run-sum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:9px 0 4px;font-size:12px;color:var(--tx2)}
+.cv-run-sum b{color:var(--tx)}
+.cv-run-bar{height:7px;background:var(--soft);border-radius:4px;overflow:hidden;margin:4px 0 8px;width:100%}
+.cv-run-bar i{display:block;height:100%;background:var(--pri);border-radius:4px;transition:width .3s ease}
+.cv-run-step{display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-top:6px;background:#fbfcfe;font-size:12px}
+.cv-run-step.running{border-color:var(--pri);background:var(--pri-bg)}
+.cv-run-step.done{border-color:#9fd3b3;background:#f3fbf6}
+.cv-run-step.error{border-color:#f3c4c6;background:#fff6f6}
+.cv-run-step .idx{flex:none;width:24px;height:24px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--tx2)}
+.cv-run-step.running .idx{background:var(--pri);color:#fff}
+.cv-run-step.done .idx{background:var(--ok);color:#fff}
+.cv-run-step.error .idx{background:var(--err);color:#fff}
+.cv-run-step .body{flex:1;min-width:0}
+.cv-run-step .t{font-weight:600;font-size:12.5px}
+.cv-run-step .sub{font-size:11px;color:var(--tx3);margin-top:2px;line-height:1.5;word-break:break-all}
+.cv-run-step .sub .err{color:var(--err)}
+.cv-run-step .dur{flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--tx2);white-space:nowrap}
+.cv-run-step .outs{margin-top:4px;font-size:11px;color:var(--tx2);line-height:1.6;word-break:break-all}
+.cv-run-step .outs b{color:var(--ok)}
+.cv-log{margin-top:10px;background:#0f1524;color:#d6e0f5;border-radius:9px;padding:10px 12px;font:11.5px/1.65 ui-monospace,Consolas,"Microsoft YaHei",monospace;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.cv-log .l-info{color:#c7d3ea}
+.cv-log .l-ok{color:#7ee2a8}
+.cv-log .l-err{color:#ff8a8f}
+.cv-log .l-warn{color:#ffd27a}
+.cv-log .l-sys{color:#8fb3ff}
 @media (max-width:1000px){.cv-layout{flex-direction:column}.cv-side{width:100%;position:static}}
 </style>
 </head>
@@ -694,7 +737,7 @@ input[type=file]{display:none}
       <div class="hd"><h2>工作流画布</h2><p>把多个工作流首尾相连：每个节点是一个工作流（入参 / 出参都是图片或视频），比如「文生图」出图 → 接到「图片放大 2 倍 / 手部优化 / 眼睛优化 / 身体优化 / 调整尺寸」的输入图片，一键按顺序跑完</p></div>
       <div class="cv-layout">
         <aside class="cv-side card">
-          <h3>画布列表 <button type="button" class="btn pri" style="margin-left:auto;padding:5px 10px;font-size:12px" onclick="cvNew()">＋ 新建画布</button></h3>
+          <h3>画布列表 <button type="button" class="ghost" style="margin-left:auto;padding:4px 8px;font-size:12px" onclick="cvRefreshList()" title="从服务器重新读取画布列表（运行中不可用）">⟳</button><button type="button" class="btn pri" style="padding:5px 10px;font-size:12px" onclick="cvNew()">＋ 新建画布</button></h3>
           <div id="cvList"></div>
           <div class="combo-tip">画布会自动保存。可新建多个画布、重命名（改上面的「当前画布名称」）、删除。</div>
         </aside>
@@ -714,6 +757,18 @@ input[type=file]{display:none}
               <div id="cvNodes"></div>
             </div>
             <div class="combo-tip">用法：拖动卡片标题栏移动节点；按住节点右侧「输出」圆点拖到下一个节点左侧的「输入图片」圆点即可连线（输出和输入类型必须一致：图片→图片、视频→视频；点击连线可删除）。点节点「✎ 参数」打开完整配置：提示词库 / 台词翻译 / 尺寸预设 / 图片选择（可直接选 input、output、本机 output 目录的图，也可上传）/ 模型配置（移除旁路 LoRA、追加 LoRA、覆盖主干 VAE 编码器）。没接上游连线时直接用参数里选的图运行；接了上游连线则运行时自动用上游输出。</div>
+          </div>
+          <div class="card" id="cvRunPanel" style="display:none">
+            <div class="cv-run-hd">
+              <h3>运行日志与进度 <small id="cvRunHead"></small></h3>
+              <div class="rbtns">
+                <button type="button" class="ghost" onclick="cvCopyRunLog()" title="复制本次运行的完整日志（含每个节点耗时、输出、错误）">📋 复制日志</button>
+                <button type="button" class="ghost" onclick="cvClearRunPanel()" title="清空本画布的运行日志（不影响画布和已生成的图片）">🧹 清空日志</button>
+              </div>
+            </div>
+            <div id="cvRunSummary"></div>
+            <div id="cvRunSteps"></div>
+            <div class="cv-log" id="cvRunLog"></div>
           </div>
           <div class="card" id="cvResultCard" style="display:none">
             <h3>画布运行结果 <small id="cvResultMeta"></small></h3>
@@ -900,6 +955,7 @@ input[type=file]{display:none}
     </div>
   </div>
 </div>
+<div id="cvRunDock" class="cv-dock" style="display:none"></div>
 <div id="toast" class="toast"></div>
 <div id="freshModal" class="modal" onclick="if(event.target===this)closeFreshModal()">
   <div class="mbox" style="width:min(94vw,780px);max-height:88vh;overflow:auto">
@@ -1058,7 +1114,7 @@ function setView(v, tab){
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
   if(v==='work'){ renderGroupInfo(); refreshModelsLight(); }
   if(v==='my'){ mywfLoad(false); }
-  if(v==='canvas'){ cvLoad(); }
+  if(v==='canvas'){ if(cvCur){ cvRenderList(); cvRenderAll(); cvAttachSession(); cvRenderRunPanel(); cvRenderDock(); } else { cvLoad(); } }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
@@ -3129,6 +3185,8 @@ async function mywfUpSubmit(){
 
 /* ---------------- 工作流画布（工作流 → 工作流 的首尾连接：入参 / 出参都是图片或视频） ---------------- */
 let CVS = [], cvCur = null, cvDirty = false, cvSaveTimer = null, cvRunBusy = false;
+let cvRunSess = null, cvDockTimer = null;      // 画布运行会话（进度/日志/节点耗时），持久化到 localStorage 防切页/刷新丢失
+const CV_RUNS_KEY = 'comfy_panel_cv_runs';     // {canvasId: session}
 let cvRunResults = {};   // 节点 id -> 本次运行输出数组（不落盘）
 let cvStatusMap = {};    // 节点 id -> {cls, text}
 let cvConnect = null, cvDragNode = null, cvEditingId = null;
@@ -3182,8 +3240,8 @@ async function cvLoad(selectId){
   let c = want ? CVS.find(x => x.id === want) : null;
   if(!c) c = CVS[0] || null;
   cvCur = c ? JSON.parse(JSON.stringify(c)) : null;
-  cvRestoreOutputs(); cvDirty = false;
-  cvRenderList(); cvRenderAll();
+  cvRestoreOutputs(); cvAttachSession(); cvDirty = false;
+  cvRenderList(); cvRenderAll(); cvRenderRunPanel(); cvRenderDock();
 }
 function cvRenderList(){
   const el = document.getElementById('cvList'); if(!el) return;
@@ -3198,11 +3256,12 @@ function cvRenderList(){
   }).join('');
 }
 function cvOpen(id){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再切换画布'); return; }
   if(cvDirty && cvCur) cvSave(false);
   const c = CVS.find(x => x.id === id); if(!c) return;
   cvCur = JSON.parse(JSON.stringify(c));
-  cvRestoreOutputs(); cvDirty = false;
-  cvRenderList(); cvRenderAll();
+  cvRestoreOutputs(); cvAttachSession(); cvDirty = false;
+  cvRenderList(); cvRenderAll(); cvRenderRunPanel(); cvRenderDock();
 }
 function cvRenderAll(){
   const nameEl = document.getElementById('cvName'); if(nameEl) nameEl.value = cvCur ? (cvCur.name || '') : '';
@@ -3383,6 +3442,347 @@ function cvRestoreOutputs(){
   });
 }
 
+/* ========== 画布运行会话：进度 / 日志 / 每节点耗时 / 输出 / 错误（切页与刷新不丢） ========== */
+function cvFmtDur(ms){
+  ms = Math.max(0, Math.round(ms || 0));
+  if(ms < 60000) return (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + 's';
+  const m = Math.floor(ms / 60000), s = Math.round((ms % 60000) / 1000);
+  return m + '分' + String(s).padStart(2, '0') + '秒';
+}
+function cvFmtClock(ms){
+  const t = Math.max(0, Math.floor((ms || 0) / 1000));
+  return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+}
+function cvFmtTime(ts){ try{ return new Date(ts || Date.now()).toTimeString().slice(0, 8); }catch(e){ return ''; } }
+function cvSessMap(){ try{ const x = JSON.parse(localStorage.getItem(CV_RUNS_KEY) || '{}'); return (x && typeof x === 'object') ? x : {}; }catch(e){ return {}; } }
+function cvSessPersist(){
+  if(!cvRunSess || !cvRunSess.canvasId) return;
+  try{ const all = cvSessMap(); all[cvRunSess.canvasId] = cvRunSess; localStorage.setItem(CV_RUNS_KEY, JSON.stringify(all)); }catch(e){}
+}
+function cvSessRead(cid){ if(!cid) return null; try{ const all = cvSessMap(); const x = all[cid]; return (x && typeof x === 'object' && x.nodes && x.total) ? x : null; }catch(e){ return null; } }
+function cvSessDrop(cid){ if(!cid) return; try{ const all = cvSessMap(); delete all[cid]; localStorage.setItem(CV_RUNS_KEY, JSON.stringify(all)); }catch(e){} }
+function cvKickDockTimer(){
+  if(cvDockTimer) return;
+  cvDockTimer = setInterval(() => {
+    if(!cvRunSess || cvRunSess.status !== 'running'){ cvStopDockTimerIfIdle(); return; }
+    cvUpdateLiveTimes();
+  }, 500);
+}
+function cvStopDockTimerIfIdle(){
+  if(cvRunSess && cvRunSess.status === 'running') return;
+  if(cvDockTimer){ clearInterval(cvDockTimer); cvDockTimer = null; }
+}
+function cvUpdateLiveTimes(){
+  const s = cvRunSess; if(!s) return;
+  const now = Date.now();
+  const totalMs = (s.endedAt || now) - s.startedAt;
+  const clk = cvFmtClock(totalMs);
+  document.querySelectorAll('.cv-live-total').forEach(el => { el.textContent = clk; });
+  const cur = s.current, node = cur && s.nodes && s.nodes[cur.nodeId];
+  if(cur && node && node.status === 'running'){
+    const el = document.querySelector('.cv-live-step[data-node="' + (window.CSS && CSS.escape ? CSS.escape(cur.nodeId) : cur.nodeId) + '"]');
+    if(el) el.textContent = cvFmtClock(now - node.startAt);
+    if(node.endAt){ /* noop */ }
+    const curEl = document.getElementById('cvDockCur');
+    if(curEl){
+      const p = node.pct ? ('（' + Math.round(node.pct) + '%）') : '';
+      curEl.innerHTML = '当前：第 ' + node.index + '/' + s.total + ' 步 · <b>' + esc(node.title) + '</b>' + esc(p) + (node.label ? ' · ' + esc(node.label) : '') + ' · 本步已用 <span class="cv-live-step" data-node="' + escAttr(cur.nodeId) + '">' + cvFmtClock(now - node.startAt) + '</span>';
+    }
+  }
+}
+function cvSessBegin(order, mode){
+  const t0 = Date.now();
+  const nodes = {};
+  order.forEach((id, i) => {
+    const n = (cvCur.nodes || []).find(x => x.id === id) || {};
+    const rec = R(n.recipe_id) || {};
+    nodes[id] = {nodeId: id, index: i + 1, title: n.title || rec.name || n.recipe_id || id, recipeId: n.recipe_id || '',
+                 status: 'pending', startAt: 0, endAt: 0, durationMs: 0, pid: '', pct: 0, label: '', outputs: [], error: ''};
+  });
+  cvRunSess = {v: 1, canvasId: cvCur.id || '', canvasName: cvCur.name || '', mode: mode || 'canvas', startedAt: t0, endedAt: 0,
+               status: 'running', order: order.slice(), total: order.length, completed: 0, current: null, nodes: nodes, logs: [], dockHidden: false, failedNode: ''};
+  cvKickDockTimer();
+  cvSessLog('sys', mode === 'single' ? ('开始单节点运行：' + nodes[order[0]].title)
+    : ('开始运行画布「' + (cvCur.name || '') + '」：共 ' + order.length + ' 个节点，按连线顺序执行'));
+}
+function cvSessLog(level, text){
+  if(!cvRunSess) return;
+  const now = Date.now();
+  cvRunSess.logs = cvRunSess.logs || [];
+  cvRunSess.logs.push({t: now, ts: cvFmtTime(now), level: level || 'info', text: String(text)});
+  if(cvRunSess.logs.length > 400) cvRunSess.logs.splice(0, cvRunSess.logs.length - 400);
+  cvSessPersist();
+  cvRenderRunPanel(); cvRenderDock();
+}
+function cvRenderRunPanel(){
+  const panel = document.getElementById('cvRunPanel'); if(!panel) return;
+  const s = cvRunSess;
+  if(!s || !s.total || (cvCur && s.canvasId && cvCur.id && s.canvasId !== cvCur.id)){ panel.style.display = 'none'; return; }
+  panel.style.display = '';
+  const now = Date.now();
+  const running = s.status === 'running';
+  const totalMs = (s.endedAt || now) - s.startedAt;
+  const pct = s.total ? Math.round((s.completed || 0) / s.total * 100) : 0;
+  const stTxt = running ? '运行中' : (s.status === 'done' ? '✓ 全部完成' : (s.status === 'error' ? '✗ 运行出错' : '⚠ 已中断'));
+  const stCls = running ? 'info' : (s.status === 'done' ? 'ok' : (s.status === 'error' ? 'miss' : 'warn'));
+  const head = document.getElementById('cvRunHead');
+  if(head) head.innerHTML = `<span class="pill ${stCls}">${stTxt}</span> ${esc(s.canvasName || '')}${s.mode === 'single' ? ' · 单节点' : ''} · 开始 ${cvFmtTime(s.startedAt)}${s.endedAt ? ' · 结束 ' + cvFmtTime(s.endedAt) : ''}`;
+  const sum = document.getElementById('cvRunSummary');
+  if(sum){
+    const cur = s.current, cnode = cur && s.nodes[cur.nodeId];
+    sum.innerHTML = `<div class="cv-run-sum" style="margin:0">
+        <span>进度 <b>${s.completed || 0}/${s.total}</b></span>
+        <span>${running ? '已用' : '总用时'} <b class="cv-live-total">${cvFmtClock(totalMs)}</b>（${cvFmtDur(totalMs)}）</span>
+        ${running && cnode ? `<span>当前：第 ${cnode.index}/${s.total} 步 <b>${esc(cnode.title)}</b></span>` : ''}
+      </div><div class="cv-run-bar"><i style="width:${pct}%"></i></div>`;
+  }
+  const stepsEl = document.getElementById('cvRunSteps');
+  if(stepsEl){
+    stepsEl.innerHTML = (s.order || []).map((id, i) => {
+      const n = s.nodes[id]; if(!n) return '';
+      const st = n.status || 'pending';
+      const icon = st === 'done' ? '✓' : st === 'running' ? '…' : st === 'error' ? '✗' : (i + 1);
+      let statusTxt = '';
+      if(st === 'pending') statusTxt = '等待运行';
+      else if(st === 'running'){
+        const p = n.pct ? Math.round(n.pct) + '% ' : '';
+        statusTxt = '运行中 ' + p + (n.label || '') + ' · 本步已用 <span class="cv-live-step" data-node="' + escAttr(n.nodeId) + '">' + cvFmtClock(now - (n.startAt || now)) + '</span>';
+      } else if(st === 'done') statusTxt = '✓ 完成';
+      else if(st === 'error') statusTxt = '✗ 失败';
+      else if(st === 'skipped') statusTxt = '未执行（前面步骤出错）';
+      const durTxt = (st === 'done' || st === 'error') ? cvFmtDur(n.durationMs) : (st === 'running' ? cvFmtClock(now - (n.startAt || now)) : '—');
+      const outs = (n.outputs || []).length ? `<div class="outs"><b>输出 ${n.outputs.length} 个：</b>${n.outputs.map(o => esc(o.name || '') + (o.kind === 'video' ? '（视频）' : '（图片）')).join('、')}</div>` : '';
+      const err = n.error ? `<div class="sub"><span class="err">错误：${esc(n.error)}</span></div>` : '';
+      const startEnd = n.startAt ? ('开始 ' + cvFmtTime(n.startAt) + (n.endAt ? ' → 结束 ' + cvFmtTime(n.endAt) : '')) : '';
+      return `<div class="cv-run-step ${st === 'error' ? 'error' : st}">
+        <div class="idx">${icon}</div>
+        <div class="body"><div class="t">第 ${i + 1} 步 · ${esc(n.title || '')}</div>
+          <div class="sub">${statusTxt}${startEnd ? ' · ' + esc(startEnd) : ''}${n.pid ? ' · 任务 ' + esc(String(n.pid).slice(0, 8)) + '…' : ''}</div>
+          ${outs}${err}</div>
+        <div class="dur">${durTxt}</div>
+      </div>`;
+    }).join('');
+  }
+  const logEl = document.getElementById('cvRunLog');
+  if(logEl){
+    const logs = s.logs || [];
+    const rev = String(logs.length) + '|' + (logs.length ? logs[logs.length - 1].t : '');
+    if(logEl.dataset.rev !== rev){
+      logEl.dataset.rev = rev;
+      logEl.innerHTML = logs.length
+        ? logs.map(l => `<div class="l-${escAttr(l.level || 'info')}">[${esc(l.ts || cvFmtTime(l.t))}] ${esc(l.text)}</div>`).join('')
+        : '<div class="l-info">暂无日志</div>';
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+  }
+  cvUpdateLiveTimes();
+}
+function cvRenderDock(){
+  const el = document.getElementById('cvRunDock'); if(!el) return;
+  const s = cvRunSess;
+  if(!s || !s.total || (s.dockHidden && s.status !== 'running')){ el.style.display = 'none'; return; }
+  const now = Date.now();
+  const running = s.status === 'running';
+  const totalMs = (s.endedAt || now) - s.startedAt;
+  const pct = s.total ? Math.round((s.completed || 0) / s.total * 100) : 0;
+  let extra = '';
+  if(s.status === 'done'){
+    extra = `<div class="cv-dock-cur">全部 ${s.total} 个节点运行完成${s.outputsCount != null ? ' · 共输出 ' + s.outputsCount + ' 个' : ''}</div>`;
+  } else if(s.status === 'error'){
+    const fn = s.failedNode ? s.nodes[s.failedNode] : null;
+    extra = `<div class="cv-dock-cur" style="color:var(--err)">${fn ? ('第 ' + fn.index + '/' + s.total + ' 步「' + esc(fn.title) + '」出错') : '运行出错'}</div>${fn && fn.error ? `<div class="cv-dock-err">${esc(String(fn.error).slice(0, 160))}</div>` : ''}`;
+  } else if(s.status === 'interrupted'){
+    extra = `<div class="cv-dock-cur" style="color:var(--warn)">页面刷新导致任务中断（已完成 ${s.completed || 0}/${s.total}）</div>`;
+  } else if(running){
+    const cur = s.current, node = cur && s.nodes[cur.nodeId];
+    extra = `<div class="cv-dock-cur" id="cvDockCur">${node ? ('当前：第 ' + node.index + '/' + s.total + ' 步 · <b>' + esc(node.title) + '</b>' + (node.pct ? '（' + Math.round(node.pct) + '%）' : '') + (node.label ? ' · ' + esc(node.label) : '')) : ('正在准备第 ' + Math.min((s.completed || 0) + 1, s.total) + '/' + s.total + ' 步…')}</div>`;
+  }
+  const icon = running ? '⏳' : (s.status === 'done' ? '✅' : (s.status === 'error' ? '❌' : '⚠'));
+  const head = running ? (s.mode === 'single' ? '画布单节点运行中' : '画布运行中')
+    : (s.status === 'done' ? (s.mode === 'single' ? '单节点运行完成' : '画布运行完成') : (s.status === 'error' ? '画布运行失败' : '画布运行中断'));
+  el.innerHTML = `<div class="cv-dock-hd"><span>${icon}</span><b>${head}</b>
+      <span class="cv-dock-time cv-live-total">${cvFmtClock(totalMs)}</span>
+      ${running ? '' : '<button type="button" class="cv-dock-x" onclick="cvDockClose()" title="关闭提示（日志仍保留在画布页）">✕</button>'}
+    </div>
+    <div class="cv-dock-prog"><i style="width:${pct}%"></i></div>
+    <div class="cv-dock-meta">进度 <b>${s.completed || 0}/${s.total}</b> · ${running ? '已用' : '总用时'} <span class="cv-live-total">${cvFmtClock(totalMs)}</span>（${cvFmtDur(totalMs)}） · 开始 ${cvFmtTime(s.startedAt)}</div>
+    ${extra}
+    <div class="cv-dock-acts">
+      <button type="button" class="btn sec" onclick="cvDockOpen()">${running ? '查看画布与日志（不中断）' : '查看画布与日志'}</button>
+      ${running ? '' : '<button type="button" class="ghost" onclick="cvCopyRunLog()">📋 复制日志</button>'}
+    </div>`;
+  el.style.display = 'block';
+  cvUpdateLiveTimes();
+}
+function cvDockOpen(){
+  if(cvRunSess && cvRunSess.dockHidden){ cvRunSess.dockHidden = false; cvSessPersist(); }
+  setView('canvas');
+  setTimeout(() => {
+    const p = document.getElementById('cvRunPanel');
+    if(p && p.style.display !== 'none') p.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }, 150);
+}
+function cvDockClose(){
+  if(cvRunSess && cvRunSess.status === 'running'){ toast('画布正在运行中，进度条保留在右下角；切换页面不会中断也不会丢失'); return; }
+  const el = document.getElementById('cvRunDock'); if(el) el.style.display = 'none';
+  if(cvRunSess){ cvRunSess.dockHidden = true; cvSessPersist(); }
+}
+function cvRunLogText(){
+  const s = cvRunSess; if(!s) return '';
+  const lines = [];
+  lines.push('=== 工作流画布运行日志 ===');
+  lines.push('画布：' + (s.canvasName || '') + (s.mode === 'single' ? '（单节点）' : ''));
+  lines.push('状态：' + ({running:'运行中', done:'全部完成', error:'运行出错', interrupted:'已中断'}[s.status] || s.status) + '  进度：' + (s.completed || 0) + '/' + s.total);
+  lines.push('开始：' + new Date(s.startedAt).toLocaleString() + (s.endedAt ? '  结束：' + new Date(s.endedAt).toLocaleString() : ''));
+  lines.push('总用时：' + cvFmtDur((s.endedAt || Date.now()) - s.startedAt));
+  lines.push('--- 节点耗时 ---');
+  for(const id of (s.order || [])){
+    const n = s.nodes[id]; if(!n) continue;
+    const stTxt = n.status === 'done' ? '✓ 完成' : n.status === 'error' ? '✗ 失败' : n.status === 'running' ? '运行中' : n.status === 'skipped' ? '未执行' : '等待';
+    const dur = n.durationMs ? cvFmtDur(n.durationMs) : (n.startAt ? cvFmtDur(Date.now() - n.startAt) : '—');
+    lines.push(`第 ${n.index} 步 ${n.title} — ${stTxt} — 用时 ${dur}${n.startAt ? '（开始 ' + cvFmtTime(n.startAt) + (n.endAt ? ' → 结束 ' + cvFmtTime(n.endAt) : '') + '）' : ''}`);
+    if((n.outputs || []).length) lines.push('    输出：' + n.outputs.map(o => (o.name || '') + (o.kind === 'video' ? '（视频）' : '（图片）')).join('、'));
+    if(n.error) lines.push('    错误：' + n.error);
+  }
+  lines.push('--- 日志 ---');
+  (s.logs || []).forEach(l => lines.push('[' + (l.ts || cvFmtTime(l.t)) + '] ' + l.text));
+  return lines.join('\n');
+}
+function cvCopyRunLog(){
+  const txt = cvRunLogText(); if(!txt){ toast('暂无日志可复制'); return; }
+  try{ if(typeof dlCopyText === 'function'){ dlCopyText(txt, '已复制运行日志（含每个节点耗时/输出/错误）'); return; } }catch(e){}
+  try{ navigator.clipboard.writeText(txt); toast('已复制运行日志'); }catch(e){ toast('复制失败：' + e.message); }
+}
+function cvClearRunPanel(){
+  if(cvRunBusy || (cvRunSess && cvRunSess.status === 'running')){ toast('画布运行中，结束后再清空日志'); return; }
+  const cid = cvCur ? cvCur.id : '';
+  if(cid) cvSessDrop(cid);
+  cvRunSess = null;
+  cvRenderRunPanel(); cvRenderDock();
+  toast('已清空本画布运行日志（已生成的图片不受影响）');
+}
+function cvAttachSession(){
+  if(cvRunBusy) return;   // 正在运行中：内存会话是最新的，不要用持久化覆盖
+  if(!cvCur || !cvCur.id){ cvRunSess = null; return; }
+  if(!(cvRunSess && cvRunSess.canvasId === cvCur.id)) cvRunSess = cvSessRead(cvCur.id);
+  if(cvRunSess && cvRunSess.status === 'running'){
+    cvKickDockTimer();
+    const cid = cvRunSess.canvasId;
+    setTimeout(() => { if(cvRunSess && cvRunSess.status === 'running' && cvRunSess.canvasId === cid && !cvRunBusy && cvCur && cvCur.id === cid) cvResumeRun(); }, 500);
+  }
+}
+async function cvRefreshList(){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再刷新'); return; }
+  if(cvDirty && cvCur) await cvSave(false);
+  await cvLoad();
+  toast('已刷新画布列表');
+}
+async function cvPollExistingJob(id, sn, s){
+  const pid = sn.pid, t0 = Date.now();
+  let missCnt = 0;
+  cvSetNodeSt(id, 'running', '接续上次提交的任务…');
+  while(true){
+    await cvSleep(1200);
+    let h = null;
+    try{ h = await (await fetch('/api/job/' + pid)).json(); }catch(e){ continue; }
+    if(!h) continue;
+    if(!h.done){
+      if(h.in_queue === false){
+        missCnt++;
+        if(missCnt >= 4) throw new Error('上次提交的任务 ' + String(pid).slice(0, 8) + '… 已不在 ComfyUI 队列/历史里（可能 ComfyUI 已重启或记录被清理），请重新运行本节点');
+      } else missCnt = 0;
+      const p = h.progress || {};
+      const label = (p.pct ? Math.round(p.pct) + '% ' : '') + (p.node_label || '执行中');
+      cvSetNodeSt(id, 'running', label + ' · ' + Math.round((Date.now() - t0) / 1000) + 's');
+      sn.pct = p.pct || 0; sn.label = (p.node_label || '执行中');
+      if(s && s.current) s.current.pid = pid;
+      cvRenderRunPanel(); cvRenderDock();
+      continue;
+    }
+    if(h.status === 'error' || h.error) throw new Error(String(i18nErr(h.error || 'ComfyUI 执行出错')).slice(0, 500));
+    const outs = h.outputs || [];
+    cvRunResults[id] = outs;
+    const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
+    if(n){ n.last_outputs = outs.slice(0, 6).map(o => ({kind: mediaKindOf(o) === 'video' ? 'video' : 'image', name: String(o.name || ''), url: String(o.url || '')})); cvMarkDirty(); }
+    cvRenderStage();
+    try{ addHistory({time: new Date().toLocaleString(), cat: 'canvas', group: '工作流画布', title: (cvCur.name || '画布') + ' · ' + (sn.title || ''), recipe: sn.recipeId, fields: {workflow: sn.title || ''}, outputs: outs, prompt_id: pid}); }catch(e){}
+    return outs;
+  }
+}
+async function cvResumeRun(){
+  const s = cvRunSess;
+  if(!s || s.status !== 'running' || cvRunBusy) return;
+  if(!cvCur || s.canvasId !== cvCur.id) return;
+  if(!D || !D.status || !D.status.online){ toast('检测到上次画布运行未完成，但 ComfyUI 当前未连接，连接后可重新运行'); return; }
+  cvRunBusy = true; const btn = document.getElementById('cvRunBtn'); if(btn) btn.disabled = true;
+  cvKickDockTimer();
+  cvSessLog('warn', '检测到上次运行在页面刷新/关闭时中断，正在自动接续（已完成 ' + (s.completed || 0) + '/' + s.total + '）…');
+  try{
+    cvRunResults = cvRunResults || {};
+    for(const id of s.order){
+      const sn = s.nodes[id];
+      if(sn && sn.status === 'done' && sn.outputs && sn.outputs.length){ cvRunResults[id] = sn.outputs.slice(); cvSetNodeSt(id, 'done', '✓ 完成（上次输出）'); }
+    }
+    for(let i = 0; i < s.order.length; i++){
+      const id = s.order[i]; const sn = s.nodes[id];
+      if(!sn) continue;
+      if(sn.status === 'done') continue;
+      if(sn.status === 'skipped') sn.status = 'pending';
+      const n = (cvCur.nodes || []).find(x => x.id === id);
+      if(!n){
+        sn.status = 'error'; sn.error = '节点已不存在'; sn.startAt = sn.startAt || Date.now(); sn.endAt = Date.now(); sn.durationMs = sn.endAt - sn.startAt;
+        s.status = 'error'; s.failedNode = id;
+        cvSessLog('err', '[' + (i + 1) + '/' + s.total + '] ✗ 失败：' + (sn.title || id) + ' — 节点已不存在');
+        break;
+      }
+      sn.status = 'running';
+      if(!sn.startAt) sn.startAt = Date.now();
+      s.current = {nodeId: id, index: i, startedAt: sn.startAt, pid: sn.pid || ''};
+      cvSessLog('info', '[' + (i + 1) + '/' + s.total + '] ▶ 继续运行：' + sn.title + (sn.pid ? '（接续任务 ' + String(sn.pid).slice(0, 8) + '…）' : ''));
+      try{
+        if(sn.pid) await cvPollExistingJob(id, sn, s);
+        else await cvRunOne(id);
+        sn.status = 'done'; sn.endAt = Date.now(); sn.durationMs = sn.endAt - sn.startAt; sn.error = ''; sn.label = '';
+        sn.outputs = (cvRunResults[id] || []).slice(0, 8).map(o => ({kind: mediaKindOf(o) === 'video' ? 'video' : 'image', name: String(o.name || ''), url: String(o.url || '')}));
+        s.completed = s.order.filter(x => s.nodes[x] && s.nodes[x].status === 'done').length;
+        const outTxt = sn.outputs.length ? ('，输出 ' + sn.outputs.length + ' 个：' + sn.outputs.map(o => o.name).join('、')) : '（无输出）';
+        cvSessLog('ok', '[' + (i + 1) + '/' + s.total + '] ✓ 完成：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + outTxt + '）');
+      }catch(e){
+        const msg = String((e && e.message) || e);
+        sn.status = 'error'; sn.endAt = Date.now(); sn.durationMs = sn.endAt - sn.startAt; sn.error = msg;
+        s.status = 'error'; s.failedNode = id;
+        cvSetNodeSt(id, 'error', '✗ ' + msg.slice(0, 80));
+        cvSessLog('err', '[' + (i + 1) + '/' + s.total + '] ✗ 失败：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + '）— ' + msg);
+        for(let j = i + 1; j < s.order.length; j++){
+          const sj = s.nodes[s.order[j]];
+          if(sj && sj.status !== 'done'){ sj.status = 'skipped'; cvSetNodeSt(s.order[j], '', '未执行（前面步骤出错）'); }
+        }
+        break;
+      }
+    }
+  } finally {
+    s.current = null; s.endedAt = Date.now();
+    s.completed = s.order.filter(x => s.nodes[x] && s.nodes[x].status === 'done').length;
+    if(s.status === 'running') s.status = 'done';
+    let outsCount = 0;
+    try{
+      const outFrom = new Set((cvCur.edges || []).map(e => e.from));
+      const terminal = (cvCur.nodes || []).filter(n => !outFrom.has(n.id));
+      for(const n of (terminal.length ? terminal : cvCur.nodes)){ outsCount += ((cvRunResults[n.id] || []).length); }
+    }catch(e){}
+    s.outputsCount = outsCount;
+    if(s.status === 'error'){
+      const fn = s.nodes[s.failedNode] || {};
+      cvSessLog('err', '=== 画布运行中断（刷新后接续）：已完成 ' + s.completed + '/' + s.total + '，第 ' + (fn.index || '?') + ' 步「' + (fn.title || '') + '」出错，总用时 ' + cvFmtDur(s.endedAt - s.startedAt) + ' ===');
+    } else {
+      cvSessLog('ok', '=== 画布运行完成（刷新后接续）：' + s.total + '/' + s.total + ' 个节点全部成功，共输出 ' + outsCount + ' 个，总用时 ' + cvFmtDur(s.endedAt - s.startedAt) + ' ===');
+    }
+    cvRunBusy = false; if(btn) btn.disabled = false;
+    cvStopDockTimerIfIdle();
+    cvRenderStage(); cvRenderRunPanel(); cvRenderDock();
+  }
+}
+
 function cvNodeHtml(n){
   const rec = R(n.recipe_id) || {};
   const title = n.title || rec.name || n.recipe_id;
@@ -3556,6 +3956,7 @@ function cvOutDown(ev, id){
   cvRenderEdges();
 }
 function cvConnectNodes(from, to){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再调整连线'); return; }
   if(!cvCur || from === to) return;
   const a = cvCur.nodes.find(n => n.id === from), b = cvCur.nodes.find(n => n.id === to);
   if(!a || !b) return;
@@ -3578,12 +3979,14 @@ function cvConnectNodes(from, to){
   toast('已连线：' + (a.title || ra.name || from) + '（输出' + cvKindLabel(fromKind) + '）→ ' + (b.title || rb.name || to) + '（输入' + cvKindLabel(port.kind) + '）');
 }
 function cvDelEdge(id){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再调整连线'); return; }
   if(!cvCur) return;
   cvCur.edges = (cvCur.edges || []).filter(e => e.id !== id);
   cvMarkDirty(); cvRenderStage();
   toast('已删除连线');
 }
 function cvDelNode(id){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再删除节点'); return false; }
   if(!cvCur) return;
   const n = (cvCur.nodes || []).find(x => x.id === id); if(!n) return;
   const title = n.title || (R(n.recipe_id) && R(n.recipe_id).name) || '这个工作流节点';
@@ -3603,6 +4006,7 @@ function cvDelNodeFromModal(){
 
 /* ---- 添加工作流节点 ---- */
 function cvAddWorkflow(rid){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再添加节点'); return; }
   if(!cvCur){ toast('请先新建或选择一个画布'); return; }
   const rec = R(rid); if(!rec){ toast('工作流不存在'); return; }
   const nodes = cvCur.nodes || [];
@@ -3627,6 +4031,7 @@ function cvAddSelected(){
 
 /* ---- 新建 / 删除 / 保存画布 ---- */
 async function cvNew(){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再新建画布'); return; }
   let name = prompt('新画布名称：', '画布 ' + (CVS.length + 1));
   if(name === null) return;
   name = String(name).trim() || ('画布 ' + (CVS.length + 1));
@@ -3637,6 +4042,7 @@ async function cvNew(){
   toast('已新建画布：' + name);
 }
 async function cvDelete(id){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再删除'); return; }
   const c = CVS.find(x => x.id === id); if(!c) return;
   if(!confirm('删除画布「' + c.name + '」？删除后无法恢复。')) return;
   try{
@@ -3754,6 +4160,7 @@ function cvInitDraft(n, rec){
   };
 }
 function cvEditNode(id){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再修改参数'); return; }
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === id); if(!n) return;
   const rec = R(n.recipe_id); if(!rec){ toast('该节点对应的工作流已不存在'); return; }
   cvEditingId = id;
@@ -3823,6 +4230,7 @@ function cvApplyManualOutput(k){
   if(v) toast('已设为 output/' + v);
 }
 function cvDisconnectEdge(eid){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再断开连线'); return; }
   if(!cvCur) return;
   cvDraftCollect();
   const before = (cvCur.edges || []).length;
@@ -4268,6 +4676,10 @@ async function cvRunOne(id){
   const rr = await (await fetch('/api/run', {method:'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({api: gen.api})})).json();
   if(!rr || !rr.ok) throw new Error(String((rr && rr.error) || '提交 ComfyUI 失败').slice(0, 600));
   const pid = rr.prompt_id, t0 = Date.now();
+  const snLive = cvRunSess && cvRunSess.nodes && cvRunSess.nodes[id];
+  if(snLive){ snLive.pid = pid; }
+  if(cvRunSess && cvRunSess.current) cvRunSess.current.pid = pid;
+  cvSessLog('info', '  已提交 ComfyUI，任务 ' + String(pid).slice(0, 8) + '…，等待执行');
   while(true){
     await cvSleep(1200);
     let h = null;
@@ -4276,6 +4688,7 @@ async function cvRunOne(id){
       const p = h.progress || {};
       const label = (p.pct ? Math.round(p.pct) + '% ' : '') + (p.node_label || '执行中');
       cvSetNodeSt(id, 'running', label + ' · ' + Math.round((Date.now() - t0) / 1000) + 's');
+      if(snLive){ snLive.pct = p.pct || 0; snLive.label = (p.node_label || '执行中'); cvRenderRunPanel(); cvRenderDock(); }
       continue;
     }
     if(!h) continue;
@@ -4295,27 +4708,53 @@ async function cvRunOne(id){
   }
 }
 async function cvRun(){
-  if(cvRunBusy){ toast('画布正在运行中…'); return; }
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角）'); return; }
   if(!cvCur || !(cvCur.nodes || []).length){ toast('画布是空的，先添加工作流'); return; }
   if(!D || !D.status || !D.status.online){ toast('ComfyUI 当前未连接，无法运行'); return; }
   const order = cvTopo();
   if(!order){ toast('画布连线有环路，请先点连线断开环路'); return; }
+  if(!cvCur.id){ await cvSave(true); }
   cvRunBusy = true;
   const btn = document.getElementById('cvRunBtn'); if(btn) btn.disabled = true;
   cvRunResults = {};
   cvCur.nodes.forEach(n => cvSetNodeSt(n.id, '', '等待运行'));
+  cvSessBegin(order, 'canvas');
   const rc = document.getElementById('cvResultCard'), rb = document.getElementById('cvResult');
   if(rc) rc.style.display = ''; const meta = document.getElementById('cvResultMeta'); if(meta) meta.textContent = '运行中…';
-  if(rb) rb.innerHTML = '<div class="combo-tip" style="padding:10px 2px">正在按连线顺序运行 ' + order.length + ' 个节点…</div>';
+  if(rb) rb.innerHTML = '<div class="combo-tip" style="padding:10px 2px">正在按连线顺序运行 ' + order.length + ' 个节点，进度与每个节点耗时见上方「运行日志与进度」…</div>';
   let failed = null, doneCount = 0;
   try{
-    for(const id of order){
-      const n = cvCur.nodes.find(x => x.id === id); if(!n) continue;
-      const title = n.title || (R(n.recipe_id) && R(n.recipe_id).name) || n.recipe_id;
-      try{ await cvRunOne(id); doneCount++; }
-      catch(e){
-        failed = {id, title, msg: String((e && e.message) || e)};
-        cvSetNodeSt(id, 'error', '✗ ' + failed.msg.slice(0, 80));
+    for(let i = 0; i < order.length; i++){
+      const id = order[i];
+      const n = cvCur.nodes.find(x => x.id === id);
+      const sn = cvRunSess.nodes[id];
+      if(!n){ if(sn){ sn.status = 'skipped'; sn.error = '节点已不存在'; } continue; }
+      if(sn){ sn.status = 'running'; sn.startAt = Date.now(); sn.pct = 0; sn.label = '准备中'; }
+      cvRunSess.current = {nodeId: id, index: i, startedAt: Date.now()};
+      cvSessLog('info', '[' + (i + 1) + '/' + order.length + '] ▶ 开始运行：' + ((sn && sn.title) || id));
+      try{
+        await cvRunOne(id);
+        doneCount++;
+        if(sn){
+          sn.status = 'done'; sn.endAt = Date.now(); sn.durationMs = sn.endAt - sn.startAt; sn.error = ''; sn.label = '';
+          sn.outputs = (cvRunResults[id] || []).slice(0, 8).map(o => ({kind: mediaKindOf(o) === 'video' ? 'video' : 'image', name: String(o.name || ''), url: String(o.url || '')}));
+          cvRunSess.completed = (cvRunSess.completed || 0) + 1;
+          const outTxt = sn.outputs.length ? ('，输出 ' + sn.outputs.length + ' 个：' + sn.outputs.map(o => o.name).join('、')) : '（无图片/视频输出）';
+          cvSetNodeSt(id, 'done', '✓ 完成 ' + cvFmtDur(sn.durationMs) + ' · 输出 ' + sn.outputs.length + ' 个');
+          cvSessLog('ok', '[' + (i + 1) + '/' + order.length + '] ✓ 完成：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + outTxt + '）');
+        }
+      }catch(e){
+        const msg = String((e && e.message) || e);
+        failed = {id, title: (sn && sn.title) || id, msg};
+        if(sn){
+          sn.status = 'error'; sn.endAt = Date.now(); sn.startAt = sn.startAt || sn.endAt; sn.durationMs = sn.endAt - sn.startAt; sn.error = msg;
+          cvSessLog('err', '[' + (i + 1) + '/' + order.length + '] ✗ 失败：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + '）— ' + msg);
+        } else cvSessLog('err', '[' + (i + 1) + '/' + order.length + '] ✗ 失败：' + id + ' — ' + msg);
+        cvSetNodeSt(id, 'error', '✗ ' + msg.slice(0, 80));
+        for(let j = i + 1; j < order.length; j++){
+          const sid = order[j]; const sj = cvRunSess.nodes[sid];
+          if(sj && sj.status === 'pending'){ sj.status = 'skipped'; cvSetNodeSt(sid, '', '未执行（前面步骤出错）'); }
+        }
         break;
       }
     }
@@ -4326,6 +4765,18 @@ async function cvRun(){
   const terminal = (cvCur.nodes || []).filter(n => !outFrom.has(n.id));
   let outs = [];
   for(const n of (terminal.length ? terminal : cvCur.nodes)){ const o = cvRunResults[n.id]; if(o) outs = outs.concat(o); }
+  const totalMs = Date.now() - cvRunSess.startedAt;
+  cvRunSess.endedAt = Date.now(); cvRunSess.current = null;
+  cvRunSess.status = failed ? 'error' : 'done';
+  cvRunSess.failedNode = failed ? failed.id : '';
+  cvRunSess.outputsCount = outs.length;
+  cvRunSess.dockHidden = false;
+  if(failed){
+    const fsn = cvRunSess.nodes[failed.id] || {};
+    cvSessLog('err', '=== 画布运行中断：已完成 ' + cvRunSess.completed + '/' + order.length + '，第 ' + (fsn.index || '?') + ' 步「' + failed.title + '」出错，总用时 ' + cvFmtDur(totalMs) + ' ===');
+  } else {
+    cvSessLog('ok', '=== 画布运行完成：' + order.length + '/' + order.length + ' 个节点全部成功，共输出 ' + outs.length + ' 个，总用时 ' + cvFmtDur(totalMs) + ' ===');
+  }
   if(rb){
     if(failed && !outs.length){
       rb.innerHTML = `<div class="alert"><b>画布运行失败</b>节点「${esc(failed.title)}」：${esc(failed.msg.slice(0, 700))}</div>`;
@@ -4334,21 +4785,48 @@ async function cvRun(){
         + (outs.length ? `<div class="outimgs">${outs.map(o => cvOutItemHtml(o)).join('')}</div>` : '<div class="empty">运行完成，但没有返回图片/视频输出。</div>');
     }
   }
-  if(meta) meta.textContent = failed ? ('完成 ' + doneCount + '/' + order.length + ' 个节点 · 有节点出错') : ('全部完成 · ' + order.length + ' 个节点 · 输出 ' + outs.length + ' 个');
-  cvRenderStage();
+  if(meta) meta.textContent = failed ? ('完成 ' + doneCount + '/' + order.length + ' 个节点 · 有节点出错 · 总用时 ' + cvFmtDur(totalMs)) : ('全部完成 · ' + order.length + ' 个节点 · 输出 ' + outs.length + ' 个 · 总用时 ' + cvFmtDur(totalMs));
+  cvStopDockTimerIfIdle();
+  cvRenderStage(); cvRenderRunPanel(); cvRenderDock();
   if(failed) toast('画布运行出错：' + failed.title + ' — ' + failed.msg.slice(0, 90));
-  else toast('画布运行完成：' + doneCount + ' 个节点，输出 ' + outs.length + ' 个');
+  else toast('画布运行完成：' + doneCount + ' 个节点，输出 ' + outs.length + ' 个，总用时 ' + cvFmtDur(totalMs));
 }
 async function cvRunNode(id){
-  if(cvRunBusy){ toast('画布正在运行中…'); return; }
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角）'); return; }
   if(!cvCur) return;
   if(!D || !D.status || !D.status.online){ toast('ComfyUI 当前未连接，无法运行'); return; }
+  if(!cvCur.id){ await cvSave(true); }
   cvRunBusy = true; const btn = document.getElementById('cvRunBtn'); if(btn) btn.disabled = true;
-  try{ await cvRunOne(id); toast('单节点运行完成'); }
-  catch(e){ cvSetNodeSt(id, 'error', '✗ ' + String((e && e.message) || e).slice(0, 80)); toast('运行失败：' + String((e && e.message) || e).slice(0, 140)); }
-  finally{ cvRunBusy = false; if(btn) btn.disabled = false; cvRenderStage(); }
+  cvSessBegin([id], 'single');
+  const sn = cvRunSess.nodes[id];
+  sn.status = 'running'; sn.startAt = Date.now();
+  cvRunSess.current = {nodeId: id, index: 0, startedAt: Date.now()};
+  cvSessLog('info', '[1/1] ▶ 开始运行：' + sn.title);
+  try{
+    await cvRunOne(id);
+    sn.status = 'done'; sn.endAt = Date.now(); sn.durationMs = sn.endAt - sn.startAt; sn.label = ''; sn.error = '';
+    sn.outputs = (cvRunResults[id] || []).slice(0, 8).map(o => ({kind: mediaKindOf(o) === 'video' ? 'video' : 'image', name: String(o.name || ''), url: String(o.url || '')}));
+    cvRunSess.completed = 1;
+    const outTxt = sn.outputs.length ? ('，输出 ' + sn.outputs.length + ' 个：' + sn.outputs.map(o => o.name).join('、')) : '（无输出）';
+    cvSetNodeSt(id, 'done', '✓ 完成 ' + cvFmtDur(sn.durationMs) + ' · 输出 ' + sn.outputs.length + ' 个');
+    cvSessLog('ok', '[1/1] ✓ 完成：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + outTxt + '）');
+    cvRunSess.endedAt = Date.now(); cvRunSess.status = 'done'; cvRunSess.current = null; cvRunSess.outputsCount = sn.outputs.length; cvRunSess.dockHidden = false;
+    cvSessLog('ok', '=== 单节点运行完成，总用时 ' + cvFmtDur(cvRunSess.endedAt - cvRunSess.startedAt) + ' ===');
+    toast('单节点运行完成（用时 ' + cvFmtDur(sn.durationMs) + '）');
+  }catch(e){
+    const msg = String((e && e.message) || e);
+    sn.status = 'error'; sn.endAt = Date.now(); sn.startAt = sn.startAt || sn.endAt; sn.durationMs = sn.endAt - sn.startAt; sn.error = msg;
+    cvSetNodeSt(id, 'error', '✗ ' + msg.slice(0, 80));
+    cvRunSess.endedAt = Date.now(); cvRunSess.status = 'error'; cvRunSess.current = null; cvRunSess.failedNode = id; cvRunSess.dockHidden = false;
+    cvSessLog('err', '[1/1] ✗ 失败：' + sn.title + '（用时 ' + cvFmtDur(sn.durationMs) + '）— ' + msg);
+    cvSessLog('err', '=== 单节点运行失败，总用时 ' + cvFmtDur(cvRunSess.endedAt - cvRunSess.startedAt) + ' ===');
+    toast('运行失败：' + msg.slice(0, 140));
+  } finally {
+    cvRunBusy = false; if(btn) btn.disabled = false;
+    cvStopDockTimerIfIdle();
+    cvSessPersist(); cvRenderStage(); cvRenderRunPanel(); cvRenderDock();
+  }
 }
-
 let DL = null, dlParsed = null, dlParsedBase = null, dlRec = null, dlPollTimer = null, dlHadActive = false;
 
 function dlVal(id){ const el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
