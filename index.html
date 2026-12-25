@@ -472,7 +472,8 @@ input[type=file]{display:none}
 .cv-x:hover{color:var(--err);background:#fff1f1}
 .cv-node-sub{font-size:10.5px;color:var(--tx3);margin:1px 0 4px}
 .cv-ports{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:5px 0}
-.cv-in-port{font-size:10.5px;padding:3px 8px;border-radius:12px;background:#eef2ff;border:1px dashed #b9c6e6;color:#3b5bdb;cursor:default;white-space:nowrap}
+.cv-in-port{font-size:10.5px;padding:3px 8px;border-radius:12px;background:#eef2ff;border:1px dashed #b9c6e6;color:#3b5bdb;cursor:pointer;white-space:nowrap}
+.cv-in-port:hover{background:var(--pri-bg);border-color:var(--pri)}
 .cv-in-port.none{opacity:.38;border-style:dotted}
 .cv-in-port.hot{background:var(--pri);color:#fff;border-color:var(--pri)}
 .cv-out-port{font-size:10.5px;padding:3px 9px;border-radius:12px;background:#e8f7ef;border:1px solid #9fd3b3;color:#168a5a;cursor:crosshair;white-space:nowrap;touch-action:none;margin-left:auto}
@@ -488,6 +489,27 @@ input[type=file]{display:none}
 .cv-node-st.error{background:var(--err-bg);color:var(--err)}
 .cv-node-acts{display:flex;gap:5px;margin-top:6px}
 .cv-node-acts .ghost{font-size:11px;padding:2px 8px}
+.cv-node-inthumb{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:10.5px;color:var(--tx3)}
+.cv-node-inthumb img{width:44px;height:34px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block}
+.cv-node-miss{font-size:10.5px;color:var(--err);margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.45}
+.cv-node-miss .ghost{font-size:10.5px;padding:1px 6px}
+.cv-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cv-sec .mtitle{margin-top:0}
+.cv-sec .row{flex-wrap:wrap;gap:10px}
+.cv-imgpick{display:flex;gap:12px;align-items:flex-start;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fbfcfe}
+.cv-imgprev{width:104px;height:104px;flex:none;border-radius:8px;border:1px dashed var(--line);background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:var(--tx3);font-size:11px;text-align:center;line-height:1.4;word-break:break-all}
+.cv-imgprev img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in}
+.cv-imgcol{flex:1;min-width:0}
+.cv-imgrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.cv-imgrow select{flex:1;min-width:160px;max-width:340px}
+.cv-imgdim{font-size:11px;color:var(--tx3);margin-top:5px;word-break:break-all;min-height:16px}
+.cv-hint{font-size:11px;margin-top:6px;line-height:1.5;padding:5px 8px;border-radius:6px;background:var(--ok-bg);color:#1c6b45}
+.cv-hint.warn{background:var(--warn-bg);color:#8a5a00}
+.cv-hint .ghost{font-size:11px;padding:2px 7px;margin-left:6px}
+.cv-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:2px 4px 2px 9px;font-size:11px;margin:5px 5px 0 0}
+.cv-chip button{border:0;background:none;color:var(--err);font-size:12px;padding:0 4px;cursor:pointer}
+.cv-ratio{font-size:11px;color:var(--tx3);font-weight:400;margin-left:4px}
+.cv-note{font-size:11.5px;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.55;margin-bottom:10px}
 @media (max-width:1000px){.cv-layout{flex-direction:column}.cv-side{width:100%;position:static}}
 </style>
 </head>
@@ -654,7 +676,7 @@ input[type=file]{display:none}
               <svg id="cvEdges" class="cv-edges"></svg>
               <div id="cvNodes"></div>
             </div>
-            <div class="combo-tip">用法：拖动卡片标题栏移动节点；按住节点右侧「输出」圆点拖到下一个节点左侧的「输入图片」圆点即可连线（输出和输入类型必须一致：图片→图片、视频→视频；点击连线可删除）；点节点「✎ 参数」修改提示词/尺寸/图片等；「▶ 单跑」只运行一个节点，「▶ 运行画布」按连线顺序依次执行并自动传图。</div>
+            <div class="combo-tip">用法：拖动卡片标题栏移动节点；按住节点右侧「输出」圆点拖到下一个节点左侧的「输入图片」圆点即可连线（输出和输入类型必须一致：图片→图片、视频→视频；点击连线可删除）。点节点「✎ 参数」打开完整配置：提示词库 / 台词翻译 / 尺寸预设 / 图片选择（可直接选 input、output、本机 output 目录的图，也可上传）/ 模型配置（移除旁路 LoRA、追加 LoRA、覆盖主干 VAE 编码器）。没接上游连线时直接用参数里选的图运行；接了上游连线则运行时自动用上游输出。</div>
           </div>
           <div class="card" id="cvResultCard" style="display:none">
             <h3>画布运行结果 <small id="cvResultMeta"></small></h3>
@@ -791,6 +813,7 @@ input[type=file]{display:none}
     <div id="cvNodeModalBody"></div>
     <div class="mact">
       <button type="button" class="btn sec" style="margin-right:auto;color:var(--err)" onclick="cvDelNodeFromModal()">删除节点</button>
+      <button type="button" class="btn sec" onclick="cvResetNodeDefaults()" title="把这个节点的参数与模型配置恢复为该工作流的默认值（点「保存参数」后生效）">⟲ 恢复默认</button>
       <button type="button" class="btn sec" onclick="closeCvNodeModal()">取消</button>
       <button type="button" class="btn pri" onclick="cvSaveNodeModal()">保存参数</button>
     </div>
@@ -1824,7 +1847,8 @@ function onRecipeChange(){
   const d = r.defaults;
   const f = r.fields;
   let html = '';
-  if(f.image || f.ref_image || f.start_image) html += imageRow(r,d,f);
+  if(f.image || f.ref_image || f.start_image || f.end_image) html += imageRow(r,d,f);
+  if(f.video) html += fld('输入视频','text','video',d.video||'', '视频文件名（如 input/xxx.mp4 或 output 相对路径）');
   if(f.prompt) html += '<div id="promptTools">' + promptToolsBar(r) + '</div>' +
     fld('正面提示词','textarea','prompt',d.prompt||'', '描述画面内容 / 动作 / 风格');
   if(f.negative) html += fld('负面提示词','textarea','negative',d.negative||'', '排除肢体畸变、双人、字幕等');
@@ -3130,7 +3154,7 @@ function cvRenderAll(){
     const groups = ((D && D.categories) || []).map(cat => {
       const rs = ((D && D.recipes) || []).filter(r => r.category === cat.id || (r.categories || []).includes(cat.id));
       if(!rs.length) return '';
-      return `<optgroup label="${esc(cat.name)}">${rs.map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')}</optgroup>`;
+      return `<optgroup label="${esc(cat.name)}">${rs.map(r => { const p = cvInputPortOf(r), ok = cvOutputKindOf(r); return `<option value="${esc(r.id)}">${esc(r.name)} · 入:${p ? cvKindLabel(p.kind) : '无'} 出:${cvKindLabel(ok)}</option>`; }).join('')}</optgroup>`;
     }).join('');
     sel.innerHTML = '<option value="">＋ 选择要加入画布的工作流…</option>' + groups;
   }
@@ -3167,45 +3191,68 @@ function cvNodeHtml(n){
   const st = cvStatusMap[n.id] || {};
   const outs = cvRunResults[n.id] || [];
   const f = n.fields || {};
+  const inc = cvIncomingEdge(n.id);
+  const dis = cvNodeDisabledNames(n);
+  const extraL = Array.isArray(n.extra) ? n.extra : [];
+  const ov = n.overrides || {};
+  const ovCount = Object.keys(ov).filter(k => ov[k]).length;
+  const miss = rec.id ? cvMissingModels(n.recipe_id, n) : [];
   let sum = '';
-  if(f.prompt) sum = '提示词：' + String(f.prompt).slice(0, 34) + (String(f.prompt).length > 34 ? '…' : '');
-  else if(port && f[port.key]) sum = cvKindLabel(port.kind) + '：' + String(f[port.key]).replace(/ \[output\]$/, '').slice(0, 30);
+  if(f.prompt) sum = '提示词：' + String(f.prompt).slice(0, 40) + (String(f.prompt).length > 40 ? '…' : '');
+  else if(port && f[port.key]) sum = cvKindLabel(port.kind) + '：' + cvImgShortName(f[port.key]).slice(0, 34);
   else if(f.width && f.height) sum = '尺寸：' + f.width + ' × ' + f.height;
-  else sum = '点「✎ 参数」填写配置';
+  else if(rec.id && rec.fields && Object.keys(rec.fields).length) sum = '点「✎ 参数」填写配置';
+  else sum = '无需参数，直接运行即可';
   const extra = [];
-  if(port && f[port.key] && f.prompt) extra.push('图:' + String(f[port.key]).replace(/ \[output\]$/, '').split('/').pop().slice(0, 18));
-  if(f.width && f.height && f.prompt) extra.push(f.width + '×' + f.height);
+  let inputThumb = '';
+  if(port){
+    const v = f[port.key];
+    if(inc){
+      const sn = (cvCur.nodes || []).find(x => x.id === inc.from);
+      const sname = (sn && (sn.title || (R(sn.recipe_id) || {}).name)) || '上游节点';
+      extra.push('上游: ' + String(sname).slice(0, 18));
+    } else if(v){
+      extra.push(cvKindLabel(port.kind) + ':' + cvImgShortName(v).split('/').pop().slice(0, 22));
+      if(port.kind === 'image'){ const u = cvImgUrlFor(v); if(u) inputThumb = `<img src="${esc(u)}" alt="" data-src="${esc(u)}" data-kind="image" data-title="${esc(cvImgShortName(v))}" data-meta="节点输入图片" onerror="this.style.visibility='hidden'">`; }
+    } else {
+      extra.push('⚠ 未选' + cvKindLabel(port.kind) + '（点「✎ 参数」选择，或接上游）');
+    }
+  }
+  if(f.width && f.height) extra.push(f.width + '×' + f.height);
   if(f.steps) extra.push(f.steps + ' 步');
   if(f.denoise != null && f.denoise !== '') extra.push('dn ' + f.denoise);
+  if(dis.length) extra.push('已移除 ' + dis.length + ' 个模型');
+  if(extraL.length) extra.push('追加 LoRA ' + extraL.length);
+  if(ovCount) extra.push('已覆盖 ' + ovCount + ' 个模型');
   let prev = '';
   (outs || []).slice(0, 3).forEach(o => {
     const k = mediaKindOf(o);
     if(k === 'image') prev += `<img class="preview-img" src="${o.url}" data-src="${o.url}" data-kind="image" data-title="${esc(title)}" data-meta="${esc(o.name || '')}" alt="">`;
     else prev += `<span class="cv-vid" title="${esc(o.name || '')}">🎬 视频</span>`;
   });
-  const inc = cvIncomingEdge(n.id);
   return `<div class="cv-node ${st.cls || ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
     <div class="cv-node-hd" onpointerdown="cvDragStart(event,'${escJs(n.id)}')">
       <b title="${esc(title)}">${esc(title)}</b>
       <button type="button" class="cv-x" title="从画布删除这个工作流节点" onclick="event.stopPropagation();cvDelNode('${escJs(n.id)}')">✕</button>
     </div>
-    <div class="cv-node-sub">${esc(cat)}${rec.id ? '' : ' · （工作流已不存在）'}${inc ? ' · 已接上游' : ''}</div>
+    <div class="cv-node-sub">${esc(cat)}${rec.id ? '' : ' · （工作流已不存在）'}${inc ? ' · 已接上游' : ''}${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 模型</span>` : ''}</div>
     <div class="cv-ports">
-      ${port ? `<div class="cv-in-port" data-node="${esc(n.id)}" data-kind="${port.kind}" title="输入口（${cvKindLabel(port.kind)}）：把上游节点的「输出」拖到这里，运行时用上游输出的${cvKindLabel(port.kind)}">◀ ${port.label}</div>`
+      ${port ? `<div class="cv-in-port" data-node="${esc(n.id)}" data-kind="${port.kind}" onclick="cvEditNode('${escJs(n.id)}')" style="cursor:pointer" title="输入口（${cvKindLabel(port.kind)}）：把上游节点的「输出」拖到这里，运行时用上游输出的${cvKindLabel(port.kind)}；不连线时点这里（或「✎ 参数」）可以直接选图/上传">◀ ${port.label}</div>`
              : `<div class="cv-in-port none" title="这个工作流没有输入口（只能当流程的开头）">无可接输入</div>`}
       <div class="cv-out-port" data-node="${esc(n.id)}" data-kind="${outKind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}')" title="输出口（${cvKindLabel(outKind)}）：按住拖到下一个节点左侧的输入圆点">输出${cvKindLabel(outKind)} ●</div>
     </div>
     <div class="cv-node-sum" title="${esc(sum)}">${esc(sum)}</div>
+    ${inputThumb ? `<div class="cv-node-inthumb">${inputThumb}<span>输入图</span></div>` : ''}
     ${extra.length ? `<div class="cv-node-extra">${extra.map(esc).join(' · ')}</div>` : ''}
+    ${miss.length ? `<div class="cv-node-miss">缺 ${miss.length} 个模型：${esc(miss.slice(0, 2).map(x => String(x.name).split('/').pop()).join('、'))}${miss.length > 2 ? ' 等' : ''} <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">查看 / ⬇ 下载</button></div>` : ''}
     ${prev ? `<div class="cv-node-prev">${prev}</div>` : ''}
     <div class="cv-node-st ${st.cls || ''}" id="cvst_${escJs(n.id)}">${esc(st.text || '待运行')}</div>
     <div class="cv-node-acts">
       <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">✎ 参数</button>
-      <button type="button" class="ghost" onclick="cvRunNode('${escJs(n.id)}')" title="只运行这一个节点；上游有连线时用上游上次运行输出的${''}${'图片/视频'}">▶ 单跑</button>
+      <button type="button" class="ghost" onclick="cvRunNode('${escJs(n.id)}')" title="只运行这一个节点；上游有连线时用上游上次运行输出的图片/视频">▶ 单跑</button>
     </div>
   </div>`;
 }
-
 function cvPortPos(id, side){
   const stage = document.getElementById('cvStage'); const node = cvNodeEl(id);
   if(!stage || !node) return null;
@@ -3363,10 +3410,11 @@ function cvAddWorkflow(rid){
   for(const [k, v] of Object.entries(rec.defaults || {})){
     if((rec.fields || {})[k] !== undefined) fields[k] = v;
   }
-  cvCur.nodes.push({id, recipe_id: rid, x, y, title: rec.name, fields});
+  cvCur.nodes.push({id, recipe_id: rid, x, y, title: rec.name, fields, disabled: [], extra: [], overrides: {}});
   cvStatusMap[id] = {cls: '', text: '待运行'};
   cvMarkDirty(); cvRenderStage();
   toast('已添加工作流：' + rec.name);
+  setTimeout(() => { try{ cvEditNode(id); }catch(e){} }, 60);
 }
 function cvAddSelected(){
   const sel = document.getElementById('cvAddSel'); if(!sel) return;
@@ -3408,7 +3456,7 @@ async function cvSave(manual){
   const nameEl = document.getElementById('cvName');
   if(nameEl && nameEl.value.trim()) cvCur.name = nameEl.value.trim();
   const payload = {id: cvCur.id || '', name: cvCur.name || '未命名画布', desc: cvCur.desc || '', created_at: cvCur.created_at || '',
-    nodes: (cvCur.nodes || []).map(n => ({id: n.id, recipe_id: n.recipe_id, x: Math.round(n.x || 0), y: Math.round(n.y || 0), title: n.title || '', fields: n.fields || {}})),
+    nodes: (cvCur.nodes || []).map(n => ({id: n.id, recipe_id: n.recipe_id, x: Math.round(n.x || 0), y: Math.round(n.y || 0), title: n.title || '', fields: n.fields || {}, disabled: n.disabled || [], extra: n.extra || [], overrides: n.overrides || {}})),
     edges: (cvCur.edges || []).map(e => ({id: e.id, from: e.from, to: e.to}))};
   cvSetStatus('保存中…', 'info');
   try{
@@ -3423,57 +3471,493 @@ async function cvSave(manual){
   }catch(e){ toast('保存失败：' + e.message); cvSetStatus('保存失败', 'miss'); }
 }
 
-/* ---- 编辑节点参数弹窗 ---- */
+/* ---- 编辑节点参数弹窗（与「配置与运行」同一套配置能力） ---- */
+let cvDraft = null, cvTranslating = false;
+const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关'};
+const CV_INT_KEYS = ['seed','steps','width','height','length'];
+const CV_FLOAT_KEYS = ['cfg','denoise','lora','ip_weight'];
+
+function cvInputItems(){ return (D && D.inputs) || []; }
+function cvImgValOf(x){ return String((x && (x.value || x.name)) || ''); }
+function cvImgLabel(x){
+  const d = x.dir === 'output' ? 'output/' : (x.dir === 'local_output' ? '本机 output/' : 'input/');
+  return d + (x.name || '');
+}
+function cvImgShortName(val){
+  let s = String(val == null ? '' : val);
+  if(s.startsWith('localout::')) s = '本机 output/' + s.slice('localout::'.length);
+  return s.replace(/ \[output\]$/, '');
+}
+function cvImgUrlFor(val){
+  const s = String(val == null ? '' : val);
+  if(!s) return '';
+  const known = cvInputItems().find(x => cvImgValOf(x) === s);
+  if(known && known.url) return known.url;
+  if(s.startsWith('localout::')) return '/file/output/' + s.slice('localout::'.length).split('/').map(encodeURIComponent).join('/');
+  if(/ \[output\]$/.test(s)){
+    const rel = s.replace(/ \[output\]$/, '');
+    const parts = rel.split('/');
+    const fn = parts.pop(), sub = parts.join('/');
+    return '/api/view?' + new URLSearchParams({filename: fn, subfolder: sub, type: 'output'}).toString();
+  }
+  return '/api/view?' + new URLSearchParams({filename: s, type: 'input'}).toString();
+}
+function cvRenderImgPreview(k, val){
+  const box = document.getElementById('cvprev_' + k), dim = document.getElementById('cvdim_' + k);
+  if(!box) return;
+  let v = val;
+  if(v === undefined){
+    const sel = document.getElementById('cvf_' + k);
+    v = sel ? sel.value : ((cvDraft && cvDraft.fields[k]) || '');
+  }
+  v = String(v == null ? '' : v);
+  const isVid = CV_VID_KEYS.includes(k);
+  if(!v){
+    box.innerHTML = `<span style="font-size:18px">${isVid ? '🎬' : '🖼'}</span><span>未选择</span>`;
+    if(dim) dim.textContent = isVid ? '未选择视频：可在下面直接选/上传，或连接上游工作流的输出' : '未选择图片：可在下面直接选（input / output / 本机 output）、上传，或连接上游工作流的输出';
+    return;
+  }
+  const nm = cvImgShortName(v);
+  if(isVid){
+    box.innerHTML = `<span style="font-size:24px">🎬</span><span style="font-size:10px;padding:0 5px">${esc(nm)}</span>`;
+    if(dim) dim.textContent = nm;
+    return;
+  }
+  const url = cvImgUrlFor(v);
+  box.innerHTML = `<img class="preview-img" src="${esc(url)}" data-src="${esc(url)}" data-kind="image" data-title="${esc(nm)}" data-meta="画布节点输入图片 · ${esc(nm)}" alt="" onerror="this.parentNode.innerHTML='<span>图片无法预览</span>'">`;
+  if(dim){
+    dim.textContent = nm + ' · 读取尺寸…';
+    const probeVal = v;
+    const stillCur = () => { const sel = document.getElementById('cvf_' + k); const now = sel ? sel.value : ((cvDraft && cvDraft.fields[k]) || ''); return String(now) === probeVal; };
+    const probe = new Image();
+    probe.onload = () => { if(document.getElementById('cvdim_' + k) && stillCur()) dim.textContent = nm + ' · ' + probe.naturalWidth + '×' + probe.naturalHeight; };
+    probe.onerror = () => { if(document.getElementById('cvdim_' + k) && stillCur()) dim.textContent = nm + '（图片无法读取，可能不在 ComfyUI 里）'; };
+    probe.src = url;
+  }
+}
+function cvInitDraft(n, rec){
+  const f = {};
+  for(const k of Object.keys(rec.fields || {})){
+    if(n && n.fields && n.fields[k] !== undefined) f[k] = n.fields[k];
+    else if(rec.defaults && rec.defaults[k] !== undefined) f[k] = rec.defaults[k];
+    else f[k] = (k === 'switch' ? false : '');
+  }
+  return {
+    title: (n && n.title) || rec.name || rec.id,
+    fields: f,
+    disabled: cvNodeDisabledNames(n).slice(),
+    extra: (n && Array.isArray(n.extra)) ? n.extra.slice() : [],
+    overrides: Object.assign({main:'', vae:'', clip:'', clip_vision:''}, (n && n.overrides) || {}),
+  };
+}
 function cvEditNode(id){
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === id); if(!n) return;
   const rec = R(n.recipe_id); if(!rec){ toast('该节点对应的工作流已不存在'); return; }
   cvEditingId = id;
-  const f = rec.fields || {}, d = n.fields || {};
-  const labels = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'IPAdapter 强度', switch:'开关'};
-  const inc = cvIncomingEdge(id);
-  let html = `<div class="fld"><label>节点名称（显示在画布上）</label><input id="cvf_title" type="text" value="${esc(n.title || rec.name || '')}"></div>`;
-  for(const k of Object.keys(f)){
-    const v = (d[k] !== undefined) ? d[k] : (rec.defaults || {})[k];
-    const lb = labels[k] || k;
-    if(k === 'prompt' || k === 'negative'){
-      html += `<div class="fld" style="margin-top:9px"><label>${lb}</label><textarea id="cvf_${k}" style="min-height:64px">${esc(v == null ? '' : v)}</textarea></div>`;
-    } else if(CV_IMG_KEYS.includes(k) || CV_VID_KEYS.includes(k)){
-      const items = (D.inputs || []).filter(x => !String(x.value || x.name).startsWith('localout::'));
-      const cur = v == null ? '' : String(v);
-      const known = items.some(x => (x.value || x.name) === cur);
-      const opt = items.map(x => { const vv = x.value || x.name; const lab = (x.dir === 'output' ? 'output/' : '') + x.name; return `<option value="${esc(vv)}" ${vv === cur ? 'selected' : ''}>${esc(lab)}</option>`; }).join('');
-      html += `<div class="fld" style="margin-top:9px"><label>${lb}${inc ? '（已接上游连线：运行时自动用上游输出的图片/视频覆盖这里）' : ''}</label>
-        <select id="cvf_${k}"><option value="">— 不选择 —</option>${(!known && cur) ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : ''}${opt}</select></div>`;
-    } else if(k === 'switch'){
-      html += `<label style="display:flex;gap:6px;align-items:center;margin-top:9px;font-size:12px"><input type="checkbox" id="cvf_switch" ${v ? 'checked' : ''}> ${lb}</label>`;
-    } else {
-      const num = ['seed','steps','width','height','length','cfg','denoise','lora','ip_weight'].includes(k);
-      html += `<div class="fld" style="margin-top:9px"><label>${lb}</label><input id="cvf_${k}" type="${num ? 'number' : 'text'}" value="${esc(v == null ? '' : v)}" ${num ? 'step="any"' : ''}></div>`;
-    }
+  cvDraft = cvInitDraft(n, rec);
+  const m = document.getElementById('cvNodeModal');
+  cvRenderNodeModal();
+  if(m){
+    m.style.display = 'flex';
+    const box = m.querySelector('.mbox'); if(box) box.scrollTop = 0;
   }
-  if(!Object.keys(f).length) html += '<div class="combo-tip" style="margin-top:8px">这个工作流没有需要填写的参数，直接运行即可。</div>';
-  document.getElementById('cvNodeModalTitle').textContent = '编辑节点 · ' + (rec.name || n.recipe_id);
-  document.getElementById('cvNodeModalBody').innerHTML = html;
-  document.getElementById('cvNodeModal').style.display = 'flex';
 }
-function closeCvNodeModal(){ const m = document.getElementById('cvNodeModal'); if(m) m.style.display = 'none'; cvEditingId = null; }
-function cvSaveNodeModal(){
-  if(!cvCur || !cvEditingId) return;
+function closeCvNodeModal(){
+  const m = document.getElementById('cvNodeModal'); if(m) m.style.display = 'none';
+  cvEditingId = null; cvDraft = null;
+}
+function cvDraftCollect(){
+  if(!cvDraft || !cvEditingId) return;
+  const n = cvCur && (cvCur.nodes || []).find(x => x.id === cvEditingId);
+  const rec = n && R(n.recipe_id); if(!rec) return;
+  const t = document.getElementById('cvf_title'); if(t) cvDraft.title = t.value.trim();
+  for(const k of Object.keys(rec.fields || {})){
+    const el = document.getElementById('cvf_' + k);
+    if(k === 'switch'){ if(el) cvDraft.fields[k] = !!el.checked; continue; }
+    if(el) cvDraft.fields[k] = el.value;
+  }
+  for(const [role] of CV_OV_ROLES){
+    const el = document.getElementById('cvf_ov_' + role);
+    if(el) cvDraft.overrides[role] = el.value || '';
+  }
+}
+function cvRerenderNodeModal(){
+  if(!cvDraft || !cvCur) return;
+  const box = document.querySelector('#cvNodeModal .mbox'); const st = box ? box.scrollTop : 0;
+  cvRenderNodeModal();
+  const b2 = document.querySelector('#cvNodeModal .mbox'); if(b2) b2.scrollTop = st;
+}
+function cvRenderImgSelect(k, cur){
+  const items = cvInputItems();
+  const ins_ = items.filter(x => (x.dir || 'input') === 'input');
+  const outs_ = items.filter(x => x.dir === 'output');
+  const locs_ = items.filter(x => x.dir === 'local_output');
+  const optFor = x => { const vv = cvImgValOf(x); return `<option value="${esc(vv)}" ${vv === cur ? 'selected' : ''}>${esc(cvImgLabel(x))}</option>`; };
+  const known = cur === '' || items.some(x => cvImgValOf(x) === cur);
+  const curOpt = (!known && cur) ? `<option value="${esc(cur)}" selected>${esc(cvImgShortName(cur))}</option>` : '';
+  const inOpts = ins_.map(optFor).join(''), outOpts = outs_.map(optFor).join(''), locOpts = locs_.map(optFor).join('');
+  return `<select id="cvf_${k}" onchange="cvImgChanged('${k}')"><option value="">— 不选择 —</option>${curOpt}
+    ${inOpts ? `<optgroup label="输入目录 input（${ins_.length}）">${inOpts}</optgroup>` : ''}
+    ${outOpts ? `<optgroup label="输出目录 output（${outs_.length}）">${outOpts}</optgroup>` : ''}
+    ${locOpts ? `<optgroup label="本机 output 目录（${locs_.length}）">${locOpts}</optgroup>` : ''}
+  </select>`;
+}
+function cvImgChanged(k){
+  const sel = document.getElementById('cvf_' + k); if(!sel || !cvDraft) return;
+  cvDraft.fields[k] = sel.value;
+  cvRenderImgPreview(k, sel.value);
+}
+async function cvUploadImg(inp, k){
+  const file = inp && inp.files && inp.files[0]; if(!file) return;
+  cvDraftCollect();
+  const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(file); });
+  try{
+    const r = await (await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({filename: file.name, data: b64})})).json();
+    if(r && r.ok){
+      try{ const j = await (await fetch('/api/inputs')).json(); if(j && j.inputs) D.inputs = j.inputs; }catch(e){}
+      if(cvDraft) cvDraft.fields[k] = r.name;
+      cvRerenderNodeModal();
+      toast('已上传 ' + r.name + ' 到 ComfyUI input 目录');
+    } else toast('上传失败：' + ((r && r.error) || '未知错误'));
+  }catch(e){ toast('上传失败：' + e.message); }
+  inp.value = '';
+}
+function cvApplyManualOutput(k){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  const cur = String(cvDraft.fields[k] || '').replace(/ \[output\]$/, '');
+  const rel = prompt('填写所连 ComfyUI 的 output 目录里的相对路径（可以带子目录，如 短剧/首帧_00001_.png）：', cur);
+  if(rel === null) return;
+  const v = String(rel).trim().replace(/^\/+/, '');
+  cvDraft.fields[k] = v ? (v + ' [output]') : '';
+  cvRerenderNodeModal();
+  if(v) toast('已设为 output/' + v);
+}
+function cvDisconnectEdge(eid){
+  if(!cvCur) return;
+  cvDraftCollect();
+  const before = (cvCur.edges || []).length;
+  cvCur.edges = (cvCur.edges || []).filter(e => e.id !== eid);
+  if(cvCur.edges.length !== before){
+    cvMarkDirty(); cvRenderStage();
+    toast('已断开上游连线：本节点将使用参数里选择的图片/视频');
+  }
+  cvRerenderNodeModal();
+}
+function cvApplyPromptLib(id){
+  const item = (promptsDB && promptsDB.items || []).find(x => x.id === id);
+  if(!item || !cvDraft) return;
+  cvDraftCollect();
+  cvDraft.fields.prompt = item.prompt || '';
+  const ta = document.getElementById('cvf_prompt'); if(ta) ta.value = item.prompt || '';
+  if(item.negative){
+    const neg = document.getElementById('cvf_negative');
+    if(neg){ neg.value = item.negative; cvDraft.fields.negative = item.negative; }
+  }
+  const sel = document.getElementById('cvf_prompt_lib'); if(sel) sel.value = id;
+  toast('已套用提示词：' + item.name + (item.style ? ' · ' + item.style : ''));
+}
+async function cvTranslateField(k, to){
+  cvDraftCollect();
+  const el = document.getElementById('cvf_' + k); if(!el) return;
+  const text = String(el.value || '').trim();
+  if(!text){ toast('请先填写要翻译的内容'); return; }
+  if(cvTranslating){ toast('正在翻译，请稍候…'); return; }
+  cvTranslating = true;
+  toast(to === 'zh' ? '正在英译中…' : '正在中译英…');
+  try{
+    const r = await (await fetch('/api/translate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text, to})})).json();
+    if(!r || r.error || !r.ok){ toast('翻译失败：' + ((r && r.error) || '没有返回结果')); return; }
+    el.value = r.text;
+    if(cvDraft) cvDraft.fields[k] = r.text;
+    toast(to === 'zh' ? '已翻译为中文' : '已翻译为英文');
+  }catch(e){ toast('翻译失败：' + e.message); }
+  finally{ cvTranslating = false; }
+}
+function cvApplySize(w, h, btn){
+  const wi = document.getElementById('cvf_width'), he = document.getElementById('cvf_height');
+  if(wi) wi.value = w; if(he) he.value = h;
+  document.querySelectorAll('#cvNodeModal .presets button').forEach(b => b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  cvUpdateRatio();
+}
+function cvUpdateRatio(){
+  const el = document.getElementById('cvRatioTag'); if(!el) return;
+  const w = Number((document.getElementById('cvf_width') || {}).value), h = Number((document.getElementById('cvf_height') || {}).value);
+  if(!w || !h){ el.textContent = ''; return; }
+  const gcd = (a, b) => b ? gcd(b, a % b) : a; const g = gcd(w, h);
+  el.textContent = '· 当前比例 ' + (w / g) + ':' + (h / g);
+}
+function cvToggleSeedRand(){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  const n = cvCur && (cvCur.nodes || []).find(x => x.id === cvEditingId);
+  const rec = n && R(n.recipe_id);
+  if(Number(cvDraft.fields.seed) === -1) cvDraft.fields.seed = (rec && rec.defaults && rec.defaults.seed !== undefined) ? rec.defaults.seed : 123456;
+  else cvDraft.fields.seed = -1;
+  cvRerenderNodeModal();
+}
+function cvToggleModelRemove(name){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  const i = cvDraft.disabled.indexOf(name);
+  if(i >= 0) cvDraft.disabled.splice(i, 1); else cvDraft.disabled.push(name);
+  cvRerenderNodeModal();
+  toast(i >= 0 ? ('已恢复模型：' + name) : ('已从本节点本次运行移除/旁路：' + name));
+}
+function cvAddExtraLora(){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  const sel = document.getElementById('cvf_extra_sel'); if(!sel) return;
+  const nm = sel.value; if(!nm){ toast('先选择要追加的 LoRA'); return; }
+  if(!cvDraft.extra.includes(nm)) cvDraft.extra.push(nm);
+  cvRerenderNodeModal();
+  toast('已追加 LoRA：' + nm);
+}
+function cvDelExtraLora(i){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvDraft.extra.splice(i, 1);
+  cvRerenderNodeModal();
+}
+function cvSetOverride(role, val){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvDraft.overrides[role] = val || '';
+  cvRerenderNodeModal();
+}
+function cvResetNodeDefaults(){
+  if(!cvDraft || !cvEditingId || !cvCur) return;
+  const n = cvCur.nodes.find(x => x.id === cvEditingId); const rec = n && R(n.recipe_id); if(!rec) return;
+  cvDraft = cvInitDraft({fields: {}, title: rec.name}, rec);
+  cvRerenderNodeModal();
+  toast('已恢复该工作流的默认参数与模型组合（点「保存参数」生效）');
+}
+function cvDownloadModel(dir, name){
+  try{ cvSaveNodeModal(true); }catch(e){}
+  dlDownloadMissing(dir, name);
+}
+function cvRenderNodeModal(){
+  if(!cvDraft || !cvEditingId || !cvCur) return;
   const n = cvCur.nodes.find(x => x.id === cvEditingId); if(!n) return;
   const rec = R(n.recipe_id); if(!rec){ closeCvNodeModal(); return; }
-  const t = document.getElementById('cvf_title');
-  n.title = (t && t.value.trim()) || rec.name || n.recipe_id;
-  const f = n.fields || {};
-  for(const k of Object.keys(rec.fields || {})){
-    const el = document.getElementById('cvf_' + k); if(!el) continue;
-    if(k === 'switch') f[k] = !!el.checked;
-    else if(['seed','steps','width','height','length'].includes(k)) f[k] = el.value === '' ? '' : parseInt(el.value, 10);
-    else if(['cfg','denoise','lora','ip_weight'].includes(k)) f[k] = el.value === '' ? '' : parseFloat(el.value);
-    else f[k] = el.value;
+  const f = rec.fields || {}, d = cvDraft.fields || {};
+  const inc = cvIncomingEdge(cvEditingId);
+  const cm = CM(), mods = (D && D.models) || {};
+  const handled = new Set(['prompt','negative','image','ref_image','start_image','end_image','video','seed','steps','cfg','denoise','length','lora','ip_weight','switch','width','height']);
+  let html = '';
+  html += `<div class="cv-note"><b>${esc(rec.name || n.recipe_id)}</b> · ${esc(cvCatName(rec.category))}${rec.note ? '<br>' + esc(rec.note) : ''}</div>`;
+  html += `<div class="fld"><label>节点名称（显示在画布上）</label><input id="cvf_title" type="text" value="${esc(cvDraft.title || '')}"></div>`;
+
+  // ---- 1) 输入图片 / 视频（和主页面一样支持直接选/上传/output 目录，也支持上游连线） ----
+  const imgKeys = Object.keys(f).filter(k => CV_IMG_KEYS.includes(k) || CV_VID_KEYS.includes(k));
+  for(const k of imgKeys){
+    const lb = CV_FIELD_LABELS[k] || k;
+    const isVid = CV_VID_KEYS.includes(k);
+    const cur = d[k] == null ? '' : String(d[k]);
+    let incHtml = '';
+    if(inc){
+      const srcN = (cvCur.nodes || []).find(x => x.id === inc.from);
+      const srcTitle = (srcN && (srcN.title || (R(srcN.recipe_id) || {}).name)) || inc.from;
+      incHtml = `<div class="cv-hint warn">已连接上游工作流：<b>${esc(srcTitle)}</b>。运行时自动用上游输出的${isVid ? '视频' : '图片'}作为本节点输入，会覆盖这里的选择。
+        <button type="button" class="ghost" onclick="cvDisconnectEdge('${escJs(inc.id)}')">断开连线，改用这里选的${isVid ? '视频' : '图片'}</button></div>`;
+    } else {
+      incHtml = `<div class="cv-hint">没有连接上游：直接用这里选择的${isVid ? '视频' : '图片'}运行；也可以把上游工作流的「输出」拖到节点左侧的「${lb}」输入口，运行时自动用上游结果（不用在这里选）。</div>`;
+    }
+    html += `<div class="cv-sec">
+      <div class="mtitle">${lb} <small>${isVid ? '直接选 / 上传视频，或接上游工作流输出' : '直接选 input · output · 本机 output 目录的图 / 上传，或接上游工作流输出'}</small></div>
+      <div class="cv-imgpick">
+        <div class="cv-imgprev" id="cvprev_${k}"></div>
+        <div class="cv-imgcol">
+          <div class="cv-imgrow">
+            ${cvRenderImgSelect(k, cur)}
+            <button type="button" class="ghost" onclick="document.getElementById('cvup_${k}').click()">⬆ 上传</button>
+            <input type="file" id="cvup_${k}" accept="${isVid ? 'video/*' : 'image/*'}" style="display:none" onchange="cvUploadImg(this,'${k}')">
+            <button type="button" class="ghost" onclick="cvApplyManualOutput('${k}')" title="手动填所连 ComfyUI 的 output 目录里的相对路径">✎ output 文件名</button>
+          </div>
+          <div class="cv-imgdim" id="cvdim_${k}"></div>
+          ${incHtml}
+        </div>
+      </div>
+    </div>`;
   }
+
+  // ---- 2) 提示词：提示词库选择 + 正/负面提示词 + 翻译 ----
+  if(f.prompt || f.negative){
+    const items = (promptsDB && promptsDB.items) || [];
+    html += `<div class="cv-sec"><div class="mtitle">提示词 <small>可从提示词库选一条已保存的提示词自动填入；也可以直接填写，支持中英互译</small></div>`;
+    if(f.prompt){
+      let opts = '';
+      if(items.length){
+        const groups = {};
+        items.forEach(x => { const st = x.style || '未分组'; (groups[st] = groups[st] || []).push(x); });
+        opts = Object.keys(groups).map(st => `<optgroup label="${esc(st)}">` + groups[st].map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('') + '</optgroup>').join('');
+      }
+      html += `<div class="fld" style="margin-top:8px"><label>提示词库 <small style="color:var(--tx3)">（${items.length} 条已保存，选择后填入下方正面提示词）</small></label>
+        <select id="cvf_prompt_lib" onchange="cvApplyPromptLib(this.value)"><option value="">— 选择已保存的提示词 —</option>${opts}</select></div>`;
+      if(!items.length) html += `<div class="combo-tip" style="margin-top:4px">提示词库暂时没有内容：到「资产展示 → 提示词库」新增，或在「配置与运行」页选风格后保存提示词。</div>`;
+    }
+    for(const k of ['prompt', 'negative']){
+      if(!f[k]) continue;
+      const lb = k === 'prompt' ? '正面提示词' : '负面提示词';
+      html += `<div class="fld" style="margin-top:9px"><label>${lb}
+        <span class="trbtns"><button type="button" onclick="cvTranslateField('${k}','zh')" title="把当前内容翻译成中文">英→中</button><button type="button" onclick="cvTranslateField('${k}','en')" title="把当前内容翻译成英文">中→英</button></span></label>
+        <textarea id="cvf_${k}" style="min-height:${k === 'prompt' ? 72 : 54}px" placeholder="${k === 'prompt' ? '描述画面内容 / 动作 / 风格' : '排除肢体畸变、双人、字幕等'}">${esc(d[k] == null ? '' : d[k])}</textarea></div>`;
+    }
+    html += `</div>`;
+  }
+
+  // ---- 3) 输出尺寸（预设 + 比例） ----
+  if(f.width && f.height){
+    const pres = (rec.size_presets || []).map(([w, h, lb]) => `<button type="button" class="${Number(d.width) === Number(w) && Number(d.height) === Number(h) ? 'on' : ''}" onclick="cvApplySize(${w},${h},this)">${esc(lb)} <small style="opacity:.7">${w}×${h}</small></button>`).join('');
+    html += `<div class="cv-sec"><div class="mtitle">输出尺寸 <span class="cv-ratio" id="cvRatioTag"></span> <small>点预设一键填入宽/高</small></div>
+      ${pres ? `<div class="presets">${pres}</div>` : ''}
+      <div class="row" style="margin-top:8px">
+        <div class="fld" style="width:140px"><label>宽</label><input type="number" id="cvf_width" value="${esc(d.width == null ? '' : d.width)}" step="1" oninput="cvUpdateRatio()"></div>
+        <div class="fld" style="width:140px"><label>高</label><input type="number" id="cvf_height" value="${esc(d.height == null ? '' : d.height)}" step="1" oninput="cvUpdateRatio()"></div>
+      </div></div>`;
+  }
+
+  // ---- 4) 运行参数（种子含随机开关 + 其他数值 + 开关） ----
+  let nums = '';
+  const numDefs = [['seed','种子','int'],['steps','采样步数','int'],['cfg','CFG','float'],['denoise','重绘幅度 denoise','float'],['length','帧数','int'],['lora','LoRA 强度','float'],['ip_weight','参考图 / IPAdapter 强度','float']];
+  for(const [k, label, typ] of numDefs){
+    if(!f[k] || k === 'width' || k === 'height') continue;
+    const val = d[k] == null ? '' : d[k];
+    if(k === 'seed'){
+      const isRand = Number(val) === -1;
+      nums += `<div class="fld" style="min-width:250px"><label>${label} <span style="font-weight:400;font-size:11px;color:${isRand ? 'var(--pri)' : 'var(--tx3)'}">${isRand ? '· 每次运行都随机（-1）' : '· 固定种子'}</span></label>
+        <div class="seedbox"><input type="number" id="cvf_seed" value="${esc(val)}" step="1" ${isRand ? 'readonly' : ''}>
+        <button type="button" class="seed-rnd ${isRand ? 'on' : ''}" onclick="cvToggleSeedRand()" title="开启后每次运行都用 -1（ComfyUI 随机种子）；关闭后沿用填写的固定种子">🎲 随机</button></div></div>`;
+      continue;
+    }
+    nums += `<div class="fld" style="min-width:120px"><label>${label}</label><input type="number" id="cvf_${k}" value="${esc(val)}" step="${typ === 'int' ? 1 : 0.05}"></div>`;
+  }
+  if(f.switch){
+    const swHint = rec.id === 'i2i_switch' ? '勾选 = 真人转动漫，取消 = 动漫转真人' : '勾选 = 开启';
+    nums += `<div class="fld"><label>合并开关</label><div class="switch"><input type="checkbox" id="cvf_switch" ${d.switch ? 'checked' : ''}><span>${esc(swHint)}</span></div></div>`;
+  }
+  if(nums) html += `<div class="cv-sec"><div class="mtitle">运行参数 <small>种子 / 步数 / CFG / 重绘幅度 / 帧数 / LoRA 强度等，只作用于本节点</small></div><div class="row" style="margin-top:8px">${nums}</div></div>`;
+
+  // ---- 5) 其他未识别的自定义字段 ----
+  const restKeys = Object.keys(f).filter(k => !handled.has(k));
+  if(restKeys.length){
+    let rest = '';
+    for(const k of restKeys){
+      const v = d[k] == null ? '' : d[k];
+      rest += `<div class="fld" style="min-width:200px;flex:1"><label>${esc(CV_FIELD_LABELS[k] || k)}</label><input id="cvf_${k}" type="text" value="${esc(v)}"></div>`;
+    }
+    html += `<div class="cv-sec"><div class="mtitle">其他参数</div><div class="row" style="margin-top:8px">${rest}</div></div>`;
+  }
+
+  // ---- 6) 模型配置：移除/旁路、追加 LoRA、覆盖主干/VAE/编码器 ----
+  const disSet = new Set(cvDraft.disabled || []);
+  const baseKeys = cvRecipeModelKeys(rec.id, rec);
+  const showKeys = baseKeys.slice();
+  const ov = cvDraft.overrides || {};
+  for(const [role] of CV_OV_ROLES) if(ov[role] && !showKeys.includes(ov[role])) showKeys.push(ov[role]);
+  for(const nm of (cvDraft.extra || [])){ const k = 'loras/' + nm; if(!showKeys.includes(k)) showKeys.push(k); }
+  const roleLabel = dir => (dir === 'loras' ? 'LoRA' : dir === 'vae' ? 'VAE' : dir === 'text_encoders' ? '文本编码器' : dir === 'clip_vision' ? 'CLIP Vision' : dir === 'ultralytics' ? '检测模型' : dir === 'upscale_models' ? '放大模型' : (['checkpoints','unet','diffusion_models'].includes(dir) ? '主干模型' : dir));
+  let mrows = '';
+  for(const key of showKeys){
+    const info = cvNodeMeta(key); const dir = info.dir, name = info.name, meta = info.meta;
+    if(!dir || !name) continue;
+    const installed = hasModel(dir, name);
+    const isLora = dir === 'loras';
+    // 自定义工作流配方后端只旁路 LoRA；内置配方按 combos 的 bypassable 判断
+    const canRemove = isLora || (!rec.is_workflow_recipe && meta && meta.bypassable);
+    const isRemoved = disSet.has(name);
+    const isExtra = (cvDraft.extra || []).includes(name);
+    const arch = meta && meta.arch ? archLabel(meta.arch) : '';
+    let acts = '';
+    if(!installed) acts += `<button type="button" class="mtoggle dlmiss" onclick="cvDownloadModel('${escAttr(dir)}','${escAttr(name)}')" title="先保存本节点配置，再前往模型下载页补充这个缺失模型">⬇ 下载</button>`;
+    if(canRemove) acts += `<button type="button" class="mtoggle rm ${isRemoved ? 'on' : ''}" onclick="cvToggleModelRemove('${escJs(name)}')" title="${isRemoved ? '点击恢复使用该模型' : '从本节点这一次运行中去掉/旁路这个模型（不删文件），其他节点不受影响'}">${isRemoved ? '↺ 恢复' : '✕ 移除'}</button>`;
+    const tag = isRemoved ? '<span class="pill warn">已移除 · 本节点不加载</span>' : (isExtra ? '<span class="pill info">本次追加</span>' : '');
+    const reqHint = !canRemove && installed ? '<span style="color:var(--tx3)">· 必需模型（要换用下方「覆盖模型」）</span>' : '';
+    mrows += `<div class="mrow ${!installed ? 'bad' : ''} ${isRemoved ? 'off' : ''}">
+      <div class="ico">${dir === 'vae' ? '▣' : dir === 'loras' ? '✦' : dir === 'clip_vision' ? '◉' : dir === 'ultralytics' ? '◎' : '◈'}</div>
+      <div class="info"><div class="fn" title="${esc(name)}">${esc(name)}</div>
+        <div class="sub">${installed ? '<span class="pill ok">已装</span>' : '<span class="pill miss">缺失</span>'}<span>${esc(roleLabel(dir))}</span>${arch ? `<span>${esc(arch)}</span>` : ''}<span>${esc(dir)}</span>${tag}</div>
+        ${reqHint ? `<div class="hint" style="color:var(--tx3)">${reqHint}</div>` : ''}
+      </div>${acts}</div>`;
+  }
+  if(!showKeys.length) mrows = '<div class="combo-tip" style="padding:6px 0">这个工作流不需要模型（纯图片工具），直接运行即可。</div>';
+
+  // 追加 LoRA
+  const loraAll = (((D && D.models) || {}).loras || []).map(x => x && x.name).filter(Boolean);
+  const baseLoraNames = baseKeys.filter(k => k.indexOf('loras/') === 0).map(k => k.slice(k.indexOf('/') + 1));
+  const extraCands = loraAll.filter(nm => !baseLoraNames.includes(nm) && !(cvDraft.extra || []).includes(nm));
+  const extraChips = (cvDraft.extra || []).map((nm, i) => `<span class="cv-chip" title="${esc(nm)}">${esc(String(nm).replace(/\.safetensors$/i, ''))}<button type="button" onclick="cvDelExtraLora(${i})" title="取消追加">✕</button></span>`).join('');
+  let extraHtml = '';
+  if(extraCands.length || (cvDraft.extra || []).length){
+    extraHtml = `<div class="mtitle" style="margin-top:10px">追加 LoRA <small>在主模型后叠加 LoRA（默认强度 0.8），只用于本节点</small></div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">
+        <select id="cvf_extra_sel" style="max-width:360px;flex:1"><option value="">— 选择要叠加的 LoRA —</option>${extraCands.map(nm => `<option value="${esc(nm)}">${esc(nm)}</option>`).join('')}</select>
+        <button type="button" class="btn sec" onclick="cvAddExtraLora()">＋ 追加</button>
+      </div>${extraChips ? `<div>${extraChips}</div>` : ''}`;
+  }
+
+  // 覆盖模型（主干 / VAE / CLIP / CLIP Vision）
+  const recDirs = new Set(baseKeys.map(k => cvNodeMeta(k).dir));
+  let ovRows = '';
+  for(const [role, label, ...dirs] of CV_OV_ROLES){
+    const hasRole = dirs.some(dd => recDirs.has(dd)) || role === 'main';
+    if(!hasRole) continue;
+    const curKey = ov[role] || '';
+    let opts = '';
+    for(const dd of dirs){
+      const items = (mods[dd] || []).filter(x => x && x.name);
+      if(!items.length) continue;
+      const inner = items.map(it => {
+        const k = dd + '/' + it.name; const m = cm[k];
+        return `<option value="${esc(k)}" ${k === curKey ? 'selected' : ''}>${esc(it.name)}${m && m.arch ? ' · ' + esc(archLabel(m.arch)) : ''}</option>`;
+      }).join('');
+      opts += `<optgroup label="${esc(dd)}">${inner}</optgroup>`;
+    }
+    if(!opts) continue;
+    const defKey = role === 'main' ? (baseKeys.find(k => ['checkpoints','unet','diffusion_models'].includes(cvNodeMeta(k).dir)) || '') : '';
+    const defName = defKey ? defKey.split('/').slice(1).join('/') : '';
+    const ph = role === 'main'
+      ? ('配方默认：' + (defName || '工作流自带主干'))
+      : ({vae:'配方默认：工作流自带 VAE', clip:'配方默认：工作流自带文本编码器', clip_vision:'配方默认：工作流自带 CLIP Vision'}[role] || '配方默认');
+    ovRows += `<div class="freerow"><label>${label}</label>
+      <select id="cvf_ov_${role}" onchange="cvSetOverride('${role}', this.value)" title="覆盖本节点这次运行使用的模型（从已安装模型里选）">
+        <option value="">${esc(ph)}</option>${opts}
+      </select></div>`;
+  }
+
+  html += `<div class="cv-sec">
+    <div class="mtitle">模型配置 <small>只影响本节点这一次运行，不改模板也不影响其他节点：「✕ 移除」= 从本次工作流去掉/旁路（如 LoRA，不删文件）；主干 / VAE / 编码器用下方「覆盖模型」替换</small></div>
+    <div class="mlist" style="grid-template-columns:1fr;margin-top:8px">${mrows}</div>
+    ${extraHtml}
+    ${ovRows ? `<div class="mtitle" style="margin-top:10px">覆盖模型 <small>替换本节点使用的主干 / VAE / 文本编码器 / CLIP Vision</small></div><div class="free-grid" style="margin-top:6px">${ovRows}</div>` : ''}
+  </div>`;
+
+  const body = document.getElementById('cvNodeModalBody');
+  const ttl = document.getElementById('cvNodeModalTitle');
+  if(ttl) ttl.textContent = '编辑节点 · ' + (rec.name || n.recipe_id);
+  if(body) body.innerHTML = html;
+  cvUpdateRatio();
+  for(const k of imgKeys) cvRenderImgPreview(k, d[k] == null ? '' : String(d[k]));
+}
+function cvSaveNodeModal(silent){
+  if(!cvCur || !cvEditingId || !cvDraft) return;
+  cvDraftCollect();
+  const n = cvCur.nodes.find(x => x.id === cvEditingId); if(!n) return;
+  const rec = R(n.recipe_id); if(!rec){ closeCvNodeModal(); return; }
+  n.title = (cvDraft.title || '').trim() || rec.name || n.recipe_id;
+  const f = {};
+  for(const k of Object.keys(rec.fields || {})){ if(cvDraft.fields[k] !== undefined) f[k] = cvDraft.fields[k]; }
   n.fields = f;
-  cvMarkDirty(); closeCvNodeModal(); cvRenderStage();
-  toast('已更新节点参数');
+  n.disabled = (cvDraft.disabled || []).filter(Boolean).slice();
+  n.extra = (cvDraft.extra || []).filter(Boolean).slice();
+  const ov = {};
+  for(const [role] of CV_OV_ROLES){ const v = (cvDraft.overrides || {})[role]; if(v) ov[role] = v; }
+  n.overrides = ov;
+  cvMarkDirty();
+  closeCvNodeModal();
+  cvRenderStage();
+  if(!silent) toast('已保存节点配置');
 }
 
 /* ---- 运行画布：按连线拓扑顺序依次执行，上游输出自动接到下游输入 ---- */
@@ -3502,14 +3986,45 @@ async function cvGetDeps(rid){
   }catch(e){ _cvDepsCache[rid] = []; }
   return _cvDepsCache[rid];
 }
-function cvMissingModels(rid){
-  const keys = recipeModelKeys(rid) || []; const miss = [];
-  for(const k of keys){
-    const i = k.indexOf('/'); if(i < 0) continue;
-    const dir = k.slice(0, i), name = k.slice(i + 1);
-    if(!hasModel(dir, name)) miss.push(name);
+const CV_OV_ROLES = [['main','主干模型','checkpoints','diffusion_models','unet'],['vae','VAE','vae'],['clip','文本编码器 CLIP','text_encoders'],['clip_vision','CLIP Vision','clip_vision']];
+
+/* 节点相关的模型解析：配方自带的模型 + 覆盖的模型 + 追加的 LoRA，去掉本节点已移除的 */
+function cvRecipeModelKeys(rid, rec){
+  const r0 = rec || R(rid) || {};
+  let keys = (recipeModelKeys(rid) || []).slice();
+  if(!keys.length && r0.group && !r0.is_workflow_recipe){
+    const g = G(r0.group);
+    if(g) for(const m of (g.models || [])) keys.push(m[0] + '/' + m[1]);
   }
-  return miss;
+  if(!keys.length && Array.isArray(r0.wf_models)) keys = r0.wf_models.map(m => m && m[0] + '/' + m[1]).filter(Boolean);
+  return keys.filter(Boolean);
+}
+function cvNodeDisabledNames(n){ return (n && Array.isArray(n.disabled)) ? n.disabled.map(String) : []; }
+function cvNodeMeta(key){
+  const cm = CM(), i = String(key).indexOf('/');
+  const dir = i >= 0 ? key.slice(0, i) : '', name = i >= 0 ? key.slice(i + 1) : key;
+  const m = cm[key];
+  return {key, dir: (m && m.dir) || dir, name: (m && m.name) || name, meta: m || null};
+}
+function cvNodeModelKeys(n, rec){
+  const keys = [];
+  const add = k => { if(k && !keys.includes(k)) keys.push(k); };
+  cvRecipeModelKeys((n && n.recipe_id), rec || R(n && n.recipe_id)).forEach(add);
+  const ov = (n && n.overrides) || {};
+  for(const [role] of CV_OV_ROLES) if(ov[role]) add(ov[role]);
+  for(const nm of ((n && n.extra) || [])) add('loras/' + nm);
+  const dis = new Set(cvNodeDisabledNames(n));
+  return keys.filter(k => { const i = k.indexOf('/'); const nm = i >= 0 ? k.slice(i + 1) : k; return !dis.has(nm); });
+}
+function cvMissingModels(rid, node){
+  const rec = R(rid) || {};
+  const n = node || {recipe_id: rid, disabled: [], extra: [], overrides: {}};
+  const out = [];
+  for(const k of cvNodeModelKeys(n, rec)){
+    const info = cvNodeMeta(k);
+    if(info.dir && info.name && !hasModel(info.dir, info.name)) out.push({dir: info.dir, name: info.name, key: k});
+  }
+  return out;
 }
 function cvOutItemHtml(o){
   return `<div class="outitem">${sqMedia(o.url, {kind: mediaKindOf(o), name: o.name, title: o.name, meta: (o.name || '')})}
@@ -3520,8 +4035,8 @@ async function cvRunOne(id){
   const n = cvCur.nodes.find(x => x.id === id); if(!n) throw new Error('节点不存在');
   const rec = R(n.recipe_id); if(!rec) throw new Error('节点对应的工作流/配方已不存在：' + n.recipe_id);
   const title = n.title || rec.name || n.recipe_id;
-  const mm = cvMissingModels(n.recipe_id);
-  if(mm.length) throw new Error('「' + title + '」缺少模型：' + mm.join('、') + '（请先到对应分类或模型下载页点「⬇ 下载」补充）');
+  const mm = cvMissingModels(n.recipe_id, n);
+  if(mm.length) throw new Error('「' + title + '」缺少模型：' + mm.map(x => x.name).join('、') + '（点「✎ 参数」→ 模型配置里点「⬇ 下载」补充，或到模型下载页下载）');
   const comps = await cvGetDeps(n.recipe_id);
   if(comps.length) throw new Error('「' + title + '」缺少组件（自定义节点）：' + comps.map(c => c.type).join('、') + '，请先下载安装并重启 ComfyUI');
   const fields = {};
@@ -3538,12 +4053,24 @@ async function cvRunOne(id){
       fields[port.key] = cvOutToRef(media);
       cvSetNodeSt(id, 'running', '已接上游' + cvKindLabel(needKind) + '：' + String(media.name || '').slice(0, 26));
     }
+  } else if(port){
+    // 没接上游：直接用参数里选的图片/视频；本机 output 目录的图先转成 ComfyUI 可读的值（本机用 [output] 注解，远程自动上传到 input）
+    for(const [k, v] of Object.entries(fields)){
+      if(typeof v === 'string' && v.startsWith('localout::')){
+        cvSetNodeSt(id, 'running', '正在准备本机 output 图片…');
+        const r = await (await fetch('/api/output_as_input', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rel: v.slice('localout::'.length)})})).json();
+        if(!r || !r.ok) throw new Error('本机 output 图片使用失败：' + ((r && r.error) || '未知错误'));
+        fields[k] = r.value;
+      }
+    }
+    if(port && (fields[port.key] === '' || fields[port.key] === undefined || fields[port.key] === null))
+      throw new Error('「' + title + '」还没有选择' + cvKindLabel(port.kind) + '：点「✎ 参数」选择/上传，或把上游工作流的输出连到这个节点的输入口');
   }
   cvSetNodeSt(id, 'running', '准备提交…');
-  const gen = await (await fetch('/api/generate', {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({recipe: n.recipe_id, fields, disabled: [], extra: [], overrides: {}})})).json();
+  const gen = await (await fetch('/api/generate', {method:'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({recipe: n.recipe_id, fields, disabled: n.disabled || [], extra: n.extra || [], overrides: n.overrides || {}})})).json();
   if(!gen || gen.error || !gen.api) throw new Error((gen && gen.error) || '生成工作流失败');
-  const rr = await (await fetch('/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({api: gen.api})})).json();
+  const rr = await (await fetch('/api/run', {method:'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({api: gen.api})})).json();
   if(!rr || !rr.ok) throw new Error(String((rr && rr.error) || '提交 ComfyUI 失败').slice(0, 600));
   const pid = rr.prompt_id, t0 = Date.now();
   while(true){

@@ -2459,9 +2459,11 @@ def _wf_analyze_fields(api, oi, title):
         return None
 
     # --- 采样器参数 ---
-    smp = [n for n in ids if "KSampler" in str(api[n]["class_type"])]
+    # 采样器参数：优先 KSampler 家族；FaceDetailer / DetailerForEach 这类带 seed+steps 的重绘节点也按采样器处理
+    smp = [n for n in ids if ("seed" in api[n]["inputs"] or "noise_seed" in api[n]["inputs"]) and "steps" in api[n]["inputs"]]
+    pref_smp = [n for n in smp if "KSampler" in str(api[n]["class_type"])]
     sn = None
-    for n in smp:
+    for n in (pref_smp or smp):
         e = api[n]["inputs"]
         if ("seed" in e or "noise_seed" in e) and "steps" in e:
             sn = n; break
@@ -2561,6 +2563,29 @@ def _wf_analyze_fields(api, oi, title):
             if "IPAdapter" in str(api[n]["class_type"]) and "image" in api[n]["inputs"]:
                 r = trace_load(api[n]["inputs"].get("image"))
                 if r: img_found["ref_image"] = r; break
+    # 通用兜底：任意节点（如 ImageScale / ImageUpscaleWithModel / FaceDetailer / 自定义图片工具）的 image/images 输入连到 LoadImage
+    # 也要识别成「输入图片」字段，否则像「调整尺寸」这类工作流会变成没有输入图、还被误判成文生图
+    if "image" not in img_found and "start_image" not in img_found:
+        for n in ids:
+            t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+            if "IPAdapter" in t or "Save" in t or "Preview" in t: continue
+            for k in ("image", "images", "pixels"):
+                v = ins.get(k)
+                if isinstance(v, list) and len(v) >= 2:
+                    r = trace_load(v)
+                    if r:
+                        img_found["image"] = r; break
+            if "image" in img_found: break
+    # 输入视频：LoadVideo / VHS_LoadVideo 等加载节点的视频文件名
+    if "video" not in img_found:
+        for n in ids:
+            t = str(api[n]["class_type"]); ins = api[n]["inputs"]
+            if "LoadVideo" in t:
+                for vk in ("video", "file", "video_file"):
+                    v = ins.get(vk)
+                    if isinstance(v, str) and v.strip():
+                        img_found["video"] = (n, vk, v); break
+                if "video" in img_found: break
     for k, r in img_found.items():
         fields[k] = ["wf", r[0], r[1]]; defaults[k] = r[2]
     # --- 分类 ---
@@ -2799,8 +2824,24 @@ def canvas_clean(c):
         except Exception: x, y = 0.0, 0.0
         fields = n.get("fields") if isinstance(n.get("fields"), dict) else {}
         fields = {str(k): v for k, v in fields.items() if isinstance(v, (str, int, float, bool)) or v is None}
+        # 每个节点的模型配置：disabled=本次从工作流移除/旁路的模型名，extra=追加的 LoRA，overrides=覆盖的主干/VAE/编码器/CLIP Vision
+        disabled = []
+        for _m in (n.get("disabled") or []):
+            if isinstance(_m, str) and _m.strip() and _m.strip() not in disabled:
+                disabled.append(_m.strip()[:260])
+        extra = []
+        for _m in (n.get("extra") or []):
+            if isinstance(_m, str) and _m.strip() and _m.strip() not in extra:
+                extra.append(_m.strip()[:260])
+        ov = n.get("overrides") if isinstance(n.get("overrides"), dict) else {}
+        overrides = {}
+        for role in ("main", "vae", "clip", "clip_vision"):
+            val = ov.get(role)
+            if isinstance(val, str) and "/" in val:
+                overrides[role] = val.strip()[:260]
         nodes.append({"id": nid, "recipe_id": rid, "x": round(x), "y": round(y),
-                      "title": str(n.get("title") or "")[:80], "fields": fields})
+                      "title": str(n.get("title") or "")[:80], "fields": fields,
+                      "disabled": disabled[:40], "extra": extra[:40], "overrides": overrides})
     edges, eseen, indeg = [], set(), {}
     for e in (c.get("edges") or []):
         if not isinstance(e, dict): continue
