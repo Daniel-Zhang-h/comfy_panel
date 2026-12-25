@@ -6401,6 +6401,232 @@ dl_load_state()
 # ---------------------------------------------------------------------------
 # HTTP 服务
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# 生成记录：删除记录时同时删除对应的输出文件（本机 output 目录 + 远端 ComfyUI 经 SSH）
+# ---------------------------------------------------------------------------
+_HIST_OUT_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+
+def _hist_safe_rel(rel):
+    rel = str(rel or "").replace("\\", "/").strip().lstrip("/")
+    if not rel or ".." in rel.split("/"):
+        return ""
+    return rel
+
+def _hist_record_targets(rec):
+    """解析一条生成记录 outputs → (local_rels, remote_rels)
+    local_rels: 面板本机 OUTPUT_DIR 下的相对路径（/file/output/... 直接取；本地 ComfyUI 的 /api/view 也转本地路径）
+    remote_rels: 面板连接的是另一台 ComfyUI 时 /api/view 的输出（相对远端 output，含 subfolder 前缀）"""
+    local, remote = [], []
+    outs = rec.get("outputs") if isinstance(rec, dict) else None
+    for o in (outs or []):
+        if not isinstance(o, dict): continue
+        u = str(o.get("url") or "")
+        if u.startswith("/file/output/"):
+            rel = _hist_safe_rel(urllib.parse.unquote(u[len("/file/output/"):].split("?")[0]))
+            if rel and rel not in local: local.append(rel)
+        elif u.startswith("/api/view"):
+            try:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query)
+                fn = (q.get("filename") or [""])[0]
+                sub = (q.get("subfolder") or [""])[0]
+                typ = (q.get("type") or ["output"])[0]
+            except Exception:
+                fn, sub, typ = "", "", "output"
+            if not fn or typ != "output": continue
+            rel = _hist_safe_rel((sub + "/" + fn) if sub else fn)
+            if not rel: continue
+            if is_local_comfy():
+                if rel not in local: local.append(rel)
+            else:
+                if rel not in remote: remote.append(rel)
+    return local, remote
+
+def _hist_delete_local(rels, wipe_all=False):
+    """删除本机 OUTPUT_DIR 下的文件；wipe_all=True 时清空整个 output 目录里的全部文件（保留空目录结构）。
+    返回 (deleted, missing, failed[(rel, err)])"""
+    base = os.path.abspath(OUTPUT_DIR)
+    deleted = missing = 0
+    failed = []
+    if wipe_all:
+        rels = []
+        if os.path.isdir(base):
+            for root, dirs, files in os.walk(base, topdown=False):
+                for f in files:
+                    rels.append(os.path.relpath(os.path.join(root, f), base).replace("\\", "/"))
+                for d in dirs:
+                    p = os.path.join(root, d)
+                    try:
+                        if not os.listdir(p): os.rmdir(p)
+                    except Exception:
+                        pass
+    for rel in rels:
+        rel2 = _hist_safe_rel(rel)
+        if not rel2: continue
+        fp = safe_join(base, rel2)
+        if not fp: failed.append((rel2, "路径不合法")); continue
+        if not os.path.isfile(fp):
+            missing += 1; continue
+        try:
+            os.remove(fp); deleted += 1
+        except Exception as ex:
+            failed.append((rel2, str(ex)[:120]))
+    return deleted, missing, failed
+
+def _hist_remote_output_root():
+    """从 SSH 配置推断远端 ComfyUI 的 output 目录：优先 ssh.remote_output_dir，否则由 remote_dir 推断"""
+    cfg = dl_ssh_config()
+    ro = str(cfg.get("remote_output_dir") or "").strip()
+    if ro: return ro.rstrip("/")
+    rd = str(cfg.get("remote_dir") or "").strip().rstrip("/")
+    if not rd: return ""
+    base = posixpath.basename(rd)
+    if base in ("models", "workflows", "output"):
+        return posixpath.join(posixpath.dirname(rd) or "/", "output")
+    return posixpath.join(rd, "output")
+
+def _hist_delete_remote(files, wipe_all=False):
+    """通过 SSH 删除远端 ComfyUI output 目录下的文件。返回 (deleted, missing, errors[str], skip_reason)"""
+    cfg = dl_ssh_config()
+    host = str(cfg.get("host") or "").strip(); user = str(cfg.get("user") or "").strip()
+    if not (host and user and (cfg.get("password") or cfg.get("key_path"))):
+        return 0, 0, [], "未配置 SSH（主机/用户名/密码或密钥），无法删除远端 ComfyUI 服务器上的输出文件（可在「模型下载 → SSH 远端配置」填写，或把配置台部署到与 ComfyUI 同一台服务器）"
+    try:
+        import paramiko  # noqa: F401
+    except Exception:
+        return 0, 0, [], "本机未安装 paramiko，无法通过 SSH 删除远端输出文件"
+    root = _hist_remote_output_root()
+    if not root:
+        return 0, 0, [], "SSH 配置缺少远端目录（remote_dir / remote_output_dir），无法定位远端 output 目录"
+    try:
+        client = dl_ssh_connect(cfg, timeout=15)
+    except Exception as ex:
+        return 0, 0, [], "SSH 连接失败：" + str(ex)[:140]
+    deleted = missing = 0
+    errors = []
+    try:
+        sftp = client.open_sftp()
+        try:
+            targets = []
+            if wipe_all:
+                def walk(d):
+                    try: entries = sftp.listdir_attr(d)
+                    except Exception: return
+                    for a in entries:
+                        p = posixpath.join(d, a.filename)
+                        if (a.st_mode or 0) & 0o040000:   # directory
+                            walk(p)
+                            try: sftp.rmdir(p)
+                            except Exception: pass
+                        else:
+                            targets.append(p)
+                walk(root)
+            else:
+                for rel in files:
+                    r2 = _hist_safe_rel(rel)
+                    if r2: targets.append(posixpath.join(root, r2))
+            for rp in targets:
+                try:
+                    sftp.remove(rp); deleted += 1
+                except IOError as ex:
+                    msg = str(ex)
+                    if "No such" in msg: missing += 1
+                    else: errors.append(posixpath.basename(rp) + "：" + msg[:100])
+                except Exception as ex:
+                    errors.append(posixpath.basename(rp) + "：" + str(ex)[:100])
+        finally:
+            try: sftp.close()
+            except Exception: pass
+    finally:
+        try: client.close()
+        except Exception: pass
+    return deleted, missing, errors, ""
+
+def history_delete_records(ids, records=None):
+    """删除生成记录，并删除它们对应的服务器输出文件；返回 {ok, deleted, files_deleted, files_missing, files_failed, items}"""
+    ids = [str(x) for x in (ids or []) if x]
+    idset = set(ids)
+    try:
+        hd = json.load(open(HISTORY_FILE, encoding="utf-8"))
+        items = hd.get("items") if isinstance(hd, dict) else (hd if isinstance(hd, list) else [])
+    except Exception:
+        items = []
+    if not isinstance(items, list): items = []
+    to_del, seen_del = [], set()
+    for it in items:
+        if isinstance(it, dict) and it.get("id") in idset and it.get("id") not in seen_del:
+            seen_del.add(it.get("id")); to_del.append(it)
+    for it in (records or []):
+        if not isinstance(it, dict): continue
+        iid = it.get("id")
+        if not iid or (ids and iid not in idset): continue
+        if iid not in seen_del:
+            seen_del.add(iid); to_del.append(it)
+    if not to_del:
+        return {"ok": False, "error": "找不到要删除的记录"}
+    local_rels, remote_rels = [], []
+    for it in to_del:
+        l, r = _hist_record_targets(it)
+        for x in l:
+            if x not in local_rels: local_rels.append(x)
+        for x in r:
+            if x not in remote_rels: remote_rels.append(x)
+    del_loc, miss_loc, fail_loc = _hist_delete_local(local_rels)
+    rem_del = rem_miss = 0; rem_errors = []; rem_skip = ""
+    if remote_rels:
+        rem_del, rem_miss, rem_errors, rem_skip = _hist_delete_remote(remote_rels)
+    left = [it for it in items if not (isinstance(it, dict) and it.get("id") in seen_del)]
+    tmp = HISTORY_FILE + ".tmp"
+    json.dump({"items": left}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, HISTORY_FILE)
+    try:
+        st = load_settings()
+        flag = (len(left) == 0)
+        if bool(st.get("history_cleared")) != flag:
+            st["history_cleared"] = flag; save_settings(st)
+    except Exception:
+        pass
+    failed = [{"name": r, "error": e} for r, e in fail_loc]
+    for e in rem_errors: failed.append({"name": "远端输出", "error": e})
+    if rem_skip: failed.append({"name": "远端输出文件", "error": rem_skip})
+    return {"ok": True, "deleted": len(to_del), "files_deleted": del_loc + rem_del,
+            "files_missing": miss_loc + rem_miss, "files_failed": failed, "items": left}
+
+def history_clear_all():
+    """清空全部生成记录 + 删除服务器输出文件（同机：清空本机 OUTPUT_DIR 全部文件；远程：经 SSH 清空远端 output 目录）。
+    返回 {ok, count:0, records_removed, files_deleted, files_missing, files_failed, local_mode}"""
+    try:
+        hd = json.load(open(HISTORY_FILE, encoding="utf-8"))
+        items = hd.get("items") if isinstance(hd, dict) else (hd if isinstance(hd, list) else [])
+    except Exception:
+        items = []
+    if not isinstance(items, list): items = []
+    local_rels, remote_rels = [], []
+    for it in items:
+        l, r = _hist_record_targets(it)
+        for x in l:
+            if x not in local_rels: local_rels.append(x)
+        for x in r:
+            if x not in remote_rels: remote_rels.append(x)
+    local_mode = is_local_comfy()
+    del_loc, miss_loc, fail_loc = _hist_delete_local(local_rels, wipe_all=local_mode)
+    rem_del = rem_miss = 0; rem_errors = []; rem_skip = ""
+    if (not local_mode) or remote_rels:
+        rem_del, rem_miss, rem_errors, rem_skip = _hist_delete_remote(remote_rels, wipe_all=(not local_mode))
+    tmp = HISTORY_FILE + ".tmp"
+    json.dump({"items": []}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, HISTORY_FILE)
+    try:
+        st = load_settings(); st["history_cleared"] = True; save_settings(st)
+    except Exception:
+        pass
+    failed = [{"name": r, "error": e} for r, e in fail_loc]
+    for e in rem_errors: failed.append({"name": "远端输出", "error": e})
+    if rem_skip: failed.append({"name": "远端输出文件", "error": rem_skip})
+    return {"ok": True, "count": 0, "records_removed": len(items),
+            "files_deleted": del_loc + rem_del, "files_missing": miss_loc + rem_miss,
+            "files_failed": failed, "local_mode": local_mode}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[panel] " + (fmt % args) + "\n")
@@ -6650,16 +6876,19 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             if path == "/api/history/clear":
-                # 一键清空生成记录（只清记录，不删除磁盘输出文件）；标记已清空，
-                # 防止刷新后被「从输出目录自动恢复」又填回来
-                tmp = HISTORY_FILE + ".tmp"
-                json.dump({"items": []}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-                os.replace(tmp, HISTORY_FILE)
+                # 清空全部生成记录 + 真正删除服务器上的输出文件（同机清空 OUTPUT_DIR；远程经 SSH 清空远端 output 目录）
                 try:
-                    st = load_settings(); st["history_cleared"] = True; save_settings(st)
-                except Exception:
-                    pass
-                self.send_json({"ok": True, "count": 0}); return
+                    self.send_json(history_clear_all())
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500)
+                return
+            if path == "/api/history/delete":
+                try:
+                    res = history_delete_records(body.get("ids"), body.get("records") if isinstance(body.get("records"), list) else None)
+                    self.send_json(res, 200 if res.get("ok") else 404)
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500)
+                return
             if path == "/api/history":
                 items = body.get("items")
                 if not isinstance(items, list):

@@ -1,6 +1,315 @@
 {
   "items": [
     {
+      "time": "2026/12/25 16:13:38",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 手部优化 · 手型 / 手指修复",
+      "recipe": "fix_hands",
+      "fields": {
+        "image": "优化/眼睛面部修复_00005_.png [output]",
+        "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+        "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.45",
+        "workflow": "手部优化 · 手型 / 手指修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "手部修复_00009_.png",
+          "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00009_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "2805f0c6-c246-4ec9-89a2-efcbcbfd2911",
+      "id": "h_my2prkiy_pdykm"
+    },
+    {
+      "time": "2026/12/25 16:13:04",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+      "recipe": "fix_eyes",
+      "fields": {
+        "image": "ComfyUI_00090_.png [output]",
+        "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+        "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.35",
+        "workflow": "眼睛 / 面部优化 · 眼神 / 瞳孔修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "眼睛面部修复_00005_.png",
+          "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00005_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "909f7746-c2e8-4478-8c46-3e826abdab28",
+      "id": "h_my2pqu4s_5b59r"
+    },
+    {
+      "time": "2026/12/25 16:12:39",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "-1",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1",
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00090_.png",
+          "url": "/api/view?filename=ComfyUI_00090_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "b553fc14-e441-44b0-b57f-fe1bdbbb2ec0",
+      "id": "h_my2pqaqc_h31q8"
+    },
+    {
+      "time": "2026/12/25 16:11:26",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 手部优化 · 手型 / 手指修复",
+      "recipe": "fix_hands",
+      "fields": {
+        "image": "优化/眼睛面部修复_00004_.png [output]",
+        "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+        "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.45",
+        "workflow": "手部优化 · 手型 / 手指修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "手部修复_00008_.png",
+          "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00008_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "f30a73dd-e12d-4d19-93ae-5b7b0e353a8e",
+      "id": "h_my2poqck_htmqu"
+    },
+    {
+      "time": "2026/12/25 16:10:58",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+      "recipe": "fix_eyes",
+      "fields": {
+        "image": "ComfyUI_00089_.png [output]",
+        "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+        "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.35",
+        "workflow": "眼睛 / 面部优化 · 眼神 / 瞳孔修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "眼睛面部修复_00004_.png",
+          "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00004_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "4e73f168-dc8c-42a0-b987-f8ae756f2e71",
+      "id": "h_my2po5a1_65rfi"
+    },
+    {
+      "time": "2026/12/25 16:10:43",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "-1",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1",
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00089_.png",
+          "url": "/api/view?filename=ComfyUI_00089_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "e2cfe664-feea-4fe6-baaa-6e38b62a6d1d",
+      "id": "h_my2pntmu_lfqz4"
+    },
+    {
+      "time": "2026/12/25 16:09:28",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 手部优化 · 手型 / 手指修复",
+      "recipe": "fix_hands",
+      "fields": {
+        "image": "优化/眼睛面部修复_00003_.png [output]",
+        "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+        "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.45",
+        "workflow": "手部优化 · 手型 / 手指修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "手部修复_00007_.png",
+          "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00007_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "2c424bea-3ef6-435b-a78b-0be4d07b3ae1",
+      "id": "h_my2pm77a_5x8j8"
+    },
+    {
+      "time": "2026/12/25 16:09:02",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+      "recipe": "fix_eyes",
+      "fields": {
+        "image": "ComfyUI_00088_.png [output]",
+        "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+        "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.35",
+        "workflow": "眼睛 / 面部优化 · 眼神 / 瞳孔修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "眼睛面部修复_00003_.png",
+          "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00003_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "a6418fc7-2f8a-45d3-b9b1-19635c07864d",
+      "id": "h_my2plnpv_ahkgg"
+    },
+    {
+      "time": "2026/12/25 16:08:46",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1",
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00088_.png",
+          "url": "/api/view?filename=ComfyUI_00088_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "d42b95b7-5b40-43c4-8e0e-a4d00f97a362",
+      "id": "h_my2plaxy_9920i"
+    },
+    {
+      "time": "2026/12/25 16:07:56",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+      "recipe": "fix_eyes",
+      "fields": {
+        "image": "ComfyUI_00087_.png [output]",
+        "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+        "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+        "seed": "123456",
+        "steps": "20",
+        "cfg": "5",
+        "denoise": "0.35",
+        "workflow": "眼睛 / 面部优化 · 眼神 / 瞳孔修复"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "眼睛面部修复_00002_.png",
+          "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00002_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+        }
+      ],
+      "prompt_id": "880ced07-2fd7-4d79-a566-40b4fc8f3a8b",
+      "id": "h_my2pk8pz_zl1pw"
+    },
+    {
+      "time": "2026/12/25 16:07:40",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00087_.png",
+          "url": "/api/view?filename=ComfyUI_00087_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "fdcc4333-e53e-405c-9a2b-22cec58dd4f2",
+      "id": "h_my2pjwir_b3ilz"
+    },
+    {
+      "time": "2026/12/25 16:06:48",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1",
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00086_.png",
+          "url": "/api/view?filename=ComfyUI_00086_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "9297775b-542f-4764-944a-1c2ea3dc78db",
+      "id": "h_my2pirsu_6b3vp"
+    },
+    {
       "time": "2026/12/23 13:37:31",
       "cat": "t2i",
       "group": "grp_yoake",
@@ -3639,7 +3948,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 129362940121800,
         "steps": 30,
-        "cfg": 8.0,
+        "cfg": 8,
         "width": 1024,
         "height": 1536
       },
@@ -3664,7 +3973,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 1026910702572473,
         "steps": 30,
-        "cfg": 8.0,
+        "cfg": 8,
         "width": 1024,
         "height": 1536
       },
@@ -3689,7 +3998,7 @@
         "negative": "(worst quality, low quality:1.4), (lowres:1.2), blurry, jpeg artifacts, compression artifacts,\nbad anatomy, deformed, disfigured, mutated, ugly,\nbad hands, extra fingers, missing fingers, fused fingers, too many digits,\nextra limbs, missing limbs, floating limbs, disconnected limbs,\ntext, signature, watermark, logo, username, artist name,\ncropped, out of frame, cut off, duplicate, morbid, mutilated,\nasymmetrical eyes, cross-eyed, bad face，bad eyes\n",
         "seed": 182355487702970,
         "steps": 30,
-        "cfg": 8.0,
+        "cfg": 8,
         "width": 1024,
         "height": 1536
       },

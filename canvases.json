@@ -1,3 +1,117 @@
 {
-  "items": []
+  "items": [
+    {
+      "id": "cv_cf7e27f1",
+      "name": "z-image",
+      "desc": "",
+      "nodes": [],
+      "edges": [],
+      "created_at": "2026-12-25 16:14:16",
+      "updated_at": "2026-12-25 16:14:16"
+    },
+    {
+      "id": "cv_b829a9d9",
+      "name": "画布 1",
+      "desc": "",
+      "nodes": [
+        {
+          "id": "nmy2phxifh6a",
+          "recipe_id": "yoake_anime",
+          "x": 40,
+          "y": 40,
+          "title": "夜明 Yoake 动漫画质",
+          "fields": {
+            "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+            "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+            "seed": "-1",
+            "steps": "20",
+            "cfg": "8",
+            "width": "1024",
+            "height": "576",
+            "lora": "1"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "ComfyUI_00090_.png",
+              "url": "/api/view?filename=ComfyUI_00090_.png&subfolder=&type=output"
+            }
+          ]
+        },
+        {
+          "id": "nmy2pjd2e2uo",
+          "recipe_id": "fix_eyes",
+          "x": 333,
+          "y": 37,
+          "title": "眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+          "fields": {
+            "image": "1.png",
+            "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+            "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+            "seed": "123456",
+            "steps": "20",
+            "cfg": "5",
+            "denoise": "0.35"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {
+            "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+          },
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "眼睛面部修复_00005_.png",
+              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00005_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+            }
+          ]
+        },
+        {
+          "id": "nmy2pkjfqot1",
+          "recipe_id": "fix_hands",
+          "x": 622,
+          "y": 35,
+          "title": "手部优化 · 手型 / 手指修复",
+          "fields": {
+            "image": "1.png",
+            "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+            "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
+            "seed": "123456",
+            "steps": "20",
+            "cfg": "5",
+            "denoise": "0.45"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {
+            "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+          },
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "手部修复_00009_.png",
+              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00009_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "emy2pjkgbllk",
+          "from": "nmy2phxifh6a",
+          "to": "nmy2pjd2e2uo"
+        },
+        {
+          "id": "emy2pkqh9idk",
+          "from": "nmy2pjd2e2uo",
+          "to": "nmy2pkjfqot1"
+        }
+      ],
+      "created_at": "2026-12-25 16:06:02",
+      "updated_at": "2026-12-25 16:13:39"
+    }
+  ]
 }

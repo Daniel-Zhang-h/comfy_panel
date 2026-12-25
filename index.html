@@ -305,6 +305,8 @@ input[type=file]{display:none}
 /* 提示词库工具条 & 保存弹窗 */
 .ptools{display:flex;gap:9px;align-items:flex-end;flex-wrap:wrap;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:10px}
 .ptools .fld{min-width:230px}
+.hist-count{font-size:11.5px;color:var(--tx2);margin:0 0 10px;line-height:1.5}
+.hist-count b{color:var(--pri)}
 .modal{position:fixed;inset:0;z-index:90;background:rgba(15,20,32,.55);display:none;align-items:center;justify-content:center;padding:20px}
 .modal .mbox{background:var(--card);border-radius:12px;width:min(94vw,460px);padding:20px 22px;box-shadow:0 18px 50px rgba(0,0,0,.28)}
 .modal h3{margin:0 0 14px;font-size:15px}
@@ -5821,10 +5823,11 @@ function useSample(rid,i){
   toast('已载入「'+s.caption+'」的配置与提示词');
 }
 let histSheet = 'ALL', histQuery = '', histSel = new Set(), histDragId = null, selState = null;
+let histLimit = (()=>{ try{ const v = parseInt(localStorage.getItem('comfy_panel_hist_limit') || '20', 10); return [20,50,100].includes(v) ? v : 20; }catch(e){ return 20; } })();   // 生成记录默认展示最近 20 条，可选 50 / 100
 function histId(x){ if(!x.id) x.id = 'h_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,7); return x.id; }
 let histPushTimer = null, histQuiet = false;
 function saveHistory(h){
-  const arr = h.slice(0,150);
+  const arr = h.slice(0,300);
   try{ localStorage.setItem('comfy_panel_hist', JSON.stringify(arr)); }catch(e){}
   if(histQuiet) return;
   clearTimeout(histPushTimer);
@@ -5847,7 +5850,7 @@ async function recoverHistoryFromOutput(silent){
     if(!arr.length){ if(!silent) toast('输出目录里没有可恢复的图片记录'); return 0; }
     const {merged, added} = mergeHistoryLists(getHistory(), arr);
     histQuiet = true; saveHistory(merged); histQuiet = false;
-    await fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,150)})}).catch(()=>{});
+    await fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,300)})}).catch(()=>{});
     if(added || !silent) toast('已从输出目录恢复 '+added+' 条生成记录');
     const at = document.getElementById('atab-history');
     if(at && at.classList.contains('on')) renderAsset();
@@ -5877,13 +5880,14 @@ async function syncHistoryFromServer(){
       return;
     }
     if(!srv.length){
-      if(local.length) fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:local.slice(0,150)})}).catch(()=>{});
+      if(local.length) fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:local.slice(0,300)})}).catch(()=>{});
       return;
     }
     const {merged, added} = mergeHistoryLists(local, srv);
     if(added || local.length !== merged.length || !local.length){
       histQuiet = true; saveHistory(merged); histQuiet = false;
-      fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,150)})}).catch(()=>{});
+      // 只有本地多出记录（added>0）才回写服务端；本地为空/换浏览器时只从服务端拉取，避免把服务端历史回写截断或覆盖刚删除的记录
+      if(added) fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,300)})}).catch(()=>{});
       if(added) toast('已从服务端恢复 '+added+' 条生成记录');
       const at = document.getElementById('atab-history');
       if(at && at.classList.contains('on')) renderAsset();
@@ -5899,7 +5903,38 @@ function getHistory(){
   return h;
 }
 function addHistory(item){ const h=getHistory(); histId(item); h.unshift(item); saveHistory(h); histSel.clear(); if(assetTab==='history') renderAsset(); }
-function delHistory(id){ saveHistory(getHistory().filter(x=>x.id!==id)); histSel.delete(id); renderAsset(); }
+async function histDeleteRecords(ids){
+  const h = getHistory();
+  const idset = new Set((ids || []).map(String));
+  const recs = h.filter(x => idset.has(String(x.id)));
+  if(!recs.length){ toast('找不到要删除的记录'); return false; }
+  const outCnt = recs.reduce((a, x) => a + ((x.outputs || []).length), 0);
+  const one = recs.length === 1 ? (recs[0].outputs && recs[0].outputs[0] && recs[0].outputs[0].name || '1 条记录') : ('这 ' + recs.length + ' 条记录');
+  if(!confirm('删除 ' + one + '，并同时删除服务器上对应的 ' + outCnt + ' 个输出文件（图片/视频）？\n\n删除后无法恢复。')) return false;
+  try{
+    const r = await (await fetch('/api/history/delete', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ids: recs.map(x => x.id), records: recs})})).json();
+    if(!r || !r.ok){ toast('删除失败：' + ((r && r.error) || '未知错误')); return false; }
+    clearTimeout(histPushTimer);
+    histQuiet = true;
+    try{
+      const left = (Array.isArray(r.items) ? r.items : h).filter(x => !idset.has(String(x.id)));
+      saveHistory(left);
+    } finally { histQuiet = false; }
+    histSel.clear();
+    if(assetTab === 'history') renderAsset();
+    const fail = Array.isArray(r.files_failed) ? r.files_failed : [];
+    let msg = '已删除 ' + (r.deleted || recs.length) + ' 条记录，服务器文件已删除 ' + (r.files_deleted || 0) + ' 个';
+    if(r.files_missing) msg += '（另有 ' + r.files_missing + ' 个文件本来就不存在）';
+    if(fail.length){
+      msg += '；⚠ ' + fail.length + ' 个文件未能删除：' + (fail[0].error || '');
+      console.warn('history delete: files failed', fail);
+    }
+    toast(msg);
+    return true;
+  }catch(e){ toast('删除失败：' + e.message); return false; }
+}
+function delHistory(id){ return histDeleteRecords([id]); }
 function histAutoTitle(x){
   // 记录自动标题：模型组中文名 → 配方名 → 未分组
   const g = G(x.group);
@@ -5935,6 +5970,13 @@ function histFiltered(){
   });
 }
 function setHistSheet(s){ histSheet=s; histSel.clear(); renderAsset(); }
+function setHistLimit(v){
+  const n = parseInt(v, 10);
+  histLimit = [20,50,100].includes(n) ? n : 20;
+  try{ localStorage.setItem('comfy_panel_hist_limit', String(histLimit)); }catch(e){}
+  histSel.clear();
+  if(assetTab === 'history') renderAsset();
+}
 function onHistQuery(v){
   histQuery=v;
   const el=document.getElementById('histQuery'), pos=el?el.selectionStart:v.length;
@@ -5963,24 +6005,30 @@ function updateHistSelUI(){
 function clearHistSel(){ histSel.clear(); updateHistSelUI(); }
 function delHistSelected(){
   if(!histSel.size) return;
-  const n=histSel.size;
-  saveHistory(getHistory().filter(x=>!histSel.has(x.id)));
-  histSel.clear(); renderAsset(); toast('已删除 '+n+' 条生成记录');
+  return histDeleteRecords([...histSel]);
 }
 async function clearAllHistory(){
-  // 一键清空页面全部生成记录（只清记录，不删除磁盘上的图片/输出文件）
+  // 清空全部生成记录，并真正删除服务器上的输出文件（图片/视频）
   const h = getHistory();
   if(!h.length){ toast('当前没有生成记录'); return; }
-  const ok = confirm('清空全部生成记录？\n\n会删除本页保存的 ' + h.length + ' 条历史记录（不会删除磁盘上的输出文件）。\n清空后不会再自动从输出目录恢复，不可撤销。');
+  const outCnt = h.reduce((a, x) => a + ((x.outputs || []).length), 0);
+  const ok = confirm('清空全部生成记录，并删除服务器上的输出文件？\n\n会删除全部 ' + h.length + ' 条记录，并删除服务器 output 目录里的输出文件（约 ' + outCnt + ' 个，面板与 ComfyUI 同机时清空整个 output 目录；连接远程 ComfyUI 时需已配置 SSH 才能删除远端文件）。\n清空后不会再自动从输出目录恢复，不可撤销！');
   if(!ok) return;
   try{
     const r = await (await fetch('/api/history/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json();
-    if(r.error){ toast('清空失败：' + r.error); return; }
+    if(!r || r.error){ toast('清空失败：' + ((r && r.error) || '未知错误')); return; }
     clearTimeout(histPushTimer);
     try{ localStorage.removeItem('comfy_panel_hist'); }catch(e){}
     histSel.clear(); histSheet = 'ALL'; histQuery = '';
     renderAsset();
-    toast('已清空全部生成记录（共 ' + h.length + ' 条）');
+    const fail = Array.isArray(r.files_failed) ? r.files_failed : [];
+    let msg = '已清空 ' + (r.records_removed != null ? r.records_removed : h.length) + ' 条记录，服务器文件已删除 ' + (r.files_deleted || 0) + ' 个';
+    if(r.files_missing) msg += '（另有 ' + r.files_missing + ' 个本来就不存在）';
+    if(fail.length){
+      msg += '；⚠ ' + fail.length + ' 项未能删除：' + (fail[0].error || '');
+      console.warn('history clear: files failed', fail);
+    }
+    toast(msg);
   }catch(e){ toast('清空失败：' + e.message); }
 }
 function moveHistOrder(srcId, tgtId, after){
@@ -5995,6 +6043,8 @@ function viewHistory(){
   if(!h.length) return '<div class="card"><div class="empty">还没有生成记录。每次点「生成并运行」完成后，模型、提示词、参数和输出会自动记在这里。</div></div>';
   if(histSheet!=='ALL' && !gs.some(g=>g.id===histSheet)) histSheet='ALL';
   const arr=histFiltered();
+  const shown=arr.slice(0, histLimit);
+  const totalHits=arr.length;
   const tabs=`<button class="${histSheet==='ALL'?'on':''}" onclick="setHistSheet('ALL')">全部<span class="n">${h.length}</span></button>`+
     gs.map(g=>`<button class="${histSheet===g.id?'on':''}" onclick="setHistSheet('${esc(g.id)}')">${esc(g.name)}<span class="n">${g.n}</span></button>`).join('');
   const opts=`<option value="ALL">全部模型（${h.length}）</option>`+
@@ -6003,16 +6053,22 @@ function viewHistory(){
     <div class="histtools">
       <div class="fld"><label>按模型筛选</label><select onchange="setHistSheet(this.value)">${opts}</select></div>
       <div class="fld grow"><label>搜索提示词 / 文件名</label><input type="text" id="histQuery" value="${esc(histQuery)}" placeholder="输入关键词筛选…" oninput="onHistQuery(this.value)"></div>
+      <div class="fld"><label>显示条数</label><select onchange="setHistLimit(this.value)" title="默认只展示最近 20 条；可切换查看最近 50 / 100 条">
+        <option value="20" ${histLimit===20?'selected':''}>最近 20 条（默认）</option>
+        <option value="50" ${histLimit===50?'selected':''}>最近 50 条</option>
+        <option value="100" ${histLimit===100?'selected':''}>最近 100 条</option>
+      </select></div>
       <button class="ghost" onclick="clearHistSel()">取消多选</button>
       <button class="ghost" onclick="recoverHistoryFromOutput()" title="扫描 ComfyUI 输出目录里的图片元数据，把历史记录补回来">从输出目录恢复记录</button>
-      <button class="ghost" style="color:var(--err)" onclick="clearAllHistory()" title="一键清空页面上的全部生成记录（不删除磁盘输出文件）">🗑 清空历史记录</button>
+      <button class="ghost" style="color:var(--err)" onclick="clearAllHistory()" title="清空全部生成记录，并删除服务器上 output 目录里的输出文件（不可恢复）">🗑 清空所有（删服务器文件）</button>
     </div>
+    <div class="hist-count" id="histCount">${totalHits > shown.length ? ('当前筛选命中 <b>' + totalHits + '</b> 条，按时间显示最近 <b>' + shown.length + '</b> 条（共 ' + h.length + ' 条记录）· 可在上方「显示条数」切换或搜索筛选') : ('共 <b>' + totalHits + '</b> 条' + (histQuery.trim() || histSheet !== 'ALL' ? '（筛选后）' : '') + ' · 默认展示最近 ' + histLimit + ' 条')}</div>
     <div class="hbulk ${histSel.size?'on':''}" id="hbulk"><span>已选 <b>${histSel.size}</b> 项</span>
       <button class="ghost" onclick="clearHistSel()">取消选择</button>
       <button class="ghost dlsel" onclick="downloadHistSelected()" title="下载所有已勾选记录对应的图片/视频">⬇ 下载所选 (${histSel.size})</button>
       <button class="danger" onclick="delHistSelected()">删除所选 (${histSel.size})</button>
     </div>
-    ${arr.length?`<div class="hgrid" id="hgrid">${arr.map(x=>{
+    ${shown.length?`<div class="hgrid" id="hgrid">${shown.map(x=>{
       const r=R(x.recipe), g=G(x.group), f=x.fields||{}, o=(x.outputs||[])[0], id=histId(x);
       const ourl=o?.url, okind=mediaKindOf(o||{});
       const curTitle = histTitle(x);
@@ -6037,7 +6093,7 @@ function viewHistory(){
         <div class="hacts"><button onclick="event.stopPropagation();loadHist('${esc(id)}')">载入配置</button><button title="在资源管理器中打开该输出所在目录" onclick="event.stopPropagation();openHistDir('${esc(id)}')">打开目录</button>${ourl ? `<button title="下载这张图/视频到本地" onclick="event.stopPropagation();dlItemDownload('${escJs(ourl)}','${escJs(o.name||'')}')">⬇ 下载</button>` : ''}<button class="del" onclick="event.stopPropagation();delHistory('${esc(id)}')">删除</button></div>
       </div>`;
     }).join('')}</div>`:'<div class="empty">当前筛选下没有记录</div>'}
-    <div class="hist-tip">拖动卡片可调整排序（顺序自动保存）· 在空白处按住鼠标拖出选框可批量多选 · 点左上角方框或 Ctrl/Shift+点击多选 · 悬浮图片放大，点击查看大图</div>
+    <div class="hist-tip">删除 / 删除所选 / 清空所有 都会同时删除服务器上对应的输出文件（图片/视频），删除后无法恢复 · 拖动卡片可调整排序（顺序自动保存）· 在空白处按住鼠标拖出选框可批量多选 · 点左上角方框或 Ctrl/Shift+点击多选 · 悬浮图片放大，点击查看大图</div>
   </div>`;
 }
 function loadHist(id){
