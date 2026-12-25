@@ -3505,12 +3505,18 @@ def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=No
         if widget_name not in names:
             warnings.append(f"节点 {t} 无参数 {widget_name}")
             continue
-        # 类型转换
-        if isinstance(val, (int, float)) and not isinstance(val, bool):
-            if key in ("seed", "steps", "width", "height", "length"):
-                val = int(val)
-            else:
-                val = float(val)
+        # 类型转换：表单/画布提交的值是字符串（如 "20"、"0.8"、"-1"），按字段名转成数字再写回；
+        # 否则字符串 "-1" 传到 /api/run 不会被识别为随机种子，ComfyUI 会报 seed < 0
+        if key in ("seed", "steps", "width", "height", "length"):
+            if not isinstance(val, bool):
+                try: val = int(float(str(val).strip()))
+                except Exception: pass
+        elif key in ("cfg", "denoise", "lora", "ip_weight"):
+            if not isinstance(val, bool):
+                try: val = float(str(val).strip())
+                except Exception: pass
+        elif key == "switch" and not isinstance(val, bool):
+            val = str(val).strip().lower() in ("true", "1", "on", "yes")
         api[nid]["inputs"][widget_name] = val
         applied[key] = val
     return apply_model_selection({"api": api, "warnings": warnings, "applied": applied,
@@ -7007,10 +7013,25 @@ class Handler(BaseHTTPRequestHandler):
                     # 换成真正的随机种子（每个任务各一次），并把实际用到的种子回传给前端
                     actual_seeds = {}
                     for nid, e in api.items():
-                        if isinstance(e, dict) and isinstance(e.get("inputs"), dict) and e["inputs"].get("seed") == -1:
-                            val = random.randint(0, 2**32 - 1)
-                            e["inputs"]["seed"] = val
-                            actual_seeds[str(nid)] = val
+                        if not (isinstance(e, dict) and isinstance(e.get("inputs"), dict)):
+                            continue
+                        for sk in ("seed", "noise_seed"):
+                            if sk not in e["inputs"]:
+                                continue
+                            raw_s = e["inputs"].get(sk)
+                            if isinstance(raw_s, bool) or raw_s is None:
+                                continue
+                            is_rand = (raw_s == -1)
+                            if isinstance(raw_s, str):
+                                try: is_rand = int(float(raw_s.strip())) < 0
+                                except Exception: is_rand = False
+                            else:
+                                try: is_rand = float(raw_s) < 0
+                                except Exception: is_rand = False
+                            if is_rand:
+                                val = random.randint(0, 2**32 - 1)
+                                e["inputs"][sk] = val
+                                actual_seeds[str(nid)] = val
                     r = comfy_post("/prompt", {"prompt": api, "client_id": CLIENT_ID}, 30)
                     pid = r.get("prompt_id")
                     if pid:
