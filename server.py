@@ -84,6 +84,13 @@ WIDGET_MAP = {
     "UpscaleModelLoader":       ["model_name"],
     "ImageUpscaleWithModel":    [],
     "ImageScaleBy":             ["upscale_method", "scale_by"],
+    # 手 / 眼睛 / 身体优化（Impact Pack FaceDetailer；seed 无 control_after_generate，widgets_values 不含控制值）
+    "FaceDetailer":             ["guide_size", "guide_size_for", "max_size", "seed", "steps", "cfg",
+                                 "sampler_name", "scheduler", "denoise", "feather", "noise_mask", "force_inpaint",
+                                 "bbox_threshold", "bbox_dilation", "bbox_crop_factor", "sam_detection_hint",
+                                 "sam_dilation", "sam_threshold", "sam_bbox_expansion", "sam_mask_hint_threshold",
+                                 "sam_mask_hint_use_negative", "drop_size", "wildcard", "cycle",
+                                 "inpaint_model", "noise_mask_feather", "tiled_encode", "tiled_decode"],
 }
 
 SKIP_TYPES = {"MarkdownNote", "Note"}
@@ -236,6 +243,25 @@ GROUPS = [
             ("upscale_models", "4x-UltraSharp.pth", "AI 超分放大模型（4×，输出缩回 2×）", "点「⬇ 下载」自动下载（HF Kim2091/UltraSharp，约 67MB）；或去 OpenModelDB 搜 4x-UltraSharp"),
         ],
         "optional": [], "recipes": ["upscale_2x"], "categories": ["upscale"],
+    },
+    {
+        "id": "grp_fix_detail", "category": "upscale", "name": "手 / 眼睛 / 身体 优化工作流",
+        "tag": "Impact Pack FaceDetailer 局部重绘", "accent": "purple",
+        "desc": "图生图局部精修三件套（基于 ComfyUI-Impact-Pack 的 FaceDetailer）：自动检测手 / 脸 / 身体区域，裁出小块按提示词重绘后贴回原图，其余画面不动。默认用 SD1.5 写实底模 麦橘写实v2 重绘（动漫图可在模型组里把主干覆盖成 夜明Yoake 等 SDXL 动漫底模）；三个检测模型 hand_yolov8s / face_yolov8m / yolov8m 需已安装（缺失会提示下载）。",
+        "models": [
+            ("checkpoints", "麦橘写实v2-威力加强典藏版-SD1.5.safetensors", "细节重绘底模（SD1.5 写实；动漫图可覆盖主干）", ""),
+            ("ultralytics", "bbox/hand_yolov8s.pt", "手部检测（手部优化用）", "点「⬇ 下载」自动下载；或 HF Bingsu/adetailer"),
+            ("ultralytics", "bbox/face_yolov8m.pt", "人脸 / 眼睛检测（眼睛优化用）", "点「⬇ 下载」自动下载；或 HF Bingsu/adetailer"),
+            ("ultralytics", "bbox/yolov8m.pt", "身体检测（身体优化用）", "点「⬇ 下载」自动下载；或 HF Ultralytics/YOLOv8"),
+        ],
+        "optional": [], "recipes": ["fix_hands", "fix_eyes", "fix_body"], "categories": ["upscale"],
+    },
+    {
+        "id": "grp_img_tools", "category": "upscale", "name": "图片工具 · 调整尺寸（简单功能工作流）",
+        "tag": "无需模型 · 直接可用", "accent": "blue",
+        "desc": "最轻量的图片尺寸调整工作流：LoadImage → ImageScale(按宽高 lanczos 缩放) → SaveImage，不需要任何模型，也可以在工作流画布里接在文生图 / 放大 / 修复后面使用。",
+        "models": [],
+        "optional": [], "recipes": ["resize_image"], "categories": ["upscale"],
     },
 ]
 
@@ -481,6 +507,61 @@ RECIPES = [
         "defaults": {"image": "1.png"},
         "fields": {"image": ["LoadImage#0", "image"]},
         "size_presets": [],
+    },
+    {
+        "id": "fix_hands", "group": "grp_fix_detail", "category": "upscale",
+        "name": "手部优化 · 手型 / 手指修复",
+        "workflow": "图片优化-手部修复-FaceDetailer.json",
+        "speed": "约 5-15 秒 / 处",
+        "note": "手部优化工作流：手部检测(hand_yolov8s) → FaceDetailer 局部重绘 → 贴回原图。denoise 0.45 左右：越大改得越多、越小越贴近原图；手崩了（多指/少指/粘连）建议 0.5-0.6。提示词专注写手，负面写 bad hands / extra fingers 等。",
+        "defaults": {"image": "1.png", "seed": 123456, "steps": 20, "cfg": 5.0, "denoise": 0.45,
+                     "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+                     "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality"},
+        "fields": {"image": ["LoadImage#0", "image"], "prompt": ["CLIPTextEncode#0", "text"],
+                   "negative": ["CLIPTextEncode#1", "text"], "seed": ["FaceDetailer#0", "seed"],
+                   "steps": ["FaceDetailer#0", "steps"], "cfg": ["FaceDetailer#0", "cfg"],
+                   "denoise": ["FaceDetailer#0", "denoise"]},
+        "size_presets": [],
+    },
+    {
+        "id": "fix_eyes", "group": "grp_fix_detail", "category": "upscale",
+        "name": "眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+        "workflow": "图片优化-眼睛面部修复-FaceDetailer.json",
+        "speed": "约 5-15 秒 / 处",
+        "note": "眼睛优化工作流：人脸检测(face_yolov8m) → FaceDetailer 局部重绘 → 贴回原图。默认 denoise 0.35（只修眼神/瞳孔/睫毛，不动脸型）；想更明显可调到 0.4-0.5。",
+        "defaults": {"image": "1.png", "seed": 123456, "steps": 20, "cfg": 5.0, "denoise": 0.35,
+                     "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+                     "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality"},
+        "fields": {"image": ["LoadImage#0", "image"], "prompt": ["CLIPTextEncode#0", "text"],
+                   "negative": ["CLIPTextEncode#1", "text"], "seed": ["FaceDetailer#0", "seed"],
+                   "steps": ["FaceDetailer#0", "steps"], "cfg": ["FaceDetailer#0", "cfg"],
+                   "denoise": ["FaceDetailer#0", "denoise"]},
+        "size_presets": [],
+    },
+    {
+        "id": "fix_body", "group": "grp_fix_detail", "category": "upscale",
+        "name": "身体优化 · 身材 / 四肢修复",
+        "workflow": "图片优化-身体修复-FaceDetailer.json",
+        "speed": "约 10-25 秒 / 人",
+        "note": "身体优化工作流：身体检测(yolov8m) → FaceDetailer 局部重绘 → 贴回原图。denoise 0.4 左右；主要修比例、四肢、皮肤/服装细节。检测到多个人物/物体时都会按提示词重绘，只修人物建议先用人物主体图。",
+        "defaults": {"image": "1.png", "seed": 123456, "steps": 20, "cfg": 5.0, "denoise": 0.4,
+                     "prompt": "perfect body proportions, natural anatomy, detailed skin, correct posture, slender limbs, detailed clothing, cinematic lighting, best quality",
+                     "negative": "(bad anatomy, deformed body, bad proportions, extra limbs, missing limbs:1.3), mutated hands, bad hands, blurry, low quality, worst quality"},
+        "fields": {"image": ["LoadImage#0", "image"], "prompt": ["CLIPTextEncode#0", "text"],
+                   "negative": ["CLIPTextEncode#1", "text"], "seed": ["FaceDetailer#0", "seed"],
+                   "steps": ["FaceDetailer#0", "steps"], "cfg": ["FaceDetailer#0", "cfg"],
+                   "denoise": ["FaceDetailer#0", "denoise"]},
+        "size_presets": [],
+    },
+    {
+        "id": "resize_image", "group": "grp_img_tools", "category": "upscale",
+        "name": "调整尺寸 · 缩放到指定宽高（无需模型）",
+        "workflow": "图片工具-调整尺寸.json",
+        "speed": "约 1 秒",
+        "note": "简单功能工作流：LoadImage → ImageScale(按指定宽高 lanczos 缩放) → SaveImage。不需要模型，适合在工作流画布里接在文生图 / 放大 / 修复之后统一输出尺寸。",
+        "defaults": {"image": "1.png", "width": 1024, "height": 720},
+        "fields": {"image": ["LoadImage#0", "image"], "width": ["ImageScale#0", "width"], "height": ["ImageScale#0", "height"]},
+        "size_presets": [[1024,720,"16:9 720p"], [1280,720,"16:9 720p 宽"], [2048,1440,"16:9 2K"], [720,1024,"9:16 竖图"], [512,512,"1:1 方图"]],
     },
 ]
 
@@ -743,7 +824,7 @@ def build_samples():
 CATEGORIES = [
     {"id": "t2i",   "name": "文生图",       "sub": "文字 → 图片",     "icon": "image"},
     {"id": "i2i",   "name": "图生图",       "sub": "图片 → 改风格",   "icon": "swap"},
-    {"id": "upscale", "name": "放大 / 超分", "sub": "图片放大 2 倍 · 画质提升", "icon": "zoom"},
+    {"id": "upscale", "name": "优化 / 放大", "sub": "放大超分 · 手 / 眼睛 / 身体优化 · 尺寸调整", "icon": "zoom"},
     {"id": "i2v",   "name": "图生视频",     "sub": "首帧图 → 视频",   "icon": "play"},
     {"id": "flf2v", "name": "首尾帧视频",   "sub": "首帧+尾帧 → 视频", "icon": "film"},
     {"id": "t2v",   "name": "文生视频",     "sub": "文字 → 视频",     "icon": "spark"},
@@ -2683,6 +2764,78 @@ def generate_wf_workflow(recipe, fields, disabled=None, extra=None, overrides=No
     except Exception: pass
     return res
 
+# ---------------------------------------------------------------------------
+# 工作流画布：多个工作流连成一条流水线（节点=工作流/配方，连线=上游输出图片接到下游输入图片）
+# ---------------------------------------------------------------------------
+CANVAS_FILE = os.path.join(HERE, "canvases.json")
+
+def load_canvases():
+    try:
+        d = json.load(open(CANVAS_FILE, encoding="utf-8"))
+        items = d.get("items") if isinstance(d, dict) else (d if isinstance(d, list) else [])
+        return [c for c in items if isinstance(c, dict) and c.get("id")] if isinstance(items, list) else []
+    except Exception:
+        return []
+
+def save_canvases(items):
+    tmp = CANVAS_FILE + ".tmp"
+    json.dump({"items": items}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    os.replace(tmp, CANVAS_FILE)
+    return True
+
+def canvas_clean(c):
+    """清洗前端提交的画布数据：只保留落盘需要的字段（节点=工作流配方 + 参数，连线=from→to）"""
+    if not isinstance(c, dict): return None
+    cid = str(c.get("id") or "").strip() or ("cv_" + uuid.uuid4().hex[:8])
+    name = str(c.get("name") or "").strip()[:60] or "未命名画布"
+    nodes, seen = [], set()
+    for n in (c.get("nodes") or []):
+        if not isinstance(n, dict): continue
+        nid = str(n.get("id") or "").strip()
+        rid = str(n.get("recipe_id") or "").strip()
+        if not nid or not rid or nid in seen: continue
+        seen.add(nid)
+        try: x, y = float(n.get("x") or 0), float(n.get("y") or 0)
+        except Exception: x, y = 0.0, 0.0
+        fields = n.get("fields") if isinstance(n.get("fields"), dict) else {}
+        fields = {str(k): v for k, v in fields.items() if isinstance(v, (str, int, float, bool)) or v is None}
+        nodes.append({"id": nid, "recipe_id": rid, "x": round(x), "y": round(y),
+                      "title": str(n.get("title") or "")[:80], "fields": fields})
+    edges, eseen, indeg = [], set(), {}
+    for e in (c.get("edges") or []):
+        if not isinstance(e, dict): continue
+        f, t = str(e.get("from") or ""), str(e.get("to") or "")
+        if f not in seen or t not in seen or f == t: continue
+        if (f, t) in eseen: continue
+        # 一个节点只有一个「输入图片」口：多个入边只保留最后一条（前端也会替换，这里兜底）
+        edges = [x for x in edges if x["to"] != t]
+        eseen = {(x["from"], x["to"]) for x in edges} | {(f, t)}
+        edges.append({"id": str(e.get("id") or ("e_" + uuid.uuid4().hex[:6])), "from": f, "to": t})
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    return {"id": cid, "name": name, "desc": str(c.get("desc") or "")[:200], "nodes": nodes[:60], "edges": edges[:120],
+            "created_at": str(c.get("created_at") or now), "updated_at": now}
+
+def canvas_save(body):
+    c = canvas_clean((body or {}).get("canvas") or body)
+    if not c: return {"ok": False, "error": "画布数据不正确"}
+    items = load_canvases()
+    hit = next((i for i in items if i.get("id") == c["id"]), None)
+    if hit:
+        c["created_at"] = hit.get("created_at") or c["created_at"]
+        items = [c if i.get("id") == c["id"] else i for i in items]
+    else:
+        items.insert(0, c)
+    save_canvases(items)
+    return {"ok": True, "canvas": c, "items": items}
+
+def canvas_delete(body):
+    cid = str((body or {}).get("id") or "")
+    items = load_canvases()
+    left = [i for i in items if i.get("id") != cid]
+    if len(left) == len(items): return {"ok": False, "error": "画布不存在"}
+    save_canvases(left)
+    return {"ok": True, "items": left}
+
 def check_group(group):
     missing, ok = [], []
     for d, name, role, hint in group["models"]:
@@ -3169,6 +3322,9 @@ NODE_PORT_DEFS = {
     "UpscaleModelLoader": ([], [("模型", "UPSCALE_MODEL")]),
     "ImageUpscaleWithModel": ([("upscale_model", "UPSCALE_MODEL"), ("image", "IMAGE")], [("图像", "IMAGE")]),
     "ImageScaleBy": ([("image", "IMAGE")], [("图像", "IMAGE")]),
+    "FaceDetailer": ([("image", "IMAGE"), ("model", "MODEL"), ("clip", "CLIP"), ("vae", "VAE"),
+                      ("positive", "CONDITIONING"), ("negative", "CONDITIONING"), ("bbox_detector", "BBOX_DETECTOR")],
+                     [("图像", "IMAGE")]),
 }
 
 def api_to_ui_wf(api, recipe_id=None):
@@ -6344,6 +6500,8 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as ex:
                     d = {"workflows": [], "dirs": [], "errors": ["扫描失败：" + str(ex)], "remote": False}
                 self.send_json(d); return
+            if path == "/api/canvases":
+                self.send_json({"ok": True, "items": load_canvases()}); return
             if path == "/api/workflow_deps":
                 rid = (qs.get("recipe") or [""])[0]
                 rec = next((r for r in all_recipes() if r.get("id") == rid), None)
@@ -6763,6 +6921,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(convert_config_workflow(body.get("id"))); return
                 except Exception as ex:
                     self.send_json({"error": str(ex)}, 400); return
+            if path == "/api/canvases/save":
+                res = canvas_save(body)
+                self.send_json(res, 200 if res.get("ok") else 400); return
+            if path == "/api/canvases/delete":
+                res = canvas_delete(body)
+                self.send_json(res, 200 if res.get("ok") else 400); return
             if path == "/api/user_workflows/load_to_panel":
                 try:
                     self.send_json(load_workflow_into_panel(str(body.get("id") or ""))); return

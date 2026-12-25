@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://100.99.220.50:8188",
-  "synced_at": "2026-12-25 14:47:23",
+  "synced_at": "2026-12-25 15:12:12",
   "models": {
     "checkpoints": [
       {
@@ -232,7 +232,14 @@
       }
     ],
     "style_models": [],
-    "upscale_models": []
+    "upscale_models": [
+      {
+        "name": "4x-UltraSharp.pth",
+        "dir": "upscale_models",
+        "size": "—",
+        "preview": null
+      }
+    ]
   },
   "system": {
     "device": "cuda:0 NVIDIA RTX A2000 Laptop GPU : cudaMallocAsync",
