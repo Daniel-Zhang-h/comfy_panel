@@ -462,7 +462,7 @@ input[type=file]{display:none}
 .cv-edge.tmp{stroke:var(--pri);stroke-dasharray:5 4}
 .cv-edge-hit{fill:none;stroke:transparent;stroke-width:14;pointer-events:stroke;cursor:pointer}
 .cv-edge-hit:hover + .cv-edge{stroke:var(--err);stroke-dasharray:4 3}
-.cv-node{position:absolute;width:246px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(20,30,50,.08);padding:8px 10px 9px;font-size:12px;z-index:2;user-select:none}
+.cv-node{position:absolute;width:280px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(20,30,50,.08);padding:8px 10px 9px;font-size:12px;z-index:2;user-select:none}
 .cv-node.running{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri-bg)}
 .cv-node.done{border-color:#8fd0ad}
 .cv-node.error{border-color:#f3c4c6;background:#fff8f8}
@@ -510,6 +510,43 @@ input[type=file]{display:none}
 .cv-chip button{border:0;background:none;color:var(--err);font-size:12px;padding:0 4px;cursor:pointer}
 .cv-ratio{font-size:11px;color:var(--tx3);font-weight:400;margin-left:4px}
 .cv-note{font-size:11.5px;color:var(--tx2);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;line-height:1.55;margin-bottom:10px}
+.cv-imgselbtn{padding:6px 12px;font-size:12px}
+.cv-picker-mask{position:fixed;inset:0;background:rgba(15,20,32,.30);z-index:110;display:none}
+.cv-picker-mask.open{display:block}
+.cv-picker{position:fixed;left:0;top:0;bottom:0;width:min(450px,94vw);background:var(--card);z-index:120;box-shadow:10px 0 34px rgba(0,0,0,.20);display:flex;flex-direction:column;transform:translateX(-103%);transition:transform .22s ease;visibility:hidden}
+.cv-picker.open{transform:translateX(0);visibility:visible}
+.cv-picker-hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.cv-picker-hd b{flex:1;font-size:14px}
+.cv-picker-bar{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.cv-picker-bar input{width:100%}
+.cv-picker-tabs{display:flex;gap:5px;flex-wrap:wrap}
+.cv-picker-tabs button{border:1px solid var(--line);background:var(--soft);border-radius:14px;font-size:11px;padding:3px 10px;color:var(--tx2);cursor:pointer}
+.cv-picker-tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.cv-picker-grid{flex:1;overflow:auto;padding:10px 12px 14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:166px;gap:8px;align-content:start}
+.cv-pick-tile{border:2px solid transparent;border-radius:8px;background:var(--soft);cursor:pointer;overflow:hidden;position:relative;min-width:0;height:166px;display:flex;flex-direction:column}
+.cv-pick-tile:hover{border-color:#9db8ff}
+.cv-pick-tile.on{border-color:var(--pri);box-shadow:0 0 0 2px var(--pri-bg)}
+.cv-pick-tile .th{width:100%;flex:1;min-height:0;display:block;background:#e9edf4;overflow:hidden}
+.cv-pick-tile .th img{width:100%;height:100%;object-fit:cover;display:block}
+.cv-pick-tile .nm{flex:none;font-size:10.5px;padding:4px 6px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--card)}
+.cv-pick-tile .dr{position:absolute;left:4px;top:4px;font-size:9.5px;padding:1px 5px;border-radius:4px;background:rgba(20,30,50,.62);color:#fff}
+.cv-pick-tile .ck2{position:absolute;right:5px;top:4px;width:18px;height:18px;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;display:grid;place-items:center}
+.cv-picker-ft{display:flex;gap:6px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.cv-pick-empty{grid-column:1/-1;text-align:center;padding:26px 10px;color:var(--tx3);font-size:12px;line-height:1.6}
+.cv-node-out{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.cv-out-hd{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--tx2);margin-bottom:4px;font-weight:600}
+.cv-out-hd b{color:var(--pri)}
+.cv-out-list{display:flex;flex-direction:column;gap:6px}
+.cv-out-item{position:relative;border-radius:7px;overflow:hidden;background:#eef1f6;border:1px solid var(--line)}
+.cv-out-img{display:block;width:100%;max-height:230px;object-fit:contain;cursor:zoom-in;background:#f1f3f7}
+.cv-out-video{background:#0f1420;cursor:pointer}
+.cv-out-vid{display:block;width:100%;max-height:230px;object-fit:contain;background:#0f1420;pointer-events:none}
+.cv-vplay{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#111;font-size:17px;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.35);padding-left:3px}
+.cv-vplay:hover{background:#fff}
+.cv-out-acts{position:absolute;right:4px;bottom:4px;display:flex;gap:4px;z-index:2}
+.cv-out-acts button{border:0;border-radius:5px;font-size:10.5px;padding:2px 7px;cursor:pointer;background:rgba(15,20,32,.68);color:#fff;line-height:1.5}
+.cv-out-acts button:hover{background:rgba(15,20,32,.88)}
+.cv-out-more{font-size:10px;color:var(--tx3);margin-top:3px}
 @media (max-width:1000px){.cv-layout{flex-direction:column}.cv-side{width:100%;position:static}}
 </style>
 </head>
@@ -819,6 +856,26 @@ input[type=file]{display:none}
     </div>
   </div>
 </div>
+<div id="cvPickerMask" class="cv-picker-mask" onclick="cvClosePicker()"></div>
+<aside id="cvPicker" class="cv-picker" aria-hidden="true">
+  <div class="cv-picker-hd"><b id="cvPickerTitle">选择图片</b><button type="button" class="ghost" onclick="cvClosePicker()">✕ 关闭</button></div>
+  <div class="cv-picker-bar">
+    <input id="cvPickerSearch" type="text" placeholder="搜索文件名…" oninput="cvRenderPicker()" autocomplete="off" spellcheck="false">
+    <div class="cv-picker-tabs" id="cvPickerTabs">
+      <button type="button" data-tab="all" class="on" onclick="cvPickTabSet('all')">全部</button>
+      <button type="button" data-tab="input" onclick="cvPickTabSet('input')">输入 input</button>
+      <button type="button" data-tab="output" onclick="cvPickTabSet('output')">输出 output</button>
+      <button type="button" data-tab="local_output" onclick="cvPickTabSet('local_output')">本机 output</button>
+    </div>
+  </div>
+  <div class="cv-picker-grid" id="cvPickerGrid"></div>
+  <div class="cv-picker-ft">
+    <span id="cvPickerInfo" class="combo-tip" style="margin:0;flex:1;min-width:120px"></span>
+    <button type="button" class="btn sec" onclick="document.getElementById('cvPickerFile').click()">⬆ 上传新图</button>
+    <button type="button" class="btn sec" onclick="cvPickerManualOutput()">✎ output 文件名</button>
+    <input type="file" id="cvPickerFile" accept="image/*" style="display:none" onchange="cvPickerUpload(this)">
+  </div>
+</aside>
 <div id="mywfUpModal" class="modal" onclick="if(event.target===this)closeMywfUp()" ondragover="event.preventDefault()" ondrop="event.preventDefault()">
   <div class="mbox" style="width:min(94vw,760px);max-height:90vh;overflow:auto">
     <h3>⬆ 上传工作流 <small style="font-weight:400;color:var(--tx3);font-size:12px">· 从别的地方复制过来的 ComfyUI 工作流 JSON（界面格式 / API 格式都行）</small></h3>
@@ -3125,7 +3182,7 @@ async function cvLoad(selectId){
   let c = want ? CVS.find(x => x.id === want) : null;
   if(!c) c = CVS[0] || null;
   cvCur = c ? JSON.parse(JSON.stringify(c)) : null;
-  cvRunResults = {}; cvStatusMap = {}; cvDirty = false;
+  cvRestoreOutputs(); cvDirty = false;
   cvRenderList(); cvRenderAll();
 }
 function cvRenderList(){
@@ -3144,7 +3201,7 @@ function cvOpen(id){
   if(cvDirty && cvCur) cvSave(false);
   const c = CVS.find(x => x.id === id); if(!c) return;
   cvCur = JSON.parse(JSON.stringify(c));
-  cvRunResults = {}; cvStatusMap = {}; cvDirty = false;
+  cvRestoreOutputs(); cvDirty = false;
   cvRenderList(); cvRenderAll();
 }
 function cvRenderAll(){
@@ -3176,12 +3233,156 @@ function cvRenderStage(){
     svg.innerHTML = ''; return;
   }
   wrapN.innerHTML = (cvCur.nodes || []).map(n => cvNodeHtml(n)).join('');
+  try{ paintVideoPosters(wrapN); }catch(e){}
   const stage = document.getElementById('cvStage');
   let maxX = 620, maxY = 420;
-  (cvCur.nodes || []).forEach(n => { maxX = Math.max(maxX, (n.x || 0) + 300); maxY = Math.max(maxY, (n.y || 0) + 300); });
+  (cvCur.nodes || []).forEach(n => { maxX = Math.max(maxX, (n.x || 0) + 360); maxY = Math.max(maxY, (n.y || 0) + 420); });
   if(stage){ stage.style.minWidth = Math.min(2400, maxX + 60) + 'px'; stage.style.minHeight = Math.min(1800, maxY + 60) + 'px'; }
   cvRenderEdges();
 }
+/* ---- 画布图片选择图库（从左侧滑出的抽屉：缩略图网格 / 搜索 / 分组 / 悬停放大预览） ---- */
+let cvPickerKey = null, cvPickTab = 'all';
+function cvPickerCurVal(){ const k = cvPickerKey; const hid = k && document.getElementById('cvf_' + k); return hid ? hid.value : ''; }
+function cvOpenPicker(k){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvPickerKey = k; cvPickTab = 'all';
+  const t = document.getElementById('cvPickerTitle'); if(t) t.textContent = '选择图片 · ' + (CV_FIELD_LABELS[k] || k);
+  const sr = document.getElementById('cvPickerSearch'); if(sr) sr.value = '';
+  const m = document.getElementById('cvPickerMask'); if(m) m.classList.add('open');
+  const p = document.getElementById('cvPicker'); if(p) p.classList.add('open');
+  cvRenderPicker();
+}
+function cvClosePicker(){
+  const m = document.getElementById('cvPickerMask'); if(m) m.classList.remove('open');
+  const p = document.getElementById('cvPicker'); if(p) p.classList.remove('open');
+  cvPickerKey = null;
+}
+function cvPickTabSet(tab){
+  cvPickTab = tab;
+  document.querySelectorAll('#cvPickerTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  cvRenderPicker();
+}
+function cvRenderPicker(){
+  const grid = document.getElementById('cvPickerGrid'); if(!grid) return;
+  const q = String((document.getElementById('cvPickerSearch') || {}).value || '').trim().toLowerCase();
+  const cur = cvPickerCurVal();
+  const all = cvInputItems();
+  const cnt = d => all.filter(x => (x.dir || 'input') === d).length;
+  document.querySelectorAll('#cvPickerTabs button').forEach(b => {
+    const t = b.dataset.tab;
+    const base = t === 'all' ? '全部' : t === 'input' ? '输入 input' : t === 'output' ? '输出 output' : '本机 output';
+    const n = t === 'all' ? all.length : cnt(t);
+    b.textContent = base + '（' + n + '）';
+  });
+  let items = all.slice();
+  if(cvPickTab !== 'all') items = items.filter(x => (x.dir || 'input') === cvPickTab);
+  if(q) items = items.filter(x => String(x.name || '').toLowerCase().includes(q));
+  const info = document.getElementById('cvPickerInfo');
+  if(info) info.textContent = items.length ? ('共 ' + items.length + ' 张 · 点击选中') : '';
+  if(!items.length){
+    grid.innerHTML = '<div class="cv-pick-empty">' + (q ? '没有匹配「' + esc(q) + '」的图片' : '这个目录里没有图片') + '<br>可以点下方「⬆ 上传新图」，或「✎ output 文件名」手动填写</div>';
+    return;
+  }
+  const maxShow = 300;
+  const shown = items.slice(0, maxShow);
+  grid.innerHTML = shown.map(x => {
+    const v = cvImgValOf(x), url = x.url || cvImgUrlFor(v), nm = x.name || v;
+    const dirTag = x.dir === 'output' ? 'output' : x.dir === 'local_output' ? '本机' : 'input';
+    return `<div class="cv-pick-tile ${v === cur ? 'on' : ''}" data-val="${escAttr(v)}" onclick="cvPickImgFromGallery(this.dataset.val)" title="${esc(cvImgLabel(x))}">
+      <div class="th"><img class="preview-img" src="${esc(url)}" loading="lazy" data-src="${esc(url)}" data-kind="image" data-title="${esc(nm)}" data-meta="${esc(cvImgLabel(x))}" alt="" onerror="this.style.visibility='hidden'"></div>
+      <div class="nm">${esc(nm)}</div><span class="dr">${dirTag}</span>${v === cur ? '<span class="ck2">✓</span>' : ''}</div>`;
+  }).join('') + (items.length > maxShow ? `<div class="cv-pick-empty">只显示前 ${maxShow} 张，请用上方搜索缩小范围</div>` : '');
+}
+function cvPickImgFromGallery(v){
+  const k = cvPickerKey; if(!k || !cvDraft) return;
+  cvDraft.fields[k] = v || '';
+  cvClosePicker();
+  cvRerenderNodeModal();
+  toast(v ? ('已选择：' + cvImgShortName(v)) : '已清空图片');
+}
+function cvClearImg(k){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvDraft.fields[k] = '';
+  cvRerenderNodeModal();
+  toast('已清空图片');
+}
+async function cvPickerUpload(inp){
+  const file = inp && inp.files && inp.files[0]; const k = cvPickerKey;
+  if(!file || !k) return;
+  cvDraftCollect();
+  const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(file); });
+  try{
+    const r = await (await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({filename: file.name, data: b64})})).json();
+    if(r && r.ok){
+      try{ const j = await (await fetch('/api/inputs')).json(); if(j && j.inputs) D.inputs = j.inputs; }catch(e){}
+      if(cvDraft) cvDraft.fields[k] = r.name;
+      cvClosePicker();
+      cvRerenderNodeModal();
+      toast('已上传并选中：' + r.name);
+    } else toast('上传失败：' + ((r && r.error) || '未知错误'));
+  }catch(e){ toast('上传失败：' + e.message); }
+  inp.value = '';
+}
+function cvPickerManualOutput(){
+  const k = cvPickerKey; if(!k) return;
+  cvClosePicker();
+  cvApplyManualOutput(k);
+}
+
+/* ---- 画布节点输出：直接显示图片/视频预览，可放大播放/下载 ---- */
+function cvOpenOut(url, kind, name){
+  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
+  const isV = kind === 'video' || /\.(mp4|webm|mov|mkv|m4v|avi)(\?|#|&|$)/i.test(String(url || ''));
+  if(isV){
+    li.style.display = 'none'; lv.style.display = 'block';
+    if(lv.getAttribute('src') !== url) lv.src = url;
+    try{ lv.play().catch(() => {}); }catch(e){}
+  } else {
+    lv.style.display = 'none'; li.style.display = 'block';
+    try{ lv.pause(); }catch(e){}
+    li.src = url;
+  }
+  lbCur = {url: url, name: lbFileNameFromUrl(url) || name || (isV ? 'video.mp4' : 'image.png')};
+  document.getElementById('lbName').textContent = name || '';
+  document.getElementById('lbMeta').textContent = isV ? '画布输出 · 视频' : '画布输出 · 图片';
+  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = url ? '' : 'none';
+  document.getElementById('lightbox').style.display = 'flex';
+  hideHover();
+}
+function cvOutMediaHtml(o, title){
+  const url = String(o.url || '');
+  const kind = mediaKindOf(o) === 'video' ? 'video' : 'image';
+  const nm = o.name || (kind === 'video' ? 'video.mp4' : 'image.png');
+  const uJs = escJs(url), nJs = escJs(nm);
+  const acts = `<div class="cv-out-acts">
+      <button type="button" onclick="event.stopPropagation();cvOpenOut('${uJs}','${kind}','${nJs}')" title="${kind === 'video' ? '放大播放视频' : '放大查看图片'}">⤢ 放大</button>
+      <button type="button" onclick="event.stopPropagation();dlItemDownload('${uJs}','${nJs}')" title="下载到本地">⬇ 下载</button>
+    </div>`;
+  if(kind === 'video'){
+    return `<div class="cv-out-item cv-out-video" title="${esc(nm)}" onclick="cvOpenOut('${uJs}','video','${nJs}')">
+      <video class="cv-out-vid" src="${esc(url)}" data-cover="1" muted playsinline preload="metadata"></video>
+      <button type="button" class="cv-vplay" title="点击放大播放视频">▶</button>
+      ${acts}
+    </div>`;
+  }
+  return `<div class="cv-out-item" title="${esc(nm)}">
+    <img class="preview-img cv-out-img" src="${esc(url)}" data-src="${esc(url)}" data-kind="image" data-title="${esc(nm)}" data-meta="${esc(nm)}" alt="">
+    ${acts}
+  </div>`;
+}
+function cvRestoreOutputs(){
+  cvRunResults = {}; cvStatusMap = {};
+  if(!cvCur) return;
+  (cvCur.nodes || []).forEach(n => {
+    if(Array.isArray(n.last_outputs) && n.last_outputs.length){
+      cvRunResults[n.id] = n.last_outputs.slice();
+      cvStatusMap[n.id] = {cls: '', text: '上次输出 · 点「▶ 单跑」可重新生成'};
+    }
+  });
+}
+
 function cvNodeHtml(n){
   const rec = R(n.recipe_id) || {};
   const title = n.title || rec.name || n.recipe_id;
@@ -3224,12 +3425,14 @@ function cvNodeHtml(n){
   if(dis.length) extra.push('已移除 ' + dis.length + ' 个模型');
   if(extraL.length) extra.push('追加 LoRA ' + extraL.length);
   if(ovCount) extra.push('已覆盖 ' + ovCount + ' 个模型');
-  let prev = '';
-  (outs || []).slice(0, 3).forEach(o => {
-    const k = mediaKindOf(o);
-    if(k === 'image') prev += `<img class="preview-img" src="${o.url}" data-src="${o.url}" data-kind="image" data-title="${esc(title)}" data-meta="${esc(o.name || '')}" alt="">`;
-    else prev += `<span class="cv-vid" title="${esc(o.name || '')}">🎬 视频</span>`;
-  });
+  let outHtml = '';
+  if(outs && outs.length){
+    outHtml = `<div class="cv-node-out">
+      <div class="cv-out-hd"><span>输出结果 <b>${outs.length}</b> 个</span><span style="font-weight:400;color:var(--tx3)">可直接预览</span></div>
+      <div class="cv-out-list">${outs.slice(0, 4).map(o => cvOutMediaHtml(o, title)).join('')}</div>
+      ${outs.length > 4 ? `<div class="cv-out-more">还有 ${outs.length - 4} 个输出，可在下方「画布运行结果」查看全部</div>` : ''}
+    </div>`;
+  }
   return `<div class="cv-node ${st.cls || ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
     <div class="cv-node-hd" onpointerdown="cvDragStart(event,'${escJs(n.id)}')">
       <b title="${esc(title)}">${esc(title)}</b>
@@ -3245,7 +3448,7 @@ function cvNodeHtml(n){
     ${inputThumb ? `<div class="cv-node-inthumb">${inputThumb}<span>输入图</span></div>` : ''}
     ${extra.length ? `<div class="cv-node-extra">${extra.map(esc).join(' · ')}</div>` : ''}
     ${miss.length ? `<div class="cv-node-miss">缺 ${miss.length} 个模型：${esc(miss.slice(0, 2).map(x => String(x.name).split('/').pop()).join('、'))}${miss.length > 2 ? ' 等' : ''} <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">查看 / ⬇ 下载</button></div>` : ''}
-    ${prev ? `<div class="cv-node-prev">${prev}</div>` : ''}
+    ${outHtml}
     <div class="cv-node-st ${st.cls || ''}" id="cvst_${escJs(n.id)}">${esc(st.text || '待运行')}</div>
     <div class="cv-node-acts">
       <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">✎ 参数</button>
@@ -3404,13 +3607,13 @@ function cvAddWorkflow(rid){
   const rec = R(rid); if(!rec){ toast('工作流不存在'); return; }
   const nodes = cvCur.nodes || [];
   const idx = nodes.length;
-  const x = 40 + (idx % 3) * 300, y = 40 + Math.floor(idx / 3) * 320;
+  const x = 40 + (idx % 3) * 330, y = 40 + Math.floor(idx / 3) * 380;
   const id = cvUid('n');
   const fields = {};
   for(const [k, v] of Object.entries(rec.defaults || {})){
     if((rec.fields || {})[k] !== undefined) fields[k] = v;
   }
-  cvCur.nodes.push({id, recipe_id: rid, x, y, title: rec.name, fields, disabled: [], extra: [], overrides: {}});
+  cvCur.nodes.push({id, recipe_id: rid, x, y, title: rec.name, fields, disabled: [], extra: [], overrides: {}, last_outputs: []});
   cvStatusMap[id] = {cls: '', text: '待运行'};
   cvMarkDirty(); cvRenderStage();
   toast('已添加工作流：' + rec.name);
@@ -3456,7 +3659,7 @@ async function cvSave(manual){
   const nameEl = document.getElementById('cvName');
   if(nameEl && nameEl.value.trim()) cvCur.name = nameEl.value.trim();
   const payload = {id: cvCur.id || '', name: cvCur.name || '未命名画布', desc: cvCur.desc || '', created_at: cvCur.created_at || '',
-    nodes: (cvCur.nodes || []).map(n => ({id: n.id, recipe_id: n.recipe_id, x: Math.round(n.x || 0), y: Math.round(n.y || 0), title: n.title || '', fields: n.fields || {}, disabled: n.disabled || [], extra: n.extra || [], overrides: n.overrides || {}})),
+    nodes: (cvCur.nodes || []).map(n => ({id: n.id, recipe_id: n.recipe_id, x: Math.round(n.x || 0), y: Math.round(n.y || 0), title: n.title || '', fields: n.fields || {}, disabled: n.disabled || [], extra: n.extra || [], overrides: n.overrides || {}, last_outputs: n.last_outputs || []})),
     edges: (cvCur.edges || []).map(e => ({id: e.id, from: e.from, to: e.to}))};
   cvSetStatus('保存中…', 'info');
   try{
@@ -3563,6 +3766,7 @@ function cvEditNode(id){
   }
 }
 function closeCvNodeModal(){
+  if(typeof cvClosePicker === 'function') cvClosePicker();
   const m = document.getElementById('cvNodeModal'); if(m) m.style.display = 'none';
   cvEditingId = null; cvDraft = null;
 }
@@ -3586,21 +3790,6 @@ function cvRerenderNodeModal(){
   const box = document.querySelector('#cvNodeModal .mbox'); const st = box ? box.scrollTop : 0;
   cvRenderNodeModal();
   const b2 = document.querySelector('#cvNodeModal .mbox'); if(b2) b2.scrollTop = st;
-}
-function cvRenderImgSelect(k, cur){
-  const items = cvInputItems();
-  const ins_ = items.filter(x => (x.dir || 'input') === 'input');
-  const outs_ = items.filter(x => x.dir === 'output');
-  const locs_ = items.filter(x => x.dir === 'local_output');
-  const optFor = x => { const vv = cvImgValOf(x); return `<option value="${esc(vv)}" ${vv === cur ? 'selected' : ''}>${esc(cvImgLabel(x))}</option>`; };
-  const known = cur === '' || items.some(x => cvImgValOf(x) === cur);
-  const curOpt = (!known && cur) ? `<option value="${esc(cur)}" selected>${esc(cvImgShortName(cur))}</option>` : '';
-  const inOpts = ins_.map(optFor).join(''), outOpts = outs_.map(optFor).join(''), locOpts = locs_.map(optFor).join('');
-  return `<select id="cvf_${k}" onchange="cvImgChanged('${k}')"><option value="">— 不选择 —</option>${curOpt}
-    ${inOpts ? `<optgroup label="输入目录 input（${ins_.length}）">${inOpts}</optgroup>` : ''}
-    ${outOpts ? `<optgroup label="输出目录 output（${outs_.length}）">${outOpts}</optgroup>` : ''}
-    ${locOpts ? `<optgroup label="本机 output 目录（${locs_.length}）">${locOpts}</optgroup>` : ''}
-  </select>`;
 }
 function cvImgChanged(k){
   const sel = document.getElementById('cvf_' + k); if(!sel || !cvDraft) return;
@@ -3764,17 +3953,23 @@ function cvRenderNodeModal(){
     } else {
       incHtml = `<div class="cv-hint">没有连接上游：直接用这里选择的${isVid ? '视频' : '图片'}运行；也可以把上游工作流的「输出」拖到节点左侧的「${lb}」输入口，运行时自动用上游结果（不用在这里选）。</div>`;
     }
+    const ctlHtml = isVid
+      ? `<input type="text" id="cvf_${k}" value="${esc(cur)}" placeholder="视频文件名" oninput="cvRenderImgPreview('${k}', this.value)" style="flex:1;min-width:160px">
+         <button type="button" class="ghost" onclick="document.getElementById('cvup_${k}').click()">⬆ 上传</button>
+         <input type="file" id="cvup_${k}" accept="video/*" style="display:none" onchange="cvUploadImg(this,'${k}')">
+         <button type="button" class="ghost" onclick="cvApplyManualOutput('${k}')" title="手动填所连 ComfyUI 的 output 目录里的相对路径">✎ output 文件名</button>`
+      : `<input type="hidden" id="cvf_${k}" value="${esc(cur)}">
+         <button type="button" class="btn sec cv-imgselbtn" onclick="cvOpenPicker('${k}')" title="点这里从左侧滑出图片图库：缩略图可选、可搜索、可切换 input / output / 本机 output，悬停可放大预览">🖼 选择图片 / 换一张</button>
+         <button type="button" class="ghost" onclick="document.getElementById('cvup_${k}').click()">⬆ 上传</button>
+         <input type="file" id="cvup_${k}" accept="image/*" style="display:none" onchange="cvUploadImg(this,'${k}')">
+         <button type="button" class="ghost" onclick="cvApplyManualOutput('${k}')" title="手动填所连 ComfyUI 的 output 目录里的相对路径（如 短剧/首帧_00001_.png）">✎ output 文件名</button>
+         ${cur ? `<button type="button" class="ghost" onclick="cvClearImg('${k}')">清空</button>` : ''}`;
     html += `<div class="cv-sec">
-      <div class="mtitle">${lb} <small>${isVid ? '直接选 / 上传视频，或接上游工作流输出' : '直接选 input · output · 本机 output 目录的图 / 上传，或接上游工作流输出'}</small></div>
+      <div class="mtitle">${lb} <small>${isVid ? '直接选 / 上传视频，或接上游工作流输出' : '点「选择图片」从左侧滑出图库预览选图（input / output / 本机 output），也可上传，或接上游工作流输出'}</small></div>
       <div class="cv-imgpick">
-        <div class="cv-imgprev" id="cvprev_${k}"></div>
+        <div class="cv-imgprev" id="cvprev_${k}" ${isVid ? '' : `onclick="cvOpenPicker('${k}')" style="cursor:pointer" title="点击打开图片选择面板（从左侧滑出，带缩略图预览）"`}></div>
         <div class="cv-imgcol">
-          <div class="cv-imgrow">
-            ${cvRenderImgSelect(k, cur)}
-            <button type="button" class="ghost" onclick="document.getElementById('cvup_${k}').click()">⬆ 上传</button>
-            <input type="file" id="cvup_${k}" accept="${isVid ? 'video/*' : 'image/*'}" style="display:none" onchange="cvUploadImg(this,'${k}')">
-            <button type="button" class="ghost" onclick="cvApplyManualOutput('${k}')" title="手动填所连 ComfyUI 的 output 目录里的相对路径">✎ output 文件名</button>
-          </div>
+          <div class="cv-imgrow">${ctlHtml}</div>
           <div class="cv-imgdim" id="cvdim_${k}"></div>
           ${incHtml}
         </div>
@@ -4087,7 +4282,10 @@ async function cvRunOne(id){
     if(h.status === 'error' || h.error) throw new Error(String(i18nErr(h.error || 'ComfyUI 执行出错')).slice(0, 500));
     const outs = h.outputs || [];
     cvRunResults[id] = outs;
+    n.last_outputs = outs.slice(0, 6).map(o => ({kind: mediaKindOf(o) === 'video' ? 'video' : 'image', name: String(o.name || ''), url: String(o.url || '')}));
     cvSetNodeSt(id, 'done', '✓ 完成 · 输出 ' + outs.length + ' 个');
+    cvRenderStage();   // 输出立刻显示在画布节点上（图片/视频首帧，可放大播放/下载）
+    cvMarkDirty();
     try{
       addHistory({time: new Date().toLocaleString(), cat: 'canvas', group: '工作流画布',
         title: (cvCur.name || '画布') + ' · ' + title, recipe: n.recipe_id,
@@ -5561,11 +5759,11 @@ document.addEventListener('click', e=>{
   if(card && (e.ctrlKey||e.metaKey||e.shiftKey) && !e.target.closest('button, .preview-img')){
     e.preventDefault(); toggleHistSel(card.dataset.id); return;
   }
-  const im = e.target.closest('.preview-img'); if(im && !e.target.closest('.imgdd-item')) openLB(im);
+  const im = e.target.closest('.preview-img'); if(im && !e.target.closest('.imgdd-item') && !e.target.closest('.cv-pick-tile')) openLB(im);
   if(!e.target.closest('.imgdd')) closeImgDDs();
 });
 document.addEventListener('keydown', e=>{
-  if(e.key === 'Escape'){ closeLB(); closeImgDDs(); closePromptSave(); closePromptImagesModal(); hideHover(); clearHistSel(); }
+  if(e.key === 'Escape'){ closeLB(); closeImgDDs(); closePromptSave(); closePromptImagesModal(); hideHover(); clearHistSel(); if(typeof cvClosePicker === 'function') cvClosePicker(); }
   if((e.key === 'Delete' || e.key === 'Backspace') && histSel.size && !e.target.closest('input,textarea,select')){
     e.preventDefault(); delHistSelected();
   }

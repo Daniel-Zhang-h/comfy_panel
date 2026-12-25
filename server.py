@@ -2839,9 +2839,20 @@ def canvas_clean(c):
             val = ov.get(role)
             if isinstance(val, str) and "/" in val:
                 overrides[role] = val.strip()[:260]
+        last_outputs = []
+        for _o in (n.get("last_outputs") or [])[:6]:
+            if not isinstance(_o, dict): continue
+            u = str(_o.get("url") or "").strip()
+            nm = str(_o.get("name") or "")
+            if not u or (not u.startswith("/") and not u.startswith("http")): continue
+            kd = str(_o.get("kind") or "")
+            if kd not in ("image", "video"):
+                kd = "video" if nm.lower().endswith((".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")) else "image"
+            last_outputs.append({"kind": kd, "name": nm[:260], "url": u[:600]})
         nodes.append({"id": nid, "recipe_id": rid, "x": round(x), "y": round(y),
                       "title": str(n.get("title") or "")[:80], "fields": fields,
-                      "disabled": disabled[:40], "extra": extra[:40], "overrides": overrides})
+                      "disabled": disabled[:40], "extra": extra[:40], "overrides": overrides,
+                      "last_outputs": last_outputs})
     edges, eseen, indeg = [], set(), {}
     for e in (c.get("edges") or []):
         if not isinstance(e, dict): continue
