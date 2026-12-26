@@ -88,6 +88,11 @@
     "ultralytics/bbox/yolov8m.pt": {
       "url": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
       "source": "recorded"
+    },
+    "upscale_models/4x-UltraSharp.pth": {
+      "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
+      "source": "download",
+      "at": "2026-12-26 11:11:02"
     }
   }
 }

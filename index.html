@@ -2427,7 +2427,7 @@ async function saveToComfy(){
   const r = await (await fetch('/api/save_workflow',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({filename:name,api:lastAPI,ui:lastUI})})).json();
   if(r.ok){ mywfStale = true; }
-  toast(r.ok?('已保存界面格式到 ComfyUI 工作流目录：'+(r.name||name)+(r.api_path?('（API 版另存 '+r.api_path+'）'):'')+'；可在「我的工作流」查看'):r.error);
+  toast(r.ok?('已保存到'+(r.remote?'远端':'本机')+' ComfyUI 工作流目录：'+(r.name||name)+(r.api_path?('（API 版另存 '+r.api_path+'）'):'')+'；切到「我的工作流」会自动刷新显示'):r.error);
 }
 
 async function runWorkflowRandom(){ return runWorkflow(true, true); }

@@ -2137,11 +2137,12 @@ def list_config_workflows(force=False, include_remote=True):
                 items.append(_wf_entry("local::" + rel, title, rel, "local", obj, fmt,
                                        st.st_size if st else 0, st.st_mtime if st else 0, oi=oi))
     remote_on = False
+    remote_items = []
     if include_remote and not is_local_comfy():
         remote_on = True
         for rel in _remote_userdata_wf_names():
             fn = rel.split("/")[-1]
-            if fn.startswith("__") or rel in local_rels: continue
+            if fn.startswith("__"): continue
             try:
                 obj = comfy_get("/api/userdata/" + urllib.parse.quote("workflows/" + rel, safe=""), 12)
             except Exception:
@@ -2149,7 +2150,12 @@ def list_config_workflows(force=False, include_remote=True):
             fmt = _wf_detect_format(obj)
             if not fmt: continue
             title = os.path.splitext(fn)[0] if "/" not in rel else os.path.splitext(rel)[0].replace("/", " / ")
-            items.append(_wf_entry("remote::" + rel, title, rel, "remote", obj, fmt, 0, 0, oi=oi))
+            remote_items.append(_wf_entry("remote::" + rel, title, rel, "remote", obj, fmt, 0, 0, oi=oi))
+        # 同名文件以远端为准：连远程 ComfyUI 时「保存到工作流目录」写的是远端，
+        # 若本机恰好有同名旧文件，之前会被 local_rels 挡掉，导致保存后看不到新版本。
+        remote_rels = {it["rel"] for it in remote_items}
+        items = [it for it in items if not (it["source"] == "local" and it["rel"] in remote_rels)]
+        items.extend(remote_items)
     items.sort(key=lambda x: (0 if x["source"] == "local" else 1, x["title"].lower()))
     data = {"workflows": items, "dirs": dirs, "errors": errors, "remote": remote_on,
             "scanned_at": time.strftime("%Y-%m-%d %H:%M:%S")}
