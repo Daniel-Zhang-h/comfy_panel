@@ -100,6 +100,225 @@
       "warnings": [],
       "created_at": "2026-12-25 16:18:58",
       "updated_at": "2026-12-25 16:18:58"
+    },
+    {
+      "id": "wf_8839207e",
+      "group": "grp_custom_a8263f2e",
+      "category": "flf2v",
+      "name": "视频加速-首尾帧-14B-4步蒸馏",
+      "workflow": "视频加速-首尾帧-14B-4步蒸馏.json",
+      "speed": "自定义工作流",
+      "note": "从 config 工作流「视频加速-首尾帧-14B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 5 个，缺 1 个，可点「⬇ 下载」补充）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "defaults": {
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": 1,
+        "lora": "1.0",
+        "prompt": "镜头缓慢推进，人物微微转头，发丝与衣袂随清风飘动，电影级运镜，流畅自然的动态",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形",
+        "start_image": "1.png",
+        "end_image": "2.png"
+      },
+      "fields": {
+        "seed": [
+          "wf",
+          "15",
+          "seed"
+        ],
+        "steps": [
+          "wf",
+          "15",
+          "steps"
+        ],
+        "cfg": [
+          "wf",
+          "15",
+          "cfg"
+        ],
+        "denoise": [
+          "wf",
+          "15",
+          "denoise"
+        ],
+        "lora": [
+          "wf",
+          "7",
+          "strength_model"
+        ],
+        "prompt": [
+          "wf",
+          "12",
+          "text"
+        ],
+        "negative": [
+          "wf",
+          "13",
+          "text"
+        ],
+        "start_image": [
+          "wf",
+          "5",
+          "image"
+        ],
+        "end_image": [
+          "wf",
+          "6",
+          "image"
+        ]
+      },
+      "size_presets": [],
+      "is_workflow_recipe": true,
+      "wf_source_id": "local::视频加速-首尾帧-14B-4步蒸馏.json",
+      "wf_source": "local",
+      "wf_rel": "视频加速-首尾帧-14B-4步蒸馏.json",
+      "wf_models": [
+        [
+          "diffusion_models",
+          "首尾帧模型-Wan2.1-14B-Q3.gguf",
+          "扩散主模型"
+        ],
+        [
+          "vae",
+          "VAE-Wan2.1视频.safetensors",
+          "VAE"
+        ],
+        [
+          "text_encoders",
+          "文本编码器-UMT5-XXL-Q4.gguf",
+          "文本编码器"
+        ],
+        [
+          "clip_vision",
+          "clip_vision_h.safetensors",
+          "CLIP Vision"
+        ],
+        [
+          "loras",
+          "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+          "LoRA"
+        ]
+      ],
+      "warnings": [],
+      "created_at": "2026-12-26 12:49:10",
+      "updated_at": "2026-12-26 12:49:10"
+    },
+    {
+      "id": "wf_963cb572",
+      "group": "grp_custom_2155a199",
+      "category": "v2v",
+      "name": "视频后处理-帧插值补帧2倍",
+      "workflow": "视频后处理-帧插值补帧2倍.json",
+      "speed": "自定义工作流",
+      "note": "从 config 工作流「视频后处理-帧插值补帧2倍.json」载入到配置台：工作流里用到的模型已映射到本组（共 1 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "defaults": {},
+      "fields": {},
+      "size_presets": [],
+      "is_workflow_recipe": true,
+      "wf_source_id": "local::视频后处理-帧插值补帧2倍.json",
+      "wf_source": "local",
+      "wf_rel": "视频后处理-帧插值补帧2倍.json",
+      "wf_models": [
+        [
+          "upscale_models",
+          "4x-UltraSharp.pth",
+          "AI 超分放大模型"
+        ]
+      ],
+      "warnings": [],
+      "created_at": "2026-12-26 12:48:06",
+      "updated_at": "2026-12-26 12:49:48"
+    },
+    {
+      "id": "wf_c8c8274e",
+      "group": "grp_custom_4ef2a953",
+      "category": "i2v",
+      "name": "视频加速-5B-4步蒸馏",
+      "workflow": "视频加速-5B-4步蒸馏.json",
+      "speed": "自定义工作流",
+      "note": "从 config 工作流「视频加速-5B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 4 个，缺 1 个，可点「⬇ 下载」补充）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "defaults": {
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": 1,
+        "lora": "1.0",
+        "prompt": "动漫风格，二次元，高质量，镜头缓慢推进，人物微动，发丝与衣袖随风轻摆，光影自然流动",
+        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印",
+        "image": "1.png"
+      },
+      "fields": {
+        "seed": [
+          "wf",
+          "11",
+          "seed"
+        ],
+        "steps": [
+          "wf",
+          "11",
+          "steps"
+        ],
+        "cfg": [
+          "wf",
+          "11",
+          "cfg"
+        ],
+        "denoise": [
+          "wf",
+          "11",
+          "denoise"
+        ],
+        "lora": [
+          "wf",
+          "5",
+          "strength_model"
+        ],
+        "prompt": [
+          "wf",
+          "8",
+          "text"
+        ],
+        "negative": [
+          "wf",
+          "9",
+          "text"
+        ],
+        "image": [
+          "wf",
+          "4",
+          "image"
+        ]
+      },
+      "size_presets": [],
+      "is_workflow_recipe": true,
+      "wf_source_id": "local::视频加速-5B-4步蒸馏.json",
+      "wf_source": "local",
+      "wf_rel": "视频加速-5B-4步蒸馏.json",
+      "wf_models": [
+        [
+          "unet",
+          "图生视频主模型-Wan2.2-5B-Q4.gguf",
+          "扩散主模型"
+        ],
+        [
+          "vae",
+          "VAE-Wan2.2视频.safetensors",
+          "VAE"
+        ],
+        [
+          "text_encoders",
+          "文本编码器-UMT5-XXL-Q4.gguf",
+          "文本编码器"
+        ],
+        [
+          "loras",
+          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+          "LoRA"
+        ]
+      ],
+      "warnings": [],
+      "created_at": "2026-12-26 12:47:00",
+      "updated_at": "2026-12-26 13:02:13"
     }
   ]
 }

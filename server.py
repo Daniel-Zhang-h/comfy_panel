@@ -4488,7 +4488,7 @@ def dl_hf_repo_files(repo, force=False):
     last_err = ""
     for base in ("https://huggingface.co", "https://hf-mirror.com"):
         try:
-            d = dl_http_json(base + "/api/models/" + repo + "?blobs=true", 15)
+            d = dl_http_json(base + "/api/models/" + repo + "?blobs=true", 6)
             files = []
             for s in (d.get("siblings") or []):
                 p = s.get("rfilename") or ""
@@ -4557,21 +4557,89 @@ DL_RECOMMEND_SPECS = [
     # 视频加速 / 补帧（服务器端下载，配「视频加速」系列工作流）
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
      "path": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors", "folder": "loras",
+     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+     "size": 660000000,
      "type": "Wan2.2-5B FastWan 4 步蒸馏加速 LoRA",
      "desc": "配「视频加速-5B-4步蒸馏」工作流：叠加在 Wan2.2-TI2V-5B-Q4 上，steps 4–8、cfg 1.0，8GB 显存下把 2–3 秒视频从十几分钟压到 1–3 分钟（约 630MB）。"},
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
      "path": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "folder": "loras",
+     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+     "size": 738000000,
      "type": "Wan2.1-14B LightX2V 4 步蒸馏加速 LoRA",
      "desc": "配「视频加速-首尾帧-14B-4步蒸馏」工作流：叠加在 Wan2.1-FLF2V-14B-Q3 上，steps 4–8、cfg 1.0；rank64 约 704MB（也可在推荐列表里选 rank32 更小）。"},
+    {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
+     "path": "lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors", "folder": "loras",
+     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
+     "size": 370000000,
+     "type": "Wan2.1-14B LightX2V 4 步蒸馏加速 LoRA（rank32 小体积）",
+     "desc": "14B 首尾帧加速 LoRA 的轻量版，显存/磁盘更省，效果与 rank64 接近。"},
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Comfy-Org/frame_interpolation",
      "path": "rife_v4.26.safetensors", "folder": "frame_interpolation",
+     "url": "https://hf-mirror.com/Comfy-Org/frame_interpolation/resolve/main/rife_v4.26.safetensors",
+     "size": 22000000,
      "type": "RIFE V4.26 帧插值补帧模型",
      "desc": "配「视频后处理-帧插值补帧2倍」工作流：把 16fps 的视频补齐到 32fps，无需多生成帧即可获得流畅动态（约 22MB）。"},
 ]
 
+# 实时查询 HuggingFace 接口失败时，仍用这些内置直链给出可下载地址（离线兜底）
+DL_OFFLINE_FALLBACK_FILES = {
+    "QuantStack/Wan2.2-TI2V-5B-GGUF": ["Wan2.2-TI2V-5B-Q3_K_M.gguf", "Wan2.2-TI2V-5B-Q4_K_M.gguf"],
+    "city96/umt5-xxl-encoder-gguf": ["umt5-xxl-encoder-Q3_K_M.gguf", "umt5-xxl-encoder-Q4_K_M.gguf", "umt5-xxl-encoder-Q5_K_M.gguf"],
+    "city96/Wan2.1-FLF2V-14B-720P-gguf": ["wan2.1-flf2v-14b-720p-Q3_K_S.gguf", "wan2.1-flf2v-14b-720p-Q3_K_M.gguf", "wan2.1-flf2v-14b-720p-Q4_K_M.gguf"],
+    "Comfy-Org/z_image_turbo": ["split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
+                                "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors"],
+}
 
-def dl_recommend():
-    by_repo, out, errors = {}, [], []
+
+def dl_spec_fallback_items(sp):
+    """从 spec 生成不依赖 HuggingFace API 的内置下载地址"""
+    repo = sp["repo"]
+    out = []
+    paths = []
+    if sp.get("url") or sp.get("path"):
+        paths = [sp.get("path")]
+    else:
+        paths = DL_OFFLINE_FALLBACK_FILES.get(repo, [])
+    for p in paths:
+        if not p: continue
+        url = sp.get("url") or ("https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(p))
+        out.append({"path": p, "size": sp.get("size"), "url": url})
+    return out
+
+
+_DL_RECOMMEND_CACHE = {"ts": 0.0, "data": None, "ttl": 300}
+_DL_WARM_LOCK = threading.Lock()
+
+
+def _dl_rec_item(sp, repo, f, offline=False):
+    fn = f["path"].split("/")[-1]
+    return {
+        "id": repo + "@" + f["path"], "group": sp["group"],
+        "type": sp.get("type") or DL_TYPE_LABELS.get(sp["folder"], ""),
+        "repo": repo, "path": f["path"], "filename": fn,
+        "folder": sp["folder"], "folder_label": DL_FOLDER_LABELS.get(sp["folder"], sp["folder"]),
+        "desc": sp.get("desc", ""),
+        "size": f.get("size"), "size_text": dl_human(f.get("size")),
+        "url": f.get("url") or ("https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(f["path"])),
+        "page": "https://huggingface.co/" + repo, "source": "huggingface",
+        "offline": offline,
+    }
+
+
+def _dl_rec_pack(out, errors):
+    return {"ok": True, "items": out,
+            "groups": list(dict.fromkeys(i["group"] for i in out)),
+            "errors": errors[:4], "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+
+
+def dl_recommend_offline():
+    """不联网，直接用内置直链生成完整推荐列表（保证下载页秒开且有地址）"""
+    return _dl_rec_pack([_dl_rec_item(sp, sp["repo"], f, True)
+                         for sp in DL_RECOMMEND_SPECS for f in dl_spec_fallback_items(sp)], [])
+
+
+def _dl_recommend_online():
+    by_repo, out, errors, seen = {}, [], [], set()
     for sp in DL_RECOMMEND_SPECS:
         repo = sp["repo"]
         if repo not in by_repo:
@@ -4580,32 +4648,57 @@ def dl_recommend():
             if err:
                 errors.append(repo + "：" + err)
         files = by_repo[repo]
-        if not files:
-            continue
+        hits = []
         if sp.get("path"):
             hit = [f for f in files if f["path"] == sp["path"]]
-        else:
+            if hit:
+                hits = [{"path": f["path"], "size": f.get("size"),
+                         "url": "https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(f["path"])} for f in hit]
+        elif sp.get("match"):
             try:
                 rx = re.compile(sp["match"], re.I)
             except re.error:
                 rx = None
             hit = [f for f in files if rx and rx.search(f["path"])]
             hit.sort(key=lambda f: (f.get("size") or 0))
-        for f in hit[:6]:
-            fn = f["path"].split("/")[-1]
-            out.append({
-                "id": repo + "@" + f["path"], "group": sp["group"],
-                "type": sp.get("type") or DL_TYPE_LABELS.get(sp["folder"], ""),
-                "repo": repo, "path": f["path"], "filename": fn,
-                "folder": sp["folder"], "folder_label": DL_FOLDER_LABELS.get(sp["folder"], sp["folder"]),
-                "desc": sp.get("desc", ""),
-                "size": f.get("size"), "size_text": dl_human(f.get("size")),
-                "url": "https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(f["path"]),
-                "page": "https://huggingface.co/" + repo, "source": "huggingface",
-            })
-    return {"ok": True, "items": out,
-            "groups": list(dict.fromkeys(i["group"] for i in out)),
-            "errors": errors[:4], "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S")}
+            hits = [{"path": f["path"], "size": f.get("size"),
+                     "url": "https://huggingface.co/" + repo + "/resolve/main/" + urllib.parse.quote(f["path"])} for f in hit[:6]]
+        if not hits:
+            hits = dl_spec_fallback_items(sp)
+        for f in hits:
+            key = sp["group"] + "@" + f["path"]
+            if key in seen: continue
+            seen.add(key)
+            out.append(_dl_rec_item(sp, repo, f, not files))
+    return _dl_rec_pack(out, errors)
+
+
+def dl_recommend(force=False):
+    """先秒回内置直链，后台再慢慢补全体积；网络不通也永远有下载地址"""
+    now = time.time()
+    c = _DL_RECOMMEND_CACHE
+    if not force and c["data"] is not None and now - c["ts"] < c["ttl"]:
+        return c["data"]
+    if not force and any((v.get("files") for v in _HF_REPO_CACHE.values())):
+        try:
+            res = _dl_recommend_online()
+            c.update({"ts": time.time(), "data": res, "ttl": 300})
+            return res
+        except Exception:
+            pass
+    res = dl_recommend_offline()
+    c.update({"ts": now, "data": res, "ttl": 20})
+    if _DL_WARM_LOCK.acquire(False):
+        def _warm():
+            try:
+                r = _dl_recommend_online()
+                c.update({"ts": time.time(), "data": r, "ttl": 300})
+            except Exception:
+                pass
+            finally:
+                _DL_WARM_LOCK.release()
+        threading.Thread(target=_warm, daemon=True).start()
+    return res
 
 
 # ---- 链接解析 ----
@@ -6015,8 +6108,36 @@ def dl_find_model_link(body):
                     url = t["url"]; break
         except Exception:
             pass
+    def _norm(s):
+        return re.sub(r"[^a-z0-9]", "", str(s).lower())
+    target = _norm(name.split("/")[-1])
+    # 仍没命中时：按目录+文件名归一化模糊匹配历史下载记录与内置直链
+    if not url and target:
+        for k, v in links.items():
+            if not k.startswith(folder + "/"): continue
+            if _norm(k.split("/")[-1]) == target and v.get("url"):
+                url = v["url"]; key_hit = k; break
+    if not url and target:
+        for k, v in DL_KNOWN_LINKS.items():
+            if k.startswith(folder + "/") and _norm(k.split("/")[-1]) == target:
+                url = v; key_hit = k; break
+    if not url and target:
+        for sp in DL_RECOMMEND_SPECS:
+            if sp["folder"] != folder: continue
+            for f in dl_spec_fallback_items(sp):
+                if _norm(f["path"].split("/")[-1]) == target:
+                    url = f["url"]; key_hit = folder + "/" + f["path"].split("/")[-1]; break
+            if url: break
+    # 同目录推荐直链，供前端在精确匹配失败时一键选用
+    suggestions = []
+    for sp in DL_RECOMMEND_SPECS:
+        if sp["folder"] != folder: continue
+        for f in dl_spec_fallback_items(sp):
+            fn = f["path"].split("/")[-1]
+            suggestions.append({"filename": fn, "url": f["url"], "type": sp.get("type", ""), "desc": sp.get("desc", "")})
     return {"ok": True, "folder": folder, "name": name, "url": url, "matched_key": key_hit,
             "mapped_source": cand_keys[1:] if len(cand_keys) > 1 else [],
+            "suggestions": suggestions[:8],
             "installed": os.path.isfile(os.path.join(dl_models_root(), folder, name))}
 
 
@@ -6783,7 +6904,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(dl_state(light=bool(qs.get("light")))); return
             if path == "/api/dl/recommend":
                 try:
-                    self.send_json(dl_recommend()); return
+                    self.send_json(dl_recommend(force=qs.get("refresh", [""])[0] == "1")); return
                 except Exception as ex:
                     self.send_json({"error": "获取推荐列表失败：" + str(ex)}, 502); return
             if path == "/api/inputs":

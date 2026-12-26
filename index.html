@@ -5071,12 +5071,20 @@ async function dlDownloadMissing(folder, name){
       if(hint) hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：已填入记录中的下载链接，解析后点「开始下载」即可（保存名会自动按映射改为界面中文名）`;
       await dlParse();
     } else {
-      if(inp){ inp.value = ''; inp.focus(); }
-      if(hint) hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：没有找到记录的下载链接，请把下载链接粘贴到下面再点「解析链接」，保存时会自动用「${esc(name)}」作为文件名`;
-      toast('没有「' + name + '」的下载链接，请粘贴链接解析');
+      const sugs = (r && r.suggestions) || [];
+      if(inp){ inp.value = ''; }
+      if(hint){
+        const btns = sugs.map(s => `<button type="button" class="ghost" style="font-size:11px;padding:3px 8px;margin:3px 4px 0 0" onclick="dlUseSuggestion(${JSON.stringify(s.url).replace(/"/g,'&quot;')})" title="${esc(s.desc || s.filename)}">${esc(s.filename)} · ${esc(s.type || '')}</button>`).join('');
+        hint.innerHTML = `正在补充缺失模型 <b>${esc(name)}</b>（${esc(folder)}）：没有精确匹配的下载链接，${sugs.length ? '可点下方同目录推荐直链一键下载（保存名会自动改为「'+esc(name)+'」）：<div style="margin-top:4px">'+btns+'</div>' : '请把下载链接粘贴到下面再点「解析链接」，保存时会自动用「'+esc(name)+'」作为文件名'}`;
+      }
+      toast(sugs.length ? '已列出同目录推荐下载地址，点选即可下载' : '没有「' + name + '」的下载链接，请粘贴链接解析');
     }
     const card = document.getElementById('dlParseCard'); if(card) card.scrollIntoView({behavior:'smooth', block:'center'});
   }catch(e){ toast('查找下载链接失败：' + e.message); }
+}
+function dlUseSuggestion(url){
+  const inp = document.getElementById('dlUrlInput'); if(inp) inp.value = url;
+  dlParse();
 }
 function dlPickCand(i){
   const list = (dlParsedBase && dlParsedBase.candidates) || (dlParsed && dlParsed.candidates) || [];
@@ -5601,7 +5609,7 @@ function renderDLRec(){
     return;
   }
   const items = dlRec.items || [];
-  box.innerHTML = `<div class="combo-tip" style="margin:0 0 6px">文件体积与可用性实时取自 HuggingFace 接口；点击「下载」会直接开始下载到对应模型目录（可再改目录/文件名）。</div>` +
+  box.innerHTML = `<div class="combo-tip" style="margin:0 0 6px">内置直链立即可用（体积由后台从 HuggingFace 补充）；点击「下载」由服务端直接下载到对应模型目录（可再改目录/文件名）。</div>` +
     groups.map(g => {
       const rows = items.map((it, i) => ({it, i})).filter(x => x.it.group === g).map(({it, i}) => {
         const exists = dlInstalledHas(it.folder, it.filename);
