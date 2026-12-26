@@ -26,15 +26,44 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "Z-Image-Turbo_00008_.png",
-              "url": "/api/view?filename=Z-Image-Turbo_00008_.png&subfolder=&type=output"
+              "name": "Z-Image-Turbo_00009_.png",
+              "url": "/api/view?filename=Z-Image-Turbo_00009_.png&subfolder=&type=output"
             }
           ]
+        },
+        {
+          "id": "nmy3vwnyqen0",
+          "recipe_id": "i2v_wan22_anime",
+          "x": 370,
+          "y": 40,
+          "title": "Wan2.2-5B 动漫图生视频",
+          "fields": {
+            "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。开心的跳起，捧腹大笑",
+            "negative": "realistic, photorealistic, live action, 3D render, CG, 真人，写实，static pose, deformed, bad anatomy, extra limbs, ugly, blurry, lowres",
+            "seed": "898471028164125",
+            "steps": "20",
+            "cfg": "5",
+            "width": "512",
+            "height": "512",
+            "length": "49",
+            "image": "example.png",
+            "lora": "0.8"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
         }
       ],
-      "edges": [],
+      "edges": [
+        {
+          "id": "emy3vxmjq9qc",
+          "from": "nmy2pz5unn0c",
+          "to": "nmy3vwnyqen0"
+        }
+      ],
       "created_at": "2026-12-25 16:14:16",
-      "updated_at": "2026-12-25 16:20:41"
+      "updated_at": "2026-12-26 11:54:05"
     },
     {
       "id": "cv_b829a9d9",
@@ -91,8 +120,8 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "眼睛面部修复_00005_.png",
-              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00005_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+              "name": "眼睛面部修复_00006_.png",
+              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00006_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
             }
           ]
         },
@@ -119,8 +148,8 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "手部修复_00009_.png",
-              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00009_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+              "name": "手部修复_00010_.png",
+              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00010_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
             }
           ]
         }
@@ -138,7 +167,7 @@
         }
       ],
       "created_at": "2026-12-25 16:06:02",
-      "updated_at": "2026-12-26 11:46:50"
+      "updated_at": "2026-12-26 11:48:47"
     }
   ]
 }
