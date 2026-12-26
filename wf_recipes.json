@@ -1,0 +1,105 @@
+{
+  "items": [
+    {
+      "id": "wf_a29fa898",
+      "group": "grp_custom_ed79f5ae",
+      "category": "t2i",
+      "name": "z-image",
+      "workflow": "z-image.json",
+      "speed": "自定义工作流",
+      "note": "从 config 工作流「z-image.json」载入到配置台：工作流里用到的模型已映射到本组（共 3 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "defaults": {
+        "seed": 0,
+        "steps": 8,
+        "cfg": 1,
+        "denoise": 1,
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "width": 720,
+        "height": 1280
+      },
+      "fields": {
+        "seed": [
+          "wf",
+          "7",
+          "seed"
+        ],
+        "steps": [
+          "wf",
+          "7",
+          "steps"
+        ],
+        "cfg": [
+          "wf",
+          "7",
+          "cfg"
+        ],
+        "denoise": [
+          "wf",
+          "7",
+          "denoise"
+        ],
+        "prompt": [
+          "wf",
+          "4",
+          "text"
+        ],
+        "width": [
+          "wf",
+          "8",
+          "width"
+        ],
+        "height": [
+          "wf",
+          "8",
+          "height"
+        ]
+      },
+      "size_presets": [
+        [
+          720,
+          1280,
+          "默认 720×1280"
+        ],
+        [
+          1280,
+          720,
+          "16:9 横图"
+        ],
+        [
+          1024,
+          1024,
+          "1:1 方图"
+        ],
+        [
+          768,
+          1360,
+          "9:16 长图"
+        ]
+      ],
+      "is_workflow_recipe": true,
+      "wf_source_id": "local::z-image.json",
+      "wf_source": "local",
+      "wf_rel": "z-image.json",
+      "wf_models": [
+        [
+          "diffusion_models",
+          "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
+          "扩散主模型"
+        ],
+        [
+          "vae",
+          "VAE-ZImage-FLUX兼容.safetensors",
+          "VAE"
+        ],
+        [
+          "text_encoders",
+          "文本编码器-Qwen3-4B-ZImage专用.safetensors",
+          "文本编码器"
+        ]
+      ],
+      "warnings": [],
+      "created_at": "2026-12-25 16:18:58",
+      "updated_at": "2026-12-25 16:18:58"
+    }
+  ]
+}

@@ -63,8 +63,8 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "ComfyUI_00090_.png",
-              "url": "/api/view?filename=ComfyUI_00090_.png&subfolder=&type=output"
+              "name": "ComfyUI_00092_.png",
+              "url": "/api/view?filename=ComfyUI_00092_.png&subfolder=&type=output"
             }
           ]
         },
@@ -138,7 +138,7 @@
         }
       ],
       "created_at": "2026-12-25 16:06:02",
-      "updated_at": "2026-12-25 16:13:39"
+      "updated_at": "2026-12-26 11:46:50"
     }
   ]
 }

@@ -1,6 +1,33 @@
 {
   "items": [
     {
+      "time": "2026/12/26 11:46:49",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "画布 1 · 夜明 Yoake 动漫画质",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "-1",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1",
+        "workflow": "夜明 Yoake 动漫画质"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00092_.png",
+          "url": "/api/view?filename=ComfyUI_00092_.png&subfolder=&type=output"
+        }
+      ],
+      "prompt_id": "e01c6897-4127-46bf-9a51-4f4518b9dd0d",
+      "id": "h_my3voagc_1xhuz"
+    },
+    {
       "time": "2026/12/23 13:37:31",
       "cat": "t2i",
       "group": "grp_yoake",
