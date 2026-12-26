@@ -93,6 +93,23 @@
       "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
       "source": "download",
       "at": "2026-12-26 11:11:02"
+    },
+    "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": {
+      "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "source": "download",
+      "at": "2026-12-26 13:43:21"
+    },
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": {
+      "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+      "source": "recorded"
+    },
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors": {
+      "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
+      "source": "recorded"
+    },
+    "frame_interpolation/rife_v4.26.safetensors": {
+      "url": "https://hf-mirror.com/Comfy-Org/frame_interpolation/resolve/main/rife_v4.26.safetensors",
+      "source": "recorded"
     }
   }
 }

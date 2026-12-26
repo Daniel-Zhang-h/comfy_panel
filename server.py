@@ -4298,18 +4298,68 @@ def dl_human(n):
     return "—"
 
 
+_DL_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_DL_DIRECT_OPENER_NOSSL = None
+
+
 def dl_open(req, timeout=20):
-    """打开远程请求：证书校验失败时退化为不校验（仅用于下载模型）"""
+    """打开远程请求：先绕过环境变量代理直连（避免失效 HTTP_PROXY 报 Tunnel 502），
+    直连失败且环境配了代理时再回退走代理；证书校验失败时退化为不校验。"""
+    global _DL_DIRECT_OPENER_NOSSL
+    last = None
+    need_nossl = False
+    for opener in (_DL_DIRECT_OPENER,):
+        try:
+            return opener.open(req, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except Exception as ex:
+            last = ex
+            s = str(ex).upper()
+            if "CERTIFICATE" in s or "SSL" in s:
+                need_nossl = True
+    if need_nossl:
+        import ssl
+        if _DL_DIRECT_OPENER_NOSSL is None:
+            _DL_DIRECT_OPENER_NOSSL = urllib.request.build_opener(
+                urllib.request.ProxyHandler({}),
+                urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+        try:
+            return _DL_DIRECT_OPENER_NOSSL.open(req, timeout=timeout)
+        except urllib.error.HTTPError:
+            raise
+        except Exception as ex:
+            last = ex
     try:
-        return urllib.request.urlopen(req, timeout=timeout)
+        return urllib.request.urlopen(req, timeout=min(timeout, 15))
     except urllib.error.HTTPError:
         raise
-    except Exception as ex:
-        s = str(ex).upper()
-        if "CERTIFICATE" in s or "SSL" in s:
-            import ssl
-            return urllib.request.urlopen(req, timeout=timeout, context=ssl._create_unverified_context())
-        raise
+    except Exception:
+        raise last
+
+
+def dl_mirror_alternatives(url):
+    """HuggingFace / hf-mirror 互备，某一镜像不通时自动切换"""
+    if "://hf-mirror.com/" in url:
+        return [url.replace("://hf-mirror.com/", "://huggingface.co/")]
+    if "://huggingface.co/" in url:
+        return [url.replace("://huggingface.co/", "://hf-mirror.com/")]
+    return []
+
+
+def dl_open_for_download(req, url, timeout=40):
+    """依次尝试当前链接与备用镜像，返回 (resp, 实际使用的 url)"""
+    last = None
+    for u in [url] + dl_mirror_alternatives(url):
+        r = urllib.request.Request(u, headers=dict(req.headers), method=req.get_method())
+        try:
+            return dl_open(r, timeout), u
+        except urllib.error.HTTPError as ex:
+            if ex.code in (416,): raise
+            last = ex
+        except Exception as ex:
+            last = ex
+    raise last
 
 
 def dl_http_json(url, timeout=15):
@@ -5082,7 +5132,11 @@ def dl_run_task(tid):
     try:
         req = urllib.request.Request(url, headers=headers)
         try:
-            resp = dl_open(req, 40)
+            resp, used_url = dl_open_for_download(req, url, 40)
+            if used_url != url:
+                with DL_LOCK:
+                    t["url"] = used_url
+                url = used_url
         except urllib.error.HTTPError as ex:
             if have > 0 and ex.code in (416,):
                 # 已经下完的 .part

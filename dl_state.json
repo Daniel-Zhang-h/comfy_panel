@@ -1,6 +1,29 @@
 {
   "tasks": [
     {
+      "id": "dl_83ecc8f685",
+      "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "filename": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "folder": "loras",
+      "rel": "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "dest": "C:\\soft\\ComfyUI-aki-v3\\ComfyUI\\models\\loras\\Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "size": 0,
+      "downloaded": 0,
+      "status": "error",
+      "speed": 0,
+      "error": "<urlopen error Tunnel connection failed: 502 Bad Gateway>",
+      "source": "huggingface",
+      "type": "LoRA 微调模型",
+      "why": "文件名/路径匹配 LoRA / 蒸馏加速 LoRA",
+      "overwrite": false,
+      "created_at": 1798263801.049241,
+      "updated_at": 1798263887.591214,
+      "finished_at": 0,
+      "size_text": "—",
+      "downloaded_text": "—",
+      "pct": 0
+    },
+    {
       "id": "dl_fe5c3a4b7a",
       "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
       "filename": "4x-UltraSharp.pth",

@@ -138,6 +138,8 @@ comfy_panel/
 
 推荐列表内置了这些模型的真实直链（`DL_RECOMMEND_SPECS.url` / `DL_OFFLINE_FALLBACK_FILES`）：即使服务器访问 HuggingFace API 超时，下载页也会**秒开并显示下载地址**，体积由后台线程慢慢补齐；缺模型点「⬇ 下载」时 `/api/dl/find_model` 会按目录+文件名（含大小写/符号归一化）自动命中内置直链，未精确命中时列出同目录推荐直链一键选用。若部署后下载页仍显示「暂时取不到推荐列表」，通常是旧 `server.py` 进程仍占着 8189 端口，需先彻底结束旧进程再重启面板。
 
+下载器 `dl_open()` 默认**绕过环境变量 HTTP_PROXY/HTTPS_PROXY 直连**，避免失效代理导致 `<urlopen error Tunnel connection failed: 502 Bad Gateway>`；直连失败才回退走代理，证书异常自动不校验重试；`dl_open_for_download()` 在 `hf-mirror.com` 与 `huggingface.co` 之间自动切换镜像并把实际可用的 URL 回写到任务记录。
+
 ### 常见问题速查
 
 | 现象 | 原因 / 处理 |
