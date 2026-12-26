@@ -35,7 +35,7 @@ CLIENT_ID = str(uuid.uuid4())
 
 MODEL_DIRS = ["checkpoints", "loras", "unet", "diffusion_models", "text_encoders",
               "vae", "clip_vision", "controlnet", "ipadapter", "ultralytics", "style_models",
-              "upscale_models"]
+              "upscale_models", "frame_interpolation"]
 
 # ---------------------------------------------------------------------------
 # 节点 widget 顺序（与 ComfyUI 前端 widgets_values 一一对应）
@@ -2321,6 +2321,7 @@ _LOADER_MODEL_INPUTS = {
     "StyleModelLoader": [("style_model_name", "style_models", "Style Model")],
     "UltralyticsDetectorProvider": [("model_name", "ultralytics", "检测模型")],
     "UpscaleModelLoader": [("model_name", "upscale_models", "AI 超分放大模型")],
+    "FrameInterpolationModelLoader": [("model_name", "frame_interpolation", "帧插值 / 补帧模型")],
 }
 _GENERIC_MODEL_INPUTS = {
     "ckpt_name": ("checkpoints", "底模 Checkpoint"),
@@ -4259,12 +4260,14 @@ DL_DIRS = [
     ("embeddings", "Embedding / Textual Inversion"),
     ("style_models", "风格模型"),
     ("ultralytics", "检测模型（bbox / 人脸 / 身体）"),
+    ("frame_interpolation", "帧插值 / 补帧模型（RIFE / FILM）"),
 ]
 DL_FOLDER_KEYS = [k for k, _ in DL_DIRS]
 DL_FOLDER_LABELS = dict(DL_DIRS)
 
 # 模型类型识别标签
 DL_TYPE_LABELS = {
+    "frame_interpolation": "帧插值 / 补帧模型（RIFE / FILM）",
     "checkpoints": "底模 Checkpoint（单文件全模型）",
     "diffusion_models": "扩散主模型（UNet / DiT）",
     "unet": "UNet 主模型（GGUF）",
@@ -4435,8 +4438,10 @@ def dl_guess_type(filename, url="", meta_type="", repo=""):
         return "clip_vision", DL_TYPE_LABELS["clip_vision"], "文件名/路径包含 CLIP Vision"
     if any(k in name for k in ("umt5", "t5xxl", "t5-xxl", "t5xl", "clip_l", "clip_g", "qwen3", "qwen_3", "qwen2", "qwen_2", "text_encoder", "text-encoder", "llava")) or "text_encoders/" in u:
         return "text_encoders", DL_TYPE_LABELS["text_encoders"], "文件名/路径匹配文本编码器关键字"
-    if "lora" in name or "/loras/" in u or "loras/" in rp:
-        return "loras", DL_TYPE_LABELS["loras"], "文件名/路径包含 LoRA"
+    if any(k in name for k in ("rife", "film_net", "filmnet", "frame_interp")) or "frame_interpolation/" in u or "frame-interpolation" in rp:
+        return "frame_interpolation", DL_TYPE_LABELS["frame_interpolation"], "文件名/路径匹配帧插值补帧模型"
+    if any(k in name for k in ("lora", "lightning", "lightx2v", "distill")) or "/loras/" in u or "loras/" in rp:
+        return "loras", DL_TYPE_LABELS["loras"], "文件名/路径匹配 LoRA / 蒸馏加速 LoRA"
     if "ip-adapter" in name or "ipadapter" in name or "ip_adapter" in name or "ip-adapter" in u or "ipadapter" in rp:
         return "ipadapter", DL_TYPE_LABELS["ipadapter"], "文件名/路径包含 IPAdapter"
     if "controlnet" in name or name.startswith("control_") or "controlnet" in u or "controlnet" in rp:
@@ -4549,6 +4554,19 @@ DL_RECOMMEND_SPECS = [
      "path": "4x-UltraSharp.pth", "folder": "upscale_models",
      "type": "4x-UltraSharp 放大模型（4×）",
      "desc": "「图片放大 2 倍」工作流（放大 / 超分）用的 AI 超分模型：4 倍超分后缩回 2 倍，1024×720 → 2048×1440，约 67MB。"},
+    # 视频加速 / 补帧（服务器端下载，配「视频加速」系列工作流）
+    {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
+     "path": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors", "folder": "loras",
+     "type": "Wan2.2-5B FastWan 4 步蒸馏加速 LoRA",
+     "desc": "配「视频加速-5B-4步蒸馏」工作流：叠加在 Wan2.2-TI2V-5B-Q4 上，steps 4–8、cfg 1.0，8GB 显存下把 2–3 秒视频从十几分钟压到 1–3 分钟（约 630MB）。"},
+    {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
+     "path": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "folder": "loras",
+     "type": "Wan2.1-14B LightX2V 4 步蒸馏加速 LoRA",
+     "desc": "配「视频加速-首尾帧-14B-4步蒸馏」工作流：叠加在 Wan2.1-FLF2V-14B-Q3 上，steps 4–8、cfg 1.0；rank64 约 704MB（也可在推荐列表里选 rank32 更小）。"},
+    {"group": "视频加速与补帧（服务器端下载）", "repo": "Comfy-Org/frame_interpolation",
+     "path": "rife_v4.26.safetensors", "folder": "frame_interpolation",
+     "type": "RIFE V4.26 帧插值补帧模型",
+     "desc": "配「视频后处理-帧插值补帧2倍」工作流：把 16fps 的视频补齐到 32fps，无需多生成帧即可获得流畅动态（约 22MB）。"},
 ]
 
 
@@ -5857,6 +5875,10 @@ DL_KNOWN_LINKS = {
     "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
     "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
     "upscale_models/4x-UltraSharp.pth": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
+    "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
+    "frame_interpolation/rife_v4.26.safetensors": "https://hf-mirror.com/Comfy-Org/frame_interpolation/resolve/main/rife_v4.26.safetensors",
 }
 
 

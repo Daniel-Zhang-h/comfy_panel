@@ -124,6 +124,18 @@ comfy_panel/
 4. 改完必做：Python/JS 语法检查（命令见开发规范 §5.1）→ 重启本地 8189 → 用接口或页面验证。
 5. 发布：更新 `comfy_panel_update.zip`；需要长期部署时提交 git 并用 `deploy.sh` 或覆盖 zip。
 
+### 视频加速与补帧（8GB 显存适用）
+
+`wf_templates/` 自带三份可直接从「我的工作流」载入或运行的界面格式工作流，所有节点均为 ComfyUI 原生节点（无需安装自定义组件）：
+
+| 工作流 | 作用 | 缺模型时在管理端下载 |
+| --- | --- | --- |
+| `视频加速-5B-4步蒸馏.json` | Wan2.2-TI2V-5B-Q4 + FastWan rank128 LoRA + EasyCache，steps 4–8 / cfg 1，25 帧 | 「模型下载 → 视频加速与补帧」→ `Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors` → `loras` |
+| `视频加速-首尾帧-14B-4步蒸馏.json` | Wan2.1-FLF2V-14B-Q3 + LightX2V rank64 LoRA + EasyCache，steps 4–8 / cfg 1 | 同上分组 → `lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors` → `loras` |
+| `视频后处理-帧插值补帧2倍.json` | RIFE 2× 补帧 + 4x-UltraSharp 2× 超分（提升流畅度与清晰度） | 同上分组 → `rife_v4.26.safetensors` → `frame_interpolation` |
+
+在服务器上部署的面板点「⬇ 下载」时，下载任务由服务器进程直接拉取到服务器 ComfyUI 的 `models/` 目录，无需本地下载再上传；下载完成后重启 ComfyUI 让模型列表生效。
+
 ### 常见问题速查
 
 | 现象 | 原因 / 处理 |
