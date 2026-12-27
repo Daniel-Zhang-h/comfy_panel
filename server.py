@@ -4,7 +4,7 @@ ComfyUI 配置台 · 本地服务
 只读本机模型目录 + 工作流模板，生成 API 工作流并提交到 127.0.0.1:8188 执行。
 启动：python server.py  （默认端口 8189）
 """
-import os, sys, json, base64, urllib.request, urllib.error, urllib.parse, uuid, time, mimetypes, shutil, random, hashlib
+import os, sys, json, copy, base64, urllib.request, urllib.error, urllib.parse, uuid, time, mimetypes, shutil, random, hashlib
 import socket, struct, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -3457,7 +3457,204 @@ def api_to_ui_wf(api, recipe_id=None):
             "last_link_id": link_id, "nodes": out_nodes, "links": links, "groups": [],
             "config": {}, "extra": {}, "version": 0.4}
 
+# ---------------------------------------------------------------------------
+# 长视频动作分镜：把 2 秒极速图生视频按「末帧接下一段首帧」串成 10s / 15s
+# 单段显存恒定，段间共享模型加载，最后帧序列一次补帧放大并编码成一条视频
+# ---------------------------------------------------------------------------
+LONG_VIDEO_ACTIONS = {
+    "下蹲拔剑": {
+        5: [
+            "快速深蹲下蹲，双膝大幅弯曲，身体明显下沉，右手猛地探向腰间剑柄",
+            "蹲身握紧剑柄，用力猛抽长剑出鞘，剑锋划出寒光，身体随势起身",
+            "挺身高举长剑，剑尖直指前方，白纱与长发剧烈扬起",
+            "横剑大力挥斩，身体随剑转身，剑光划出大幅圆弧",
+            "收剑斜垂于身侧，抬眸定格，衣袂回落",
+        ],
+        8: [
+            "快速弯腰探手，右手猛地抓向腰间剑柄",
+            "双膝大幅弯曲深蹲，身体明显下沉，重心压低",
+            "蹲身五指扣紧剑柄，肩背发力蓄势",
+            "猛地拔剑出鞘，剑锋带出明亮寒光，身体向上弹起",
+            "挺直起身，持剑高举过头，长发白纱向上飞起",
+            "横剑向前大力挥斩，剑光划出宽大弧线",
+            "借势转身再挥一剑，剑气掀动衣袂长发",
+            "收剑斜垂身侧，抬眸定格，衣袂缓缓落定",
+        ],
+        12: [
+            "快速探手，右手抓向腰间剑柄",
+            "双膝弯曲，明显下蹲，身体压低",
+            "深蹲到底，五指扣紧剑柄",
+            "肩背发力，猛地抽剑出鞘",
+            "剑锋出鞘划出寒光，身体向上直起",
+            "挺身高举长剑，剑尖指向上方",
+            "双臂用力横剑挥斩，划出大幅圆弧",
+            "借势侧身回转，剑锋划出第二道弧光",
+            "反手斜劈，剑光掠过身前",
+            "转身收剑，剑尖斜垂",
+            "抬眸向前，衣袂缓缓回落",
+            "持剑定格，眼神凌厉",
+        ],
+    },
+    "通用动作": {
+        5: [
+            "快速抬眸，肩背舒展，向前迈出一步",
+            "身体大幅侧转，抬手挥袖，衣袂翻飞",
+            "向前跨步并转身，长发随惯性扬起",
+            "抬手定格于胸前，目光转向远方",
+            "放下手臂，神态沉静，衣袂落定",
+        ],
+        8: [
+            "快速抬眸，肩背舒展，向前迈出一步",
+            "身体重心大幅侧移，右手抬起",
+            "左肩有力回转，目光移向侧前方",
+            "向前跨出半步，薄纱长裙铺展",
+            "抬手过肩划出大弧线，衣袖翻飞",
+            "借势侧身回转，长发扬起",
+            "手腕收势，动作渐缓",
+            "定格远望，衣袂落定",
+        ],
+        12: [
+            "快速抬眸，向前迈步",
+            "身体侧转，右手抬起",
+            "手臂划出弧线，衣袖翻飞",
+            "向前跨步，长发扬起",
+            "侧身回转，目光转向前方",
+            "抬手过肩，大幅挥袖",
+            "重心下沉，旋身半圈",
+            "起身展臂，薄纱铺展",
+            "收手于胸前，定格凝视",
+            "手腕轻转，衣袂飘落",
+            "缓缓抬眸，神态沉静",
+            "定格远望，光影流动",
+        ],
+    },
+}
+
+def generate_long_video_workflow(fields):
+    fields = fields or {}
+    try:
+        dur = int(float(fields.get("duration") or 10))
+    except Exception:
+        dur = 10
+    if dur not in (10, 15):
+        dur = 10
+    pace = str(fields.get("pace") or "紧凑").strip()
+    if pace not in ("紧凑", "标准"):
+        pace = "紧凑"
+    if pace == "紧凑":
+        nseg, frames = (8, 9) if dur == 10 else (12, 9)
+    else:
+        nseg, frames = (5, 13) if dur == 10 else (8, 13)
+    last_idx = frames - 1
+    action = str(fields.get("action") or "下蹲拔剑").strip() or "下蹲拔剑"
+    base_prompt = str(fields.get("prompt") or "").strip() or (
+        "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节")
+    negative = str(fields.get("negative") or "").strip() or (
+        "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁")
+    image = str(fields.get("image") or "1.png").strip() or "1.png"
+    try:
+        steps = max(1, min(20, int(float(fields.get("steps") or 4))))
+        cfg = float(fields.get("cfg") or 1)
+        seed = int(float(fields.get("seed") or -1))
+    except Exception:
+        steps, cfg, seed = 4, 1.0, -1
+
+    # 复用 2 秒极速工作流的模型加载链路（名称随用户工作流/覆盖自动保持一致）
+    base = generate_workflow("wf_c8c8274e", fields)
+    if base.get("error"):
+        return base
+    tpl_api = base["api"]
+    by_type = {}
+    for _nid, _e in tpl_api.items():
+        by_type.setdefault(_e["class_type"], []).append((_nid, _e))
+    def _pick(ct, fallback_id):
+        lst = by_type.get(ct) or []
+        for nid, e in lst:
+            if nid == fallback_id:
+                return copy.deepcopy(e)
+        return copy.deepcopy(lst[0][1]) if lst else None
+    shared = {
+        "1": _pick("UnetLoaderGGUF", "1"),
+        "2": _pick("CLIPLoaderGGUF", "2"),
+        "3": _pick("VAELoader", "3"),
+        "4": _pick("LoadImage", "4"),
+        "5": _pick("LoraLoaderModelOnly", "5"),
+        "7": _pick("ModelSamplingSD3", "7"),
+        "9": _pick("CLIPTextEncode", "9"),
+        "16": _pick("FrameInterpolationModelLoader", "16"),
+    }
+    api = {k: v for k, v in shared.items() if v}
+    if "4" in api:
+        api["4"]["inputs"]["image"] = image
+    if "9" in api:
+        api["9"]["inputs"]["text"] = negative
+    if "16" in api:
+        api["16"]["inputs"]["model_name"] = "rife_v4.26.safetensors"
+
+    # 分镜文本：自定义（用 | 或换行分隔）优先，否则用动作预设
+    custom = str(fields.get("segments") or "").strip()
+    if custom:
+        parts = [p.strip() for p in custom.replace("\n", "|").split("|") if p.strip()]
+        seg_actions = [(parts[i % len(parts)] if i < len(parts) else parts[-1]) for i in range(nseg)]
+    else:
+        preset = LONG_VIDEO_ACTIONS.get(action) or LONG_VIDEO_ACTIONS["下蹲拔剑"]
+        seg_actions = list(preset.get(nseg) or preset.get(8) or preset[5])
+        if len(seg_actions) < nseg:
+            seg_actions = [seg_actions[i % len(seg_actions)] for i in range(nseg)]
+
+    prev_start = "4"
+    acc = None
+    for i in range(nseg):
+        b = 100 + i * 10
+        api[str(b)] = {"class_type": "CLIPTextEncode",
+                       "inputs": {"clip": ["2", 0], "text": seg_actions[i] + "；" + base_prompt}}
+        api[str(b + 1)] = {"class_type": "Wan22ImageToVideoLatent",
+                           "inputs": {"vae": ["3", 0], "start_image": [prev_start, 0],
+                                      "width": 512, "height": 512, "length": frames, "batch_size": 1}}
+        if seed < 0:
+            if i == 0:
+                _base_seed = random.randint(0, 2**63 - 1)
+            sd = (_base_seed + i * 101) % (2**63 - 1)
+        else:
+            sd = (seed + i * 101) % (2**63 - 1)
+        api[str(b + 2)] = {"class_type": "KSampler",
+                           "inputs": {"model": ["7", 0], "positive": [str(b), 0], "negative": ["9", 0],
+                                      "latent_image": [str(b + 1), 0], "seed": sd, "steps": steps,
+                                      "cfg": cfg, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}}
+        api[str(b + 3)] = {"class_type": "VAEDecode",
+                           "inputs": {"samples": [str(b + 2), 0], "vae": ["3", 0]}}
+        if i < nseg - 1:
+            api[str(b + 4)] = {"class_type": "ImageFromBatch",
+                               "inputs": {"image": [str(b + 3), 0], "batch_index": last_idx, "length": 1}}
+            prev_start = str(b + 4)
+            take_id = str(b + 5)
+            api[take_id] = {"class_type": "ImageFromBatch",
+                            "inputs": {"image": [str(b + 3), 0], "batch_index": 1, "length": last_idx}}
+        else:
+            take_id = str(b + 3)
+        if acc is None:
+            acc = take_id
+        else:
+            api[str(b + 6)] = {"class_type": "ImageBatch",
+                               "inputs": {"image1": [acc, 0], "image2": [take_id, 0]}}
+            acc = str(b + 6)
+
+    total_frames = frames + (nseg - 1) * last_idx
+    expected_out = 4 * total_frames - 3
+    fps = round(expected_out / float(dur), 3)
+    api["900"] = {"class_type": "FrameInterpolate",
+                  "inputs": {"interp_model": ["16", 0], "images": [acc, 0], "multiplier": 4}}
+    api["901"] = {"class_type": "ImageScaleBy",
+                  "inputs": {"image": ["900", 0], "upscale_method": "lanczos", "scale_by": 2.0}}
+    api["902"] = {"class_type": "CreateVideo", "inputs": {"images": ["901", 0], "fps": fps}}
+    api["903"] = {"class_type": "SaveVideo",
+                  "inputs": {"video": ["902", 0], "filename_prefix": "视频/长视频动作",
+                             "format": "auto", "codec": "auto"}}
+    return {"api": api, "warnings": [], "duration": dur, "segments": nseg, "fps": fps}
+
 def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
+    if recipe_id == "long_video_action":
+        return generate_long_video_workflow(fields)
     _wf_rec = _wf_find_recipe(recipe_id)
     if _wf_rec:
         return generate_wf_workflow(_wf_rec, fields, disabled, extra, overrides)

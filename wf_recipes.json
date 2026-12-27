@@ -332,6 +332,115 @@
       "warnings": [],
       "created_at": "2026-12-26 12:47:00",
       "updated_at": "2026-12-27 11:37:13"
+    },
+    {
+      "id": "long_video_action",
+      "group": "grp_custom_4ef2a953",
+      "category": "i2v",
+      "name": "长视频 · 分段动作（10s/15s）",
+      "workflow": "长视频-10秒分段动作-下蹲拔剑.json",
+      "speed": "分段续接",
+      "note": "每段用上一段末帧接续。pace=紧凑（10秒8段/15秒12段，每段9帧，动作更快）或标准（10秒5段/15秒8段，每段13帧）；action=下蹲拔剑/通用动作；segments 用 | 自定义每段动作。起帧图必须全身且带剑，否则无法呈现下蹲拔剑。",
+      "defaults": {
+        "duration": "10",
+        "action": "下蹲拔剑",
+        "segments": "",
+        "seed": "-1",
+        "steps": "4",
+        "cfg": "1",
+        "denoise": "1",
+        "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
+        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+        "image": "1.png",
+        "pace": "紧凑"
+      },
+      "fields": {
+        "duration": [
+          "wf",
+          "0",
+          "text"
+        ],
+        "action": [
+          "wf",
+          "0",
+          "text"
+        ],
+        "segments": [
+          "wf",
+          "0",
+          "text"
+        ],
+        "seed": [
+          "wf",
+          "11",
+          "seed"
+        ],
+        "steps": [
+          "wf",
+          "11",
+          "steps"
+        ],
+        "cfg": [
+          "wf",
+          "11",
+          "cfg"
+        ],
+        "prompt": [
+          "wf",
+          "8",
+          "text"
+        ],
+        "negative": [
+          "wf",
+          "9",
+          "text"
+        ],
+        "image": [
+          "wf",
+          "4",
+          "image"
+        ],
+        "pace": [
+          "wf",
+          "0",
+          "text"
+        ]
+      },
+      "size_presets": [],
+      "is_workflow_recipe": true,
+      "wf_source_id": "local::长视频-10秒分段动作-下蹲拔剑.json",
+      "wf_source": "local",
+      "wf_rel": "长视频-10秒分段动作-下蹲拔剑.json",
+      "wf_models": [
+        [
+          "unet",
+          "图生视频主模型-Wan2.2-5B-Q4.gguf",
+          "扩散主模型"
+        ],
+        [
+          "vae",
+          "VAE-Wan2.2视频.safetensors",
+          "VAE"
+        ],
+        [
+          "text_encoders",
+          "文本编码器-UMT5-XXL-Q4.gguf",
+          "文本编码器"
+        ],
+        [
+          "loras",
+          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+          "LoRA"
+        ],
+        [
+          "frame_interpolation",
+          "rife_v4.26.safetensors",
+          "RIFE 补帧模型"
+        ]
+      ],
+      "warnings": [],
+      "created_at": "2026-12-26 12:47:00",
+      "updated_at": "2026-12-27 11:37:13"
     }
   ]
 }

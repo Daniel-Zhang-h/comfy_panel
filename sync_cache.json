@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://127.0.0.1:8188",
-  "synced_at": "2026-12-27 11:36:57",
+  "synced_at": "2026-12-27 13:32:13",
   "models": {
     "checkpoints": [
       {
@@ -56,7 +56,7 @@
       {
         "name": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
         "dir": "loras",
-        "size": "395.3 MB",
+        "size": "630.3 MB",
         "preview": null
       },
       {
@@ -225,6 +225,7 @@
     "图片优化-身体修复-FaceDetailer.json",
     "图片工具-调整尺寸.json",
     "图片放大-2倍超分-4x-UltraSharp.json",
+    "图片生成视频-4步极速2秒.json",
     "图生图-动漫转真人-ZImage.json",
     "图生图-双向转换合并版-ZImage.json",
     "图生图-真人转动漫-ZImage.json",
@@ -244,6 +245,8 @@
     "视频加速-5B-4步蒸馏.json",
     "视频加速-首尾帧-14B-4步蒸馏.json",
     "视频后处理-帧插值补帧2倍.json",
+    "长视频-10秒分段动作-下蹲拔剑.json",
+    "长视频-15秒分段动作-下蹲拔剑.json",
     "面板-双向转换ZImage.json",
     "面板-古风写实 · 9：16 竖图.json",
     "面板-夜明 Yoake 动漫画质.json"
