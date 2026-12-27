@@ -1,6 +1,29 @@
 {
   "tasks": [
     {
+      "id": "dl_b46050ac0a",
+      "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "filename": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "folder": "loras",
+      "rel": "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "dest": "C:\\soft\\ComfyUI-aki-v3\\ComfyUI\\models\\loras\\Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+      "size": 414451454,
+      "downloaded": 414451454,
+      "status": "done",
+      "speed": 0,
+      "error": "",
+      "source": "huggingface",
+      "type": "LoRA 微调模型",
+      "why": "文件名/路径匹配 LoRA / 蒸馏加速 LoRA",
+      "overwrite": false,
+      "created_at": 1798341320.2376673,
+      "updated_at": 1798341467.3259995,
+      "finished_at": 1798341467.3259804,
+      "size_text": "395.25 MB",
+      "downloaded_text": "395.25 MB",
+      "pct": 100
+    },
+    {
       "id": "dl_1c34c69b68",
       "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
       "filename": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",

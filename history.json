@@ -1,6 +1,60 @@
 {
   "items": [
     {
+      "time": "2026/12/27 12:53:16",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "图片生成视频 · 图片生成视频 · 4步生成 + 4×补帧 + 2×放大",
+      "recipe": "wf_c8c8274e",
+      "fields": {
+        "seed": "-1",
+        "steps": "4",
+        "cfg": "1",
+        "denoise": "1",
+        "lora": "1.0",
+        "prompt": "古风仙侠写实风格，清冷绝美的东方女子微微抬眸，长发与白色薄纱长裙随风缓缓飘动，云雾在身侧轻柔流动，镜头缓慢向前推进并轻微环绕，逆光勾勒发丝与轮廓，晨雾与光斑自然流动，电影级运镜，流畅自然的动态，超高细节",
+        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+        "image": "1.png",
+        "workflow": "图片生成视频 · 4步生成 + 4×补帧 + 2×放大"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "极速2秒高清_00003_.mp4",
+          "url": "/file/output/%E8%A7%86%E9%A2%91/%E6%9E%81%E9%80%9F2%E7%A7%92%E9%AB%98%E6%B8%85_00003_.mp4"
+        }
+      ],
+      "prompt_id": "f8c0750c-7ff4-45bb-8b8a-e985a93c2752",
+      "id": "h_my5dhlqc_c2mcb"
+    },
+    {
+      "time": "2026/12/27 11:25:24",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "图片生成视频 · 图片生成视频 · 5B 4步蒸馏",
+      "recipe": "wf_c8c8274e",
+      "fields": {
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "1",
+        "lora": "1.0",
+        "prompt": "古风仙侠写实风格，清冷绝美的东方女子微微抬眸，长发与白色薄纱长裙随风缓缓飘动，云雾在身侧轻柔流动，镜头缓慢向前推进并轻微环绕，逆光勾勒发丝与轮廓，晨雾与光斑自然流动，电影级运镜，流畅自然的动态，超高细节",
+        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+        "image": "1.png",
+        "workflow": "图片生成视频 · 5B 4步蒸馏"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "加速-5B-4步_00001_.mp4",
+          "url": "/api/view?filename=%E5%8A%A0%E9%80%9F-5B-4%E6%AD%A5_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "ecab53ce-0387-470f-afce-3397f166c09b",
+      "id": "h_my5aclmy_7tavf"
+    },
+    {
       "time": "2026/12/25 16:20:18",
       "cat": "canvas",
       "group": "工作流画布",
@@ -4189,6 +4243,1409 @@
           "kind": "image",
           "name": "ComfyUI_00052_.png",
           "url": "/file/output/ComfyUI_00052_.png"
+        }
+      ],
+      "prompt_id": "",
+      "recovered": true
+    },
+    {
+      "time": "2026/12/27 12:28:05",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2220195077,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00186_.png",
+          "url": "/file/output/ComfyUI_00186_.png"
+        }
+      ],
+      "prompt_id": "3c887493-a9d4-4c20-93e8-b99e26583ee7",
+      "id": "h_my5cl7qc_p2rdo"
+    },
+    {
+      "time": "2026/12/27 12:27:21",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3111498420,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00185_.png",
+          "url": "/file/output/ComfyUI_00185_.png"
+        }
+      ],
+      "prompt_id": "cdb3bd50-007b-4b38-ac94-da10e4d8cf26",
+      "id": "h_my5ck9wc_jowik"
+    },
+    {
+      "time": "2026/12/27 12:26:35",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 579757311,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00184_.png",
+          "url": "/file/output/ComfyUI_00184_.png"
+        }
+      ],
+      "prompt_id": "7d183e86-e068-43a0-b25a-728a1d14d98e",
+      "id": "h_my5cja56_sqlgh"
+    },
+    {
+      "time": "2026/12/27 12:24:10",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2817260440,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00183_.png",
+          "url": "/file/output/ComfyUI_00183_.png"
+        }
+      ],
+      "prompt_id": "7c577764-e98e-483a-b2eb-2e6ec3f05fc2",
+      "id": "h_my5cg675_tf8uc"
+    },
+    {
+      "time": "2026/12/27 12:21:39",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2749849478,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00182_.png",
+          "url": "/file/output/ComfyUI_00182_.png"
+        }
+      ],
+      "prompt_id": "52550530-cdd7-43a8-a78f-ea984a9d5f13",
+      "id": "h_my5ccxsu_93v4e"
+    },
+    {
+      "time": "2026/12/27 12:21:18",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3191420129,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00181_.png",
+          "url": "/file/output/ComfyUI_00181_.png"
+        }
+      ],
+      "prompt_id": "3dbbb880-1a56-400b-89b1-c2182cedd9f9",
+      "id": "h_my5cchhc_ryul9"
+    },
+    {
+      "time": "2026/12/27 12:20:55",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1538764038,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00180_.png",
+          "url": "/file/output/ComfyUI_00180_.png"
+        }
+      ],
+      "prompt_id": "0656cec9-e773-4e8b-9d22-31e77ba330c5",
+      "id": "h_my5cc03y_a4wfc"
+    },
+    {
+      "time": "2026/12/27 12:20:22",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1696029229,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00179_.png",
+          "url": "/file/output/ComfyUI_00179_.png"
+        }
+      ],
+      "prompt_id": "d62f69ae-46e8-4e3d-9abd-9811e53e73c9",
+      "id": "h_my5cbanm_j14bg"
+    },
+    {
+      "time": "2026/12/27 12:19:44",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3263066942,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00178_.png",
+          "url": "/file/output/ComfyUI_00178_.png"
+        }
+      ],
+      "prompt_id": "4b16b73b-a989-4883-86f5-977713efa657",
+      "id": "h_my5cagz6_11ty5"
+    },
+    {
+      "time": "2026/12/27 12:15:41",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": "A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features,Medium shot",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00177_.png",
+          "url": "/file/output/ComfyUI_00177_.png"
+        }
+      ],
+      "prompt_id": "56de0827-cfe7-4a3c-ac10-09f2cc47f346",
+      "id": "h_my5c59ss_k97sq"
+    },
+    {
+      "time": "2026/12/27 12:12:31",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1518743772,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00176_.png",
+          "url": "/file/output/ComfyUI_00176_.png"
+        }
+      ],
+      "prompt_id": "b83684fa-7423-4ec6-98ea-6be3f4ec2e61",
+      "id": "h_my5c173m_bmvwr"
+    },
+    {
+      "time": "2026/12/27 12:11:58",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3977951607,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00175_.png",
+          "url": "/file/output/ComfyUI_00175_.png"
+        }
+      ],
+      "prompt_id": "acfc7cc2-50aa-4713-a98a-7d23d176fddd",
+      "id": "h_my5c0hmw_skx2l"
+    },
+    {
+      "time": "2026/12/27 12:11:28",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 235353268,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00174_.png",
+          "url": "/file/output/ComfyUI_00174_.png"
+        }
+      ],
+      "prompt_id": "2e96739c-def2-4d64-96be-9c847c6af3a3",
+      "id": "h_my5bzuhh_3gjft"
+    },
+    {
+      "time": "2026/12/27 12:10:52",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "fields": {
+        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 538139369,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00173_.png",
+          "url": "/file/output/ComfyUI_00173_.png"
+        }
+      ],
+      "prompt_id": "0c67956f-2f5f-4f30-8b10-cf8a6065ef24",
+      "id": "h_my5bz2ic_7aqpm"
+    },
+    {
+      "time": "2026/12/27 12:10:00",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "",
+      "fields": {
+        "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 451058712,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00172_.png",
+          "url": "/file/output/ComfyUI_00172_.png"
+        }
+      ],
+      "prompt_id": "aa77d241-3de7-40cf-b1b2-565b45e4f23b",
+      "id": "h_my5bxyhb_2ycso"
+    },
+    {
+      "time": "2026/12/27 12:07:55",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3613519070,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00171_.png",
+          "url": "/file/output/ComfyUI_00171_.png"
+        }
+      ],
+      "prompt_id": "668a37d1-67f1-46ea-9f1f-e6eb6251b09d",
+      "id": "h_my5bv9pk_q1xcz"
+    },
+    {
+      "time": "2026/12/27 12:07:35",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1111206783,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00170_.png",
+          "url": "/file/output/ComfyUI_00170_.png"
+        }
+      ],
+      "prompt_id": "f9a8c901-d826-417e-b64e-dc642fe967cb",
+      "id": "h_my5buuvt_8ixxy"
+    },
+    {
+      "time": "2026/12/27 12:07:17",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1232846750,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00169_.png",
+          "url": "/file/output/ComfyUI_00169_.png"
+        }
+      ],
+      "prompt_id": "1c8298cc-ab27-4c4e-adde-735ddb2f88da",
+      "id": "h_my5bugri_zbd9p"
+    },
+    {
+      "time": "2026/12/27 12:06:59",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2252564072,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00168_.png",
+          "url": "/file/output/ComfyUI_00168_.png"
+        }
+      ],
+      "prompt_id": "fdbe42f0-54a1-4c21-b4f7-a798319e803b",
+      "id": "h_my5bu2v9_r6fhs"
+    },
+    {
+      "time": "2026/12/27 12:05:43",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00167_.png",
+          "url": "/file/output/ComfyUI_00167_.png"
+        }
+      ],
+      "prompt_id": "4d1b2ea0-5c6b-49e7-9bfa-3b0e2b74cb97",
+      "id": "h_my5bsg3r_wxu7y"
+    },
+    {
+      "time": "2026/12/27 11:59:20",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "a2e9a6b3-54c4-4cb5-b76c-9f9a869fe319",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00166_.png",
+          "url": "/file/output/ComfyUI_00166_.png"
+        }
+      ],
+      "prompt_id": "7238e1dd-fc81-4bf9-b5c0-136facc74b4e",
+      "id": "h_my5bk8c4_5zwds"
+    },
+    {
+      "time": "2026/12/27 11:58:23",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "a2e9a6b3-54c4-4cb5-b76c-9f9a869fe319",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00165_.png",
+          "url": "/file/output/ComfyUI_00165_.png"
+        }
+      ],
+      "prompt_id": "7cd92a61-37ee-4bb1-8973-c9745175b158",
+      "id": "h_my5bj0bn_3gj8e"
+    },
+    {
+      "time": "2026/12/27 11:58:15",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "a2e9a6b3-54c4-4cb5-b76c-9f9a869fe319",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00165_.png",
+          "url": "/file/output/ComfyUI_00165_.png"
+        }
+      ],
+      "prompt_id": "fe418ac9-6fcd-488e-b9a8-f38447ac1f95",
+      "id": "h_my5biunj_67aw5"
+    },
+    {
+      "time": "2026/12/27 11:57:43",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "a2e9a6b3-54c4-4cb5-b76c-9f9a869fe319",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00165_.png",
+          "url": "/file/output/ComfyUI_00165_.png"
+        }
+      ],
+      "prompt_id": "7fb1af78-3599-4ec4-bf5c-9b75c2d154f9",
+      "id": "h_my5bi5o6_u2gd3"
+    },
+    {
+      "time": "2026/12/27 11:57:01",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 678993216,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00164_.png",
+          "url": "/file/output/ComfyUI_00164_.png"
+        }
+      ],
+      "prompt_id": "fbfc56ed-bcad-4f45-a84a-341359ac7db8",
+      "id": "h_my5bh9q0_0kxn2"
+    },
+    {
+      "time": "2026/12/27 11:56:27",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 996595377,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00163_.png",
+          "url": "/file/output/ComfyUI_00163_.png"
+        }
+      ],
+      "prompt_id": "d2a74425-a975-4ed3-9da1-4d12ba476dc9",
+      "id": "h_my5bgj4i_jp23k"
+    },
+    {
+      "time": "2026/12/27 11:55:49",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2208374882,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00162_.png",
+          "url": "/file/output/ComfyUI_00162_.png"
+        }
+      ],
+      "prompt_id": "e44ccc4e-9062-498e-a1e2-11717baebc03",
+      "id": "h_my5bfq27_60t8s"
+    },
+    {
+      "time": "2026/12/27 11:55:12",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3188319265,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00161_.png",
+          "url": "/file/output/ComfyUI_00161_.png"
+        }
+      ],
+      "prompt_id": "ad386214-9168-4714-a812-116adf874e86",
+      "id": "h_my5bexep_mp6da"
+    },
+    {
+      "time": "2026/12/27 11:54:13",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1162140212,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00160_.png",
+          "url": "/file/output/ComfyUI_00160_.png"
+        }
+      ],
+      "prompt_id": "ba711166-19aa-4061-88e8-0e975070edc1",
+      "id": "h_my5bdnuw_9dqlx"
+    },
+    {
+      "time": "2026/12/27 11:50:26",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2326940537,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00159_.png",
+          "url": "/file/output/ComfyUI_00159_.png"
+        }
+      ],
+      "prompt_id": "5c41a294-e3d3-4065-95af-9695c8b5e8e5",
+      "id": "h_my5b8sqi_l4adg"
+    },
+    {
+      "time": "2026/12/27 11:49:43",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3064589547,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00158_.png",
+          "url": "/file/output/ComfyUI_00158_.png"
+        }
+      ],
+      "prompt_id": "8eb8c54d-2d97-476c-99ac-a1c19fd8dda7",
+      "id": "h_my5b7vjm_gl7eq"
+    },
+    {
+      "time": "2026/12/27 11:49:04",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 2107201439,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00157_.png",
+          "url": "/file/output/ComfyUI_00157_.png"
+        }
+      ],
+      "prompt_id": "e1e1504e-f31f-4f41-8d6e-afb186658c40",
+      "id": "h_my5b711m_hn0my"
+    },
+    {
+      "time": "2026/12/27 11:48:23",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3174422928,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00156_.png",
+          "url": "/file/output/ComfyUI_00156_.png"
+        }
+      ],
+      "prompt_id": "98517d01-d96e-47a1-b78e-53f75ce87714",
+      "id": "h_my5b65tv_wcci6"
+    },
+    {
+      "time": "2026/12/27 11:46:17",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "fields": {
+        "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3381782272,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00155_.png",
+          "url": "/file/output/ComfyUI_00155_.png"
+        }
+      ],
+      "prompt_id": "9f3f1d25-6240-4a1b-bef7-ef15997bf44a",
+      "id": "h_my5b3g7s_m8v8u"
+    },
+    {
+      "time": "2026/12/27 11:43:21",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "25b112c2-9248-4556-825e-73c811e12f3d",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3076788214,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00154_.png",
+          "url": "/file/output/ComfyUI_00154_.png"
+        }
+      ],
+      "prompt_id": "f347544e-6a4c-4a10-a676-0cc4183d65b6",
+      "id": "h_my5azotu_13j79"
+    },
+    {
+      "time": "2026/12/27 11:40:32",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "a698c070-71ee-4feb-aa82-319b6724b2d9",
+      "fields": {
+        "prompt": "Realistic style of ancient fairy tales, a cool and beautiful oriental woman, wearing an elegant white tulle dress, standing on the top of a fairy mountain shrouded in clouds, her long hair blowing in the wind, her eyebrows delicate, three-dimensional facial features, delicate and transparent skin texture, backlighting outlines her hair and contours, morning mist, movie-level light and shadow, professional portrait photography, 85mm lens, shallow depth of field, ultra-high details",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1171015275,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00153_.png",
+          "url": "/file/output/ComfyUI_00153_.png"
+        }
+      ],
+      "prompt_id": "7f4013bd-89c6-464f-8119-1d42c95ee5f9",
+      "id": "h_my5aw2hx_i2udb"
+    },
+    {
+      "time": "2026/12/21 16:56:43",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "promptId": "2055644d-7aa7-4a80-9810-77efe7601bfe",
+      "fields": {
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "seed": 3019692965,
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00137_.png",
+          "url": "/file/output/ComfyUI_00137_.png"
+        }
+      ],
+      "prompt_id": "036c7dad-18db-4d79-9df1-ca0384daf74b",
+      "id": "h_mxx1jk4u_a7hhi",
+      "title": "夜明 Yoake + 细节控 LoRA"
+    },
+    {
+      "time": "2026/12/21 16:56:13",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "promptId": "2055644d-7aa7-4a80-9810-77efe7601bfe",
+      "fields": {
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "seed": 3280523487,
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00136_.png",
+          "url": "/file/output/ComfyUI_00136_.png"
+        }
+      ],
+      "prompt_id": "8e63b2dd-cd3d-4272-8677-491a6da63b55",
+      "id": "h_mxx1ix54_5xrfo",
+      "title": "夜明 Yoake + 细节控 LoRA"
+    },
+    {
+      "time": "2026/12/21 16:55:47",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "promptId": "2055644d-7aa7-4a80-9810-77efe7601bfe",
+      "fields": {
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "seed": 3658264717,
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00135_.png",
+          "url": "/file/output/ComfyUI_00135_.png"
+        }
+      ],
+      "prompt_id": "9a44c0ce-ab04-4ab8-afda-8f5e2a2cfebb",
+      "id": "h_mxx1iday_n8d6o",
+      "title": "夜明 Yoake + 细节控 LoRA"
+    },
+    {
+      "time": "2026/12/21 16:55:23",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "promptId": "2055644d-7aa7-4a80-9810-77efe7601bfe",
+      "fields": {
+        "prompt": "1girl,shopping cart,stuffed,sweets,wing hair accessory,stuffed lollipop,searching,thighs,food,blue eyes,holding,holding a plush toy,white thighs,holding_lollipop,solo,blue hair,food,bell,holding ears,holding candy,in the audience,\nhair dress,cat collar,sleeve accessories,cat_ears,stuffed,blusher,bow,vortex lollipop,necktie,shoes,loose socks,long hair,cat tail,tail,hair between eyes,hairpin,:3,jingling bell,blue footwear,closed mouth,blue dress,smile,tiff,leiddy bear,blue bow,sneakers,haimtheme,accessories,heater,hood,box,pastel colors,sitting,cat hood,ruffled dress,double parted bangs,2024,2023,(quasarcake:0.7),best quality,excellent,news,new,2024,very beautiful,interesting,influential image,official art,movie perspective,ultra high definition,8k resolution,sharp focus,delicate details,high-end texture,double exposure,intense shooting,sharp focus,emotion,innovative masterpiece,delicate details,gentle and generous,fashion photography style,(visual impact:1.2),official art,movie perspective,backlit,ethereal atmosphere,delicate details,magical atmosphere,concept art,high detail,absurd art,32k ultra high definition,sharp focus,best quality,outstanding,golden hour,unconventional supreme masterpiece,exquisite details,gentle and elegant,high-end texture,fashion photography,magazine cover style,dynamic_angle,dynamic pose,magazine cover,dynamic_angle,dynamic pose,perspective,semi-transparent,gloss,steam rotation,iridescent texture,appropriate body proportions,(thigh thickness:1),amazing,textured skin,soft,expressive,art,good composition,ultimate aesthetics,(Mei Shan Zhen:0.8),(artist: quasarcake:0.7),(wlop:0.6),(honjou raita, lack, rella, wanke:0.5),excellent,best quality,good quality,new",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3528160022,
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00134_.png",
+          "url": "/file/output/ComfyUI_00134_.png"
+        }
+      ],
+      "prompt_id": "79b6ffe4-631d-4438-b6d4-5836edba8ad8",
+      "id": "h_mxx1hus8_a86id"
+    },
+    {
+      "time": "2026/12/21 16:51:01",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 4020284970,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00133_.png",
+          "url": "/file/output/ComfyUI_00133_.png"
+        }
+      ],
+      "prompt_id": "547a9c76-7f6c-40a4-a6f2-586ffa9b7031",
+      "id": "h_mxx1c892_o2aej"
+    },
+    {
+      "time": "2026/12/21 16:50:43",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 1726606559,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00132_.png",
+          "url": "/file/output/ComfyUI_00132_.png"
+        }
+      ],
+      "prompt_id": "b92e034c-9500-41ea-b613-415e87f8e773",
+      "id": "h_mxx1bujv_toilx"
+    },
+    {
+      "time": "2026/12/21 16:50:29",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 915221050,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00131_.png",
+          "url": "/file/output/ComfyUI_00131_.png"
+        }
+      ],
+      "prompt_id": "8518f701-27cc-47ee-9c66-17224b299f76",
+      "id": "h_mxx1bjy2_fq648"
+    },
+    {
+      "time": "2026/12/21 16:50:08",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 4291717714,
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00130_.png",
+          "url": "/file/output/ComfyUI_00130_.png"
+        }
+      ],
+      "prompt_id": "88c35d73-f9f2-43a4-b1ad-658519bd8a20",
+      "id": "h_mxx1b3y2_34f5u"
+    },
+    {
+      "time": "2026/12/21 16:43:36",
+      "cat": "i2i",
+      "group": "grp_zimage",
+      "recipe": "i2i_real2anime",
+      "fields": {
+        "prompt": "masterpiece, best quality, anime style, Japanese anime illustration, cel shading, clean lineart, vibrant colors, 1girl, beautiful Chinese girl, detailed eyes",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.82",
+        "width": "768",
+        "height": "1360",
+        "image": "test_input_real.png"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00129_.png",
+          "url": "/file/output/ComfyUI_00129_.png"
+        }
+      ],
+      "prompt_id": "71b1248b-050e-47eb-bb72-b3c14599d7a3",
+      "id": "h_mxx12oui_h1o5c",
+      "title": "夜明 Yoake + 细节控 LoRA"
+    },
+    {
+      "time": "2026/12/21 16:40:52",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A whimsical and enchanting illustration features a young girl adorned with cat ears, exuding an aura of playful charm. Her attire is a delicate ensemble of pastel hues, consisting of a light blue dress with intricate lace detailing and matching accessories. The scene is embellished with various floating objects such as donuts, pencils, and a cup of coffee, creating a dreamlike atmosphere. Surrounding her are fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. A small monitor in the background displays a close-up of her face, enhancing the magical quality of the composition. The word \"cute\" is subtly integrated into the design, suggesting that this artwork may have been created upon request. The entire image is bathed in soft, gentle colors, evoking a sense of serenity and delight. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00128_.png",
+          "url": "/file/output/ComfyUI_00128_.png"
+        }
+      ],
+      "prompt_id": "e9e7bc97-ceeb-4dae-a486-2d997646f25d",
+      "id": "h_mxx0z6rr_mblkt"
+    },
+    {
+      "time": "2026/12/21 16:39:16",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "0",
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00127_.png",
+          "url": "/file/output/ComfyUI_00127_.png"
+        }
+      ],
+      "prompt_id": "99b316ab-a07d-4ad1-a089-0d3cb61621ea",
+      "id": "h_mxx0x4bm_x6yxe"
+    },
+    {
+      "time": "2026/12/21 16:35:48",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00126_.png",
+          "url": "/file/output/ComfyUI_00126_.png"
+        }
+      ],
+      "prompt_id": "ff17dbcc-6d76-4daf-b077-692e40036752",
+      "id": "h_mxx0soa8_a7sn2"
+    },
+    {
+      "time": "2026/12/21 16:35:22",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "1024",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00126_.png",
+          "url": "/file/output/ComfyUI_00126_.png"
+        }
+      ],
+      "prompt_id": "d339fb5d-a3a8-43c4-8636-62eecd10c0e9",
+      "id": "h_mxx0s3sr_zywqq"
+    },
+    {
+      "time": "2026/12/21 16:32:01",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "fields": {
+        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+        "seed": "0",
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "Z-Image-Turbo_00027_.png",
+          "url": "/file/output/Z-Image-Turbo_00027_.png"
+        }
+      ],
+      "prompt_id": "1107de5a-0163-4a57-b850-42515c1fb933",
+      "id": "h_mxx0nsm0_buvt6"
+    },
+    {
+      "time": "2026/12/21 16:30:34",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "576",
+        "height": "576",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00125_.png",
+          "url": "/file/output/ComfyUI_00125_.png"
+        }
+      ],
+      "prompt_id": "0188dadb-e979-42e2-989d-7b51d0f26fca",
+      "id": "h_mxx0lxe0_zug9i"
+    },
+    {
+      "time": "2026/12/21 16:29:45",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": "375663394552223",
+        "steps": "20",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "lora": "1"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00124_.png",
+          "url": "/file/output/ComfyUI_00124_.png"
+        }
+      ],
+      "prompt_id": "f48d4288-be39-47de-b95b-910597e48d15",
+      "id": "h_mxx0kvmp_tfvkt"
+    },
+    {
+      "time": "2026/12/21 16:12:51",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "fields": {
+        "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+        "seed": "0",
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "Z-Image-Turbo_00026_.png",
+          "url": "/file/output/Z-Image-Turbo_00026_.png"
+        }
+      ],
+      "prompt_id": "f67c2137-e8ac-45c1-a02a-2f9aa59195bc",
+      "id": "h_mxwzz5oy_dqd1e"
+    },
+    {
+      "time": "2026/12/21 15:17:29",
+      "cat": "i2i",
+      "group": "grp_sd15",
+      "recipe": "i2i_from_sd15_quick",
+      "fields": {
+        "prompt": "a beautiful Asian woman with long dark hair, white hanfu, soft natural lighting, detailed face, photorealistic",
+        "negative": "(worst quality, low quality:1.4), bad anatomy, bad hands, extra fingers, blurry",
+        "seed": "823079843649773",
+        "steps": "25",
+        "cfg": "8",
+        "width": "1024",
+        "height": "1536",
+        "image": "test_input_real.png",
+        "denoise": "0.65"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00108_.png",
+          "url": "/file/output/ComfyUI_00108_.png"
+        }
+      ],
+      "prompt_id": "b3ec48bf-17ef-45d1-803e-234c5d9532cd",
+      "id": "h_mxwyd25y_a10hv"
+    },
+    {
+      "id": "r_b702a018ea43",
+      "time": "2026-12-21 16:56",
+      "cat": "t2i",
+      "group": "grp_yoake",
+      "recipe": "yoake_anime",
+      "fields": {
+        "prompt": "1girl,shopping cart,stuffed,sweets,wing hair accessory,stuffed lollipop,searching,thighs,food,blue eyes,holding,holding a plush toy,white thighs,holding_lollipop,solo,blue hair,food,bell,holding ears,holding candy,in the audience,\nhair dress,cat collar,sleeve accessories,cat_ears,stuffed,blusher,bow,vortex lollipop,necktie,shoes,loose socks,long hair,cat tail,tail,hair between eyes,hairpin,:3,jingling bell,blue footwear,closed mouth,blue dress,smile,tiff,leiddy bear,blue bow,sneakers,haimtheme,accessories,heater,hood,box,pastel colors,sitting,cat hood,ruffled dress,double parted bangs,2024,2023,(quasarcake:0.7),best quality,excellent,news,new,2024,very beautiful,interesting,influential image,official art,movie perspective,ultra high definition,8k resolution,sharp focus,delicate details,high-end texture,double exposure,intense shooting,sharp focus,emotion,innovative masterpiece,delicate details,gentle and generous,fashion photography style,(visual impact:1.2),official art,movie perspective,backlit,ethereal atmosphere,delicate details,magical atmosphere,concept art,high detail,absurd art,32k ultra high definition,sharp focus,best quality,outstanding,golden hour,unconventional supreme masterpiece,exquisite details,gentle and elegant,high-end texture,fashion photography,magazine cover style,dynamic_angle,dynamic pose,magazine cover,dynamic_angle,dynamic pose,perspective,semi-transparent,gloss,steam rotation,iridescent texture,appropriate body proportions,(thigh thickness:1),amazing,textured skin,soft,expressive,art,good composition,ultimate aesthetics,(Mei Shan Zhen:0.8),(artist: quasarcake:0.7),(wlop:0.6),(honjou raita, lack, rella, wanke:0.5),excellent,best quality,good quality,new",
+        "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+        "seed": 3019692965,
+        "steps": 20,
+        "cfg": 8,
+        "width": 1024,
+        "height": 576
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "ComfyUI_00137_.png",
+          "url": "/file/output/ComfyUI_00137_.png"
         }
       ],
       "prompt_id": "",

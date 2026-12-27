@@ -3960,6 +3960,45 @@ def upload_image_to_remote(name, data):
     with urllib.request.urlopen(req, timeout=30) as r:
         r.read()
 
+
+def prepare_video_inputs(api):
+    """画布上游输出的视频引用（如 '视频/xxx.mp4 [output]'）LoadVideo 无法直接读取：
+    提交前自动把 output 里的视频转存到 input 目录，替换成纯文件名。
+    （LoadImage 支持 [output] 注解，但 LoadVideo 只认 input 目录里的文件。）"""
+    for e in (api or {}).values():
+        if not (isinstance(e, dict) and e.get("class_type") == "LoadVideo"):
+            continue
+        ins = e.get("inputs") or {}
+        val = ins.get("file")
+        if not isinstance(val, str) or not val.strip():
+            continue
+        s = val.strip()
+        raw = s[:-9] if s.endswith(" [output]") else s
+        raw = raw.replace("\\", "/").lstrip("/")
+        base = os.path.basename(raw)
+        sub = "/".join(raw.split("/")[:-1])
+        if not base.lower().endswith((".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")):
+            continue
+        # 已经是 input 目录的纯文件名（不带 [output] 且无子目录）：不处理
+        if raw == base and not s.endswith(" [output]"):
+            continue
+        try:
+            if is_local_comfy():
+                src = safe_join(OUTPUT_DIR, raw)
+                if src and os.path.isfile(src):
+                    dst = os.path.join(INPUT_DIR, base)
+                    if os.path.abspath(src) != os.path.abspath(dst):
+                        shutil.copy2(src, dst)
+                ins["file"] = base
+            else:
+                q = urllib.parse.urlencode({"filename": base, "subfolder": sub, "type": "output"})
+                with urllib.request.urlopen(COMFY + "/api/view?" + q, timeout=30) as r:
+                    data = r.read()
+                upload_image_to_remote(base, data)
+                ins["file"] = base
+        except Exception as ex:
+            print("[prepare_video_inputs] 视频转存失败:", s, ex)
+
 # ---------------------------------------------------------------------------
 # 自定义模型组：页面配置保存为模型组，可改名（内置组改名存别名）、删除（仅自定义）
 # ---------------------------------------------------------------------------
@@ -7046,8 +7085,18 @@ class Handler(BaseHTTPRequestHandler):
                         in_running = any(pid in x for x in q.get("queue_running", []) if isinstance(x, list))
                     except Exception:
                         pass
+                    job_err = None
+                    if st.get("status_str") == "error":
+                        _parts = []
+                        for _m in (st.get("messages") or []):
+                            if isinstance(_m, list) and len(_m) >= 2 and _m[0] in ("execution_error", "execution_interrupted"):
+                                _d = _m[1] if isinstance(_m[1], dict) else {}
+                                _nt = str(_d.get("node_type") or _d.get("node_id") or "")
+                                _ex = str(_d.get("exception_message") or _d.get("exception_type") or _m[0])
+                                _parts.append(("节点 " + _nt + "：" if _nt else "") + _ex[:400])
+                        job_err = "；".join(_parts) if _parts else (st.get("message") or "ComfyUI 执行出错")
                     self.send_json({"done": bool(entry), "status": st.get("status_str"),
-                                    "error": st.get("message") if st.get("status_str") == "error" else None,
+                                    "error": job_err,
                                     "outputs": outputs,
                                     "in_queue": bool(in_pending or in_running),
                                     "progress": progress_of(pid, in_pending, in_running)})
@@ -7476,6 +7525,7 @@ class Handler(BaseHTTPRequestHandler):
                                 val = random.randint(0, 2**32 - 1)
                                 e["inputs"][sk] = val
                                 actual_seeds[str(nid)] = val
+                    prepare_video_inputs(api)
                     r = comfy_post("/prompt", {"prompt": api, "client_id": CLIENT_ID}, 30)
                     pid = r.get("prompt_id")
                     if pid:

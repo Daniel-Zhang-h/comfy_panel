@@ -168,83 +168,9 @@
         "Node name for S&R": "FrameInterpolate"
       },
       "widgets_values": [
-        2
+        4
       ],
-      "title": "2× 补帧（16fps→32fps）"
-    },
-    {
-      "id": 5,
-      "type": "UpscaleModelLoader",
-      "pos": [
-        640,
-        280
-      ],
-      "size": [
-        240,
-        100
-      ],
-      "flags": {},
-      "order": 5,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "UPSCALE_MODEL",
-          "type": "UPSCALE_MODEL",
-          "links": [
-            5
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "UpscaleModelLoader"
-      },
-      "widgets_values": [
-        "4x-UltraSharp.pth"
-      ]
-    },
-    {
-      "id": 6,
-      "type": "ImageUpscaleWithModel",
-      "pos": [
-        920,
-        60
-      ],
-      "size": [
-        240,
-        100
-      ],
-      "flags": {},
-      "order": 6,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "upscale_model",
-          "type": "UPSCALE_MODEL",
-          "link": 5
-        },
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 4
-        }
-      ],
-      "outputs": [
-        {
-          "name": "图像",
-          "type": "IMAGE",
-          "links": [
-            6
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ImageUpscaleWithModel"
-      },
-      "widgets_values": [],
-      "title": "4× 超分"
+      "title": "4× 补帧（13帧→49帧）"
     },
     {
       "id": 7,
@@ -264,7 +190,7 @@
         {
           "name": "image",
           "type": "IMAGE",
-          "link": 6
+          "link": 4
         }
       ],
       "outputs": [
@@ -272,7 +198,7 @@
           "name": "图像",
           "type": "IMAGE",
           "links": [
-            7
+            6
           ],
           "slot_index": 0
         }
@@ -282,9 +208,9 @@
       },
       "widgets_values": [
         "lanczos",
-        0.5
+        2.0
       ],
-      "title": "缩回 2× 分辨率"
+      "title": "2× 放大 512→1024（GPU 秒级）"
     },
     {
       "id": 8,
@@ -304,7 +230,7 @@
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 7
+          "link": 6
         }
       ],
       "outputs": [
@@ -321,9 +247,9 @@
         "Node name for S&R": "CreateVideo"
       },
       "widgets_values": [
-        32
+        24
       ],
-      "title": "32fps 输出"
+      "title": "24fps 输出（49帧≈2.04秒）"
     },
     {
       "id": 9,
@@ -351,7 +277,7 @@
         "Node name for S&R": "SaveVideo"
       },
       "widgets_values": [
-        "视频/补帧超分2倍",
+        "视频/补帧放大2倍",
         "auto",
         "auto"
       ]
@@ -376,7 +302,7 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "【视频后处理 · 2× 补帧 + 2× 超分】\n用途：把低帧率低分辨率的加速生成结果变流畅、变清晰（比直接高帧率高分辨率生成快很多）。\n缺模型：点「模型下载」→「视频加速与补帧」下载 RIFE V4.26（约 22MB）到 frame_interpolation，重启 ComfyUI。\n4x-UltraSharp 已装，无需再下载。\nCreateVideo 默认 32fps（按输入 16fps × 2 补帧），若原视频不是 16fps 请自行修改该 fps 数值。"
+        "【视频后处理 · 极速 4× 补帧 + 2× 放大】\n已移除 CPU 4x-UltraSharp 逐帧 4× 超分（那是之前耗时半小时的元凶）。\n现在 RIFE V4.26(GPU) 4× 补帧 + lanczos 2× 放大，全程约几十秒。\n输入 13 帧 → 49 帧 @24fps ≈ 2.04 秒，512×512 → 1024×1024。\n如需 AI 超分画质，可单独另跑「图片放大-2倍超分」工作流。"
       ],
       "title": "使用说明"
     }
@@ -410,28 +336,12 @@
       4,
       4,
       0,
-      6,
-      1,
-      "IMAGE"
-    ],
-    [
-      5,
-      5,
-      0,
-      6,
-      0,
-      "UPSCALE_MODEL"
-    ],
-    [
-      6,
-      6,
-      0,
       7,
       0,
       "IMAGE"
     ],
     [
-      7,
+      6,
       7,
       0,
       8,

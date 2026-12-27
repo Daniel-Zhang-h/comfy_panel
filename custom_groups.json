@@ -124,59 +124,6 @@
       "updated_at": "2026-12-26 12:49:48"
     },
     {
-      "id": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "categories": [
-        "i2v"
-      ],
-      "name": "我的工作流 · 视频加速-5B-4步蒸馏",
-      "tag": "自定义工作流",
-      "accent": "purple",
-      "desc": "从 config 工作流「视频加速-5B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 4 个，缺 1 个，可点「⬇ 下载」补充）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
-      "models": [
-        [
-          "unet",
-          "图生视频主模型-Wan2.2-5B-Q4.gguf",
-          "扩散主模型",
-          ""
-        ],
-        [
-          "vae",
-          "VAE-Wan2.2视频.safetensors",
-          "VAE",
-          ""
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器",
-          ""
-        ],
-        [
-          "loras",
-          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-          "LoRA",
-          "工作流「视频加速-5B-4步蒸馏」用到的模型；点「⬇ 下载」补充（有记录链接会自动填入，没有则粘贴下载链接）"
-        ]
-      ],
-      "optional": [],
-      "recipes": [
-        "wf_c8c8274e"
-      ],
-      "custom": true,
-      "workflow_group": true,
-      "wf_source_id": "local::视频加速-5B-4步蒸馏.json",
-      "snapshot": {
-        "recipe": "wf_c8c8274e",
-        "overrides": {},
-        "disabled": [],
-        "removed": [],
-        "extra": []
-      },
-      "created_at": "2026-12-26 12:47:00",
-      "updated_at": "2026-12-26 14:01:44"
-    },
-    {
       "id": "grp_custom_a8263f2e",
       "category": "flf2v",
       "categories": [
@@ -234,6 +181,59 @@
       },
       "created_at": "2026-12-26 12:49:10",
       "updated_at": "2026-12-27 10:47:40"
+    },
+    {
+      "id": "grp_custom_4ef2a953",
+      "category": "i2v",
+      "categories": [
+        "i2v"
+      ],
+      "name": "我的工作流 · 视频加速-5B-4步蒸馏",
+      "tag": "自定义工作流",
+      "accent": "purple",
+      "desc": "从 config 工作流「视频加速-5B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 4 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+      "models": [
+        [
+          "unet",
+          "图生视频主模型-Wan2.2-5B-Q4.gguf",
+          "扩散主模型",
+          ""
+        ],
+        [
+          "vae",
+          "VAE-Wan2.2视频.safetensors",
+          "VAE",
+          ""
+        ],
+        [
+          "text_encoders",
+          "文本编码器-UMT5-XXL-Q4.gguf",
+          "文本编码器",
+          ""
+        ],
+        [
+          "loras",
+          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+          "LoRA",
+          ""
+        ]
+      ],
+      "optional": [],
+      "recipes": [
+        "wf_c8c8274e"
+      ],
+      "custom": true,
+      "workflow_group": true,
+      "wf_source_id": "local::视频加速-5B-4步蒸馏.json",
+      "snapshot": {
+        "recipe": "wf_c8c8274e",
+        "overrides": {},
+        "disabled": [],
+        "removed": [],
+        "extra": []
+      },
+      "created_at": "2026-12-26 12:47:00",
+      "updated_at": "2026-12-27 11:37:13"
     }
   ]
 }

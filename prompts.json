@@ -11,6 +11,180 @@
   ],
   "items": [
     {
+      "id": "1bdf70b8-6611-46c7-830a-f0ff996f9b8f",
+      "style": "二次元动漫",
+      "name": "侧脸",
+      "prompt": " A close-up portrayal of an anime character with striking blue eyes and golden hair. The character's gaze is direct and expressive, conveying a sense of curiosity or surprise. The detailed rendering of the eyes highlights their vibrant color and reflective quality, while the soft blush on the cheeks adds a touch of warmth to the overall composition. The background is minimal, ensuring that the focus remains on the character's face and its emotive features. ",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-27 12:10",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00172_.png",
+          "name": "ComfyUI_00172_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:10:18"
+        },
+        {
+          "url": "/file/output/ComfyUI_00173_.png",
+          "name": "ComfyUI_00173_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:10:52"
+        },
+        {
+          "url": "/file/output/ComfyUI_00174_.png",
+          "name": "ComfyUI_00174_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:11:28"
+        },
+        {
+          "url": "/file/output/ComfyUI_00175_.png",
+          "name": "ComfyUI_00175_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:11:58"
+        },
+        {
+          "url": "/file/output/ComfyUI_00176_.png",
+          "name": "ComfyUI_00176_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:12:31"
+        },
+        {
+          "url": "/file/output/ComfyUI_00177_.png",
+          "name": "ComfyUI_00177_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:15:41"
+        },
+        {
+          "url": "/file/output/ComfyUI_00178_.png",
+          "name": "ComfyUI_00178_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:19:44"
+        },
+        {
+          "url": "/file/output/ComfyUI_00179_.png",
+          "name": "ComfyUI_00179_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:20:22"
+        },
+        {
+          "url": "/file/output/ComfyUI_00180_.png",
+          "name": "ComfyUI_00180_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:20:55"
+        },
+        {
+          "url": "/file/output/ComfyUI_00181_.png",
+          "name": "ComfyUI_00181_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:21:18"
+        },
+        {
+          "url": "/file/output/ComfyUI_00182_.png",
+          "name": "ComfyUI_00182_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:21:39"
+        },
+        {
+          "url": "/file/output/ComfyUI_00183_.png",
+          "name": "ComfyUI_00183_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:24:10"
+        },
+        {
+          "url": "/file/output/ComfyUI_00184_.png",
+          "name": "ComfyUI_00184_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:26:35"
+        },
+        {
+          "url": "/file/output/ComfyUI_00185_.png",
+          "name": "ComfyUI_00185_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:27:21"
+        },
+        {
+          "url": "/file/output/ComfyUI_00186_.png",
+          "name": "ComfyUI_00186_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:28:05"
+        }
+      ]
+    },
+    {
+      "id": "cfd4b829-4a8d-41cf-a429-5bece05c4693",
+      "style": "二次元动漫",
+      "name": "可爱",
+      "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+      "recipe": "yoake_anime",
+      "group": "grp_yoake",
+      "created_at": "2026-12-27 11:45",
+      "images": [
+        {
+          "url": "/file/output/ComfyUI_00155_.png",
+          "name": "ComfyUI_00155_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:46:17"
+        },
+        {
+          "url": "/file/output/ComfyUI_00156_.png",
+          "name": "ComfyUI_00156_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:48:23"
+        },
+        {
+          "url": "/file/output/ComfyUI_00157_.png",
+          "name": "ComfyUI_00157_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:49:04"
+        },
+        {
+          "url": "/file/output/ComfyUI_00158_.png",
+          "name": "ComfyUI_00158_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:49:43"
+        },
+        {
+          "url": "/file/output/ComfyUI_00159_.png",
+          "name": "ComfyUI_00159_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:50:26"
+        },
+        {
+          "url": "/file/output/ComfyUI_00160_.png",
+          "name": "ComfyUI_00160_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:54:13"
+        },
+        {
+          "url": "/file/output/ComfyUI_00161_.png",
+          "name": "ComfyUI_00161_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:55:12"
+        },
+        {
+          "url": "/file/output/ComfyUI_00162_.png",
+          "name": "ComfyUI_00162_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:55:49"
+        },
+        {
+          "url": "/file/output/ComfyUI_00163_.png",
+          "name": "ComfyUI_00163_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:56:27"
+        },
+        {
+          "url": "/file/output/ComfyUI_00164_.png",
+          "name": "ComfyUI_00164_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:57:01"
+        }
+      ]
+    },
+    {
       "id": "2055644d-7aa7-4a80-9810-77efe7601bfe",
       "style": "二次元动漫",
       "name": "购物车",
@@ -97,13 +271,25 @@
           "name": "ComfyUI_00133_.png",
           "kind": "image",
           "time": "2026/12/21 16:51:01"
+        },
+        {
+          "url": "/file/output/ComfyUI_00165_.png",
+          "name": "ComfyUI_00165_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:57:43"
+        },
+        {
+          "url": "/file/output/ComfyUI_00166_.png",
+          "name": "ComfyUI_00166_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:59:20"
         }
       ]
     },
     {
       "id": "25b112c2-9248-4556-825e-73c811e12f3d",
       "style": "二次元动漫",
-      "name": "侧脸",
+      "name": "坐",
       "prompt": "masterpiece, best quality, illustration, vibrant colors, dynamic composition, detailed character design,\n\ngirl with long flowing pink hair, hair bow, confident expression,\nelaborate maid outfit combined with modern fashion, white blouse with gold trim, frills, stylish accents,\n\n(black silk stockings:1.5), sheer black tights, black silk legwear, smooth glossy black fabric on legs,\nsitting confidently on a chair, legs visible, thighs and calves covered in black silk stockings,\n\nsurrounded by many heart-shaped objects, whimsical affectionate atmosphere,\npink and purple background, digital grid pattern, sparkling effects, futuristic anime aesthetic,\n\nupward viewing perspective, low angle shot, character slightly looking down at viewer,\nbright highlights, sharp lineart, cinematic lighting\n",
       "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
       "recipe": "yoake_anime",
@@ -111,16 +297,40 @@
       "created_at": "2026-12-21 16:34",
       "images": [
         {
-          "url": "/file/output/ComfyUI_00126_.png",
-          "name": "ComfyUI_00126_.png",
+          "url": "/file/output/ComfyUI_00154_.png",
+          "name": "ComfyUI_00154_.png",
           "kind": "image",
-          "time": "2026/12/21 16:35:22"
+          "time": "2026/12/27 11:43:21"
         },
         {
-          "url": "/file/output/ComfyUI_00127_.png",
-          "name": "ComfyUI_00127_.png",
+          "url": "/file/output/ComfyUI_00167_.png",
+          "name": "ComfyUI_00167_.png",
           "kind": "image",
-          "time": "2026/12/21 16:39:16"
+          "time": "2026/12/27 12:05:43"
+        },
+        {
+          "url": "/file/output/ComfyUI_00168_.png",
+          "name": "ComfyUI_00168_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:06:59"
+        },
+        {
+          "url": "/file/output/ComfyUI_00169_.png",
+          "name": "ComfyUI_00169_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:07:17"
+        },
+        {
+          "url": "/file/output/ComfyUI_00170_.png",
+          "name": "ComfyUI_00170_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:07:35"
+        },
+        {
+          "url": "/file/output/ComfyUI_00171_.png",
+          "name": "ComfyUI_00171_.png",
+          "kind": "image",
+          "time": "2026/12/27 12:07:55"
         }
       ]
     },
@@ -169,6 +379,12 @@
           "name": "Z-Image-Turbo_00027_.png",
           "kind": "image",
           "time": "2026/12/21 16:32:01"
+        },
+        {
+          "url": "/file/output/ComfyUI_00153_.png",
+          "name": "ComfyUI_00153_.png",
+          "kind": "image",
+          "time": "2026/12/27 11:40:32"
         }
       ]
     }
