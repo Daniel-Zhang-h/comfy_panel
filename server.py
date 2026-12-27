@@ -2590,7 +2590,7 @@ def _wf_analyze_fields(api, oi, title):
             if "LoadVideo" in t:
                 for vk in ("video", "file", "video_file"):
                     v = ins.get(vk)
-                    if isinstance(v, str) and v.strip():
+                    if isinstance(v, str):
                         img_found["video"] = (n, vk, v); break
                 if "video" in img_found: break
     for k, r in img_found.items():
@@ -4606,27 +4606,27 @@ DL_RECOMMEND_SPECS = [
      "desc": "「图片放大 2 倍」工作流（放大 / 超分）用的 AI 超分模型：4 倍超分后缩回 2 倍，1024×720 → 2048×1440，约 67MB。"},
     # 视频加速 / 补帧（服务器端下载，配「视频加速」系列工作流）
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
-     "path": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors", "folder": "loras",
-     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-     "size": 660000000,
+     "path": "FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors", "folder": "loras",
+     "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+     "size": 660874456,
      "type": "Wan2.2-5B FastWan 4 步蒸馏加速 LoRA",
      "desc": "配「视频加速-5B-4步蒸馏」工作流：叠加在 Wan2.2-TI2V-5B-Q4 上，steps 4–8、cfg 1.0，8GB 显存下把 2–3 秒视频从十几分钟压到 1–3 分钟（约 630MB）。"},
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
-     "path": "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "folder": "loras",
-     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+     "path": "Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", "folder": "loras",
+     "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
      "size": 738000000,
      "type": "Wan2.1-14B LightX2V 4 步蒸馏加速 LoRA",
      "desc": "配「视频加速-首尾帧-14B-4步蒸馏」工作流：叠加在 Wan2.1-FLF2V-14B-Q3 上，steps 4–8、cfg 1.0；rank64 约 704MB（也可在推荐列表里选 rank32 更小）。"},
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
-     "path": "lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors", "folder": "loras",
-     "url": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
-     "size": 370000000,
+     "path": "Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors", "folder": "loras",
+     "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
+     "size": 373424368,
      "type": "Wan2.1-14B LightX2V 4 步蒸馏加速 LoRA（rank32 小体积）",
      "desc": "14B 首尾帧加速 LoRA 的轻量版，显存/磁盘更省，效果与 rank64 接近。"},
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Comfy-Org/frame_interpolation",
-     "path": "rife_v4.26.safetensors", "folder": "frame_interpolation",
-     "url": "https://hf-mirror.com/Comfy-Org/frame_interpolation/resolve/main/rife_v4.26.safetensors",
-     "size": 22000000,
+     "path": "frame_interpolation/rife_v4.26.safetensors", "folder": "frame_interpolation",
+     "url": "https://huggingface.co/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
+     "size": 22674688,
      "type": "RIFE V4.26 帧插值补帧模型",
      "desc": "配「视频后处理-帧插值补帧2倍」工作流：把 16fps 的视频补齐到 32fps，无需多生成帧即可获得流畅动态（约 22MB）。"},
 ]
@@ -6022,10 +6022,10 @@ DL_KNOWN_LINKS = {
     "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
     "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
     "upscale_models/4x-UltraSharp.pth": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
-    "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
-    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors": "https://hf-mirror.com/Kijai/WanVideo_comfy/resolve/main/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
-    "frame_interpolation/rife_v4.26.safetensors": "https://hf-mirror.com/Comfy-Org/frame_interpolation/resolve/main/rife_v4.26.safetensors",
+    "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+    "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
+    "frame_interpolation/rife_v4.26.safetensors": "https://huggingface.co/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
 }
 
 

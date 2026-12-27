@@ -148,6 +148,7 @@ comfy_panel/
 | 提示「还缺 N 个模型」 | 模型组里标红的模型点「⬇ 下载」→ 下载页已自动填目标名；没有链接则粘贴链接或先配置模型名映射。下载落盘到**面板所在机器**的项目 `models` 目录，完成后刷新。 |
 | 提示「缺少组件」 | 工作流用了所连 ComfyUI 未安装的自定义节点，按提示的「⬇ 下载组件 / ZIP」安装到 `custom_nodes` 并重启 ComfyUI，或先在 ComfyUI-Manager 里安装。 |
 | 新放的模型远端不识别 | 远端 ComfyUI 需要重启或走面板「刷新模型」；`/api/models` 清单由 ComfyUI 启动时扫描。 |
+| 下载报 `502 Bad Gateway` 或 `HTTP 404` | 先查地址是否漏了 HuggingFace 仓库子目录：FastWan 在 `FastWan/`、LightX2V 在 `Lightx2v/`、RIFE 在 `frame_interpolation/`，正确直链见 `DL_RECOMMEND_SPECS`；502 还可能来自失效的 `HTTP_PROXY`，`dl_open()` 已改为直连优先。 |
 | 改了代码没生效 | 本地要重启 `python server.py`；远端 8189 需覆盖最新 `server.py`+`index.html` 并重启服务。 |
 | 跳转 ComfyUI 工作流点不开 / `setGraph` 报错 | `wf_api/*.api.json` 不能混进 ComfyUI 的 `user/default/workflows`（前端只能读界面格式）；`popover-helper.js` 钩子被 Manager 覆盖时，重启面板会自动补回。 |
 | 图片选择里看不到 output 目录 | 本机 output 目录会完整扫描；远程 ComfyUI 的 output 无法整目录列举，只能列生成记录里出现过的 + 下拉底部「✎ 手动填 output 文件名…」。 |
