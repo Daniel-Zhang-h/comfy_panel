@@ -1077,12 +1077,17 @@ def comfy_get(path, timeout=4):
     with urllib.request.urlopen(COMFY + path, timeout=timeout) as r:
         return json.loads(r.read())
 
-def comfy_post(path, payload, timeout=30):
+def comfy_post_raw(path, payload, timeout=30):
+    """POST 到 ComfyUI，允许空响应体（/interrupt、/queue 返回 200 空体）"""
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(COMFY + path, data=data, method="POST",
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+        return r.read().decode("utf-8", "replace")
+
+def comfy_post(path, payload, timeout=30):
+    txt = comfy_post_raw(path, payload, timeout)
+    return json.loads(txt) if txt.strip() else {}
 
 def _gb(n):
     try:
@@ -1314,6 +1319,82 @@ def progress_of(pid, in_pending=False, in_running=False):
         st["state"] = "running"
     st["elapsed"] = round(time.time() - st.get("started_at", time.time()), 1)
     return st
+
+# ---------------------------------------------------------------------------
+# ComfyUI 队列使用情况与一键清空（中断运行中 + 清除等待中）
+# ---------------------------------------------------------------------------
+def comfy_queue(timeout=5):
+    """读取 ComfyUI /queue，返回运行中 / 等待中的任务数与简要状态"""
+    try:
+        q = comfy_get("/queue", timeout)
+        def _row(item, state):
+            if not isinstance(item, list) or len(item) < 2:
+                return None
+            pid = str(item[1])
+            prompt = item[2] if len(item) > 2 and isinstance(item[2], dict) else {}
+            extra = item[3] if len(item) > 3 and isinstance(item[3], dict) else {}
+            with PROGRESS_LOCK:
+                p = dict(PROGRESS.get(pid) or {})
+            started = p.get("started_at")
+            return {
+                "prompt_id": pid, "state": state,
+                "number": item[0] if len(item) > 0 else None,
+                "node_count": sum(1 for v in prompt.values() if isinstance(v, dict)),
+                "pct": p.get("pct", 0) or 0,
+                "node_label": p.get("node_label") or ("执行中" if state == "running" else "待执行"),
+                "elapsed": round(time.time() - started, 1) if started else 0,
+                "workflow": str(extra.get("workflow") or extra.get("name") or ""),
+            }
+        running = [r for r in (_row(x, "running") for x in (q.get("queue_running") or [])) if r]
+        pending = [r for r in (_row(x, "pending") for x in (q.get("queue_pending") or [])) if r]
+        return {
+            "online": True, "running": running, "pending": pending,
+            "running_count": len(running), "pending_count": len(pending),
+            "total": len(running) + len(pending),
+        }
+    except Exception as ex:
+        return {"online": False, "running": [], "pending": [],
+                "running_count": 0, "pending_count": 0, "total": 0, "error": str(ex)}
+
+def clear_comfy_queue():
+    """清空 ComfyUI 正在运行与等待中的全部队列项（卡住 / 不想执行 / 想重跑）"""
+    before = comfy_queue()
+    if not before.get("online"):
+        return {"ok": False, "error": before.get("error") or "ComfyUI 未连接",
+                "before": before, "after": before}
+    pids = [x["prompt_id"] for x in (before.get("running") or []) + (before.get("pending") or [])]
+    steps, errs = [], []
+    # 1) 先清掉全部等待任务，避免中断当前任务后 ComfyUI 自动继续下一条
+    # 2) 再全局中断当前执行（兼容旧版 ComfyUI，无需 prompt_id 参数）
+    # 3) 最后按 prompt_id 删除可能残留在运行队列中的条目
+    for name, path, payload in ([("clear_pending", "/queue", {"clear": True}),
+                                ("interrupt", "/interrupt", {}),
+                                ("delete_ids", "/queue", {"delete": pids})] if pids else
+                               [("clear_pending", "/queue", {"clear": True})]):
+        try:
+            comfy_post_raw(path, payload, 10)
+            steps.append(name)
+        except Exception as ex:
+            errs.append("%s: %s" % (name, ex))
+    with PROGRESS_LOCK:
+        for pid in pids:
+            s = PROGRESS.get(pid)
+            if s and s.get("state") not in ("done", "error", "cancelled", "interrupted"):
+                s["state"] = "interrupted"
+                s["node_label"] = "已手动清空队列"
+                s["updated_at"] = time.time()
+    # 给 ComfyUI 一点时间退出当前采样并弹出运行项
+    after = comfy_queue()
+    if after.get("running_count"):
+        for _ in range(3):
+            time.sleep(0.4)
+            after = comfy_queue()
+            if not after.get("running_count"):
+                break
+    return {"ok": not errs and after.get("pending_count", 0) == 0,
+            "cleared": len(pids), "steps": steps, "errors": errs,
+            "before": {"running_count": before["running_count"], "pending_count": before["pending_count"]},
+            "after": after}
 
 # ---------------------------------------------------------------------------
 # 提示词库（按风格保存 / 选择）
@@ -7528,9 +7609,22 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/", "/index.html"):
                 self.send_file(os.path.join(HERE, "index.html")); return
             if path == "/api/status":
-                self.send_json(comfy_status()); return
+                st = comfy_status()
+                q = comfy_queue()
+                st["queue"] = q
+                if q.get("online"):
+                    st["short"] += " · 队列 %d/%d" % (q["running_count"], q["pending_count"])
+                    st["summary"] += "\n队列(运行/等待): %d / %d" % (q["running_count"], q["pending_count"])
+                self.send_json(st); return
+            if path == "/api/queue":
+                self.send_json(comfy_queue()); return
             if path == "/api/bootstrap":
                 status = comfy_status()
+                q = comfy_queue()
+                status["queue"] = q
+                if q.get("online"):
+                    status["short"] += " · 队列 %d/%d" % (q["running_count"], q["pending_count"])
+                    status["summary"] += "\n队列(运行/等待): %d / %d" % (q["running_count"], q["pending_count"])
                 cache = load_sync_cache() or {}
                 self.send_json({
                     "status": status, "categories": CATEGORIES, "groups": effective_groups(),
@@ -7730,6 +7824,12 @@ class Handler(BaseHTTPRequestHandler):
         path = u.path
         try:
             body = self.read_json()
+            if path == "/api/queue/clear":
+                try:
+                    self.send_json(clear_comfy_queue())
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500)
+                return
             if path == "/api/history/clear":
                 # 清空全部生成记录 + 真正删除服务器上的输出文件（同机清空 OUTPUT_DIR；远程经 SSH 清空远端 output 目录）
                 try:

@@ -361,6 +361,13 @@ input[type=file]{display:none}
 .statusdd{display:flex;align-items:center;gap:5px;position:relative}
 .syscopy{border:1px solid var(--line);background:var(--card);color:var(--tx2);border-radius:18px;height:28px;padding:0 8px;font-size:12px;line-height:1;display:inline-flex;align-items:center;gap:3px}
 .syscopy:hover{background:var(--pri-bg);border-color:var(--pri);color:var(--pri)}
+.qclear{border:1px solid var(--line);background:var(--card);color:var(--tx2);border-radius:18px;height:28px;padding:0 9px;font-size:12px;line-height:1;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-family:inherit;cursor:pointer}
+.qclear:hover{border-color:var(--err);color:var(--err);background:var(--err-bg)}
+.qclear.busy{border-color:var(--err);color:var(--err);background:var(--err-bg)}
+.qcount{font-size:11px;font-weight:600;background:var(--soft);border-radius:10px;padding:1px 6px;color:var(--tx2)}
+.qclear.busy .qcount{background:var(--err);color:#fff}
+.qrow{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx2);padding:3px 0;border-top:1px dashed var(--line)}
+.qrow .qid{font:10.5px ui-monospace,Consolas,monospace;color:var(--tx3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .sysbox{border:1px solid var(--line);background:#fbfcfe;border-radius:8px;padding:9px 10px;margin-bottom:8px;user-select:text}
 .sysbox .syshd{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--tx);margin-bottom:7px}
 .sysbox .syshd .sp{flex:1}
@@ -630,6 +637,7 @@ input[type=file]{display:none}
       <span id="dot" class="dot"></span><span id="statusText" class="stxt">检测中…</span><span class="scaret">▾</span>
     </button>
     <button type="button" class="syscopy" id="sysCopyBtn" onclick="copySysSummary(event)" title="复制服务器 GPU / 显存 / 内存信息">⧉ 复制</button>
+    <button type="button" class="qclear" id="queueClearBtn" onclick="clearComfyQueue(event)" title="中断正在运行的任务并清空所有等待队列（卡住 / 不想执行 / 想重新执行）">✕ 清空队列 <span id="qCount" class="qcount">0</span></button>
     <div class="urldd-menu statusmenu" id="statusDDMenu"></div>
   </div>
   <button class="ghost" onclick="syncComfy()" title="从当前 ComfyUI 接口重新拉取模型与工作流，并更新本地缓存">⟳ 同步模型</button>
@@ -1003,7 +1011,7 @@ input[type=file]{display:none}
 </div>
 
 <script>
-let D = null, cat = 't2i', groupId = null, recipeId = null, lastAPI = null, lastUI = null, assetTab = 'samples', pollTimer = null, sampleIdx = 0;
+let D = null, Q = null, cat = 't2i', groupId = null, recipeId = null, lastAPI = null, lastUI = null, assetTab = 'samples', pollTimer = null, qPollTimer = null, sampleIdx = 0;
 let disabledKeys = new Set(), removedKeys = new Set(), extraNames = [];   // disabledKeys=置灰标记；removedKeys=从本次调用的工作流中移除；extraNames=追加组合
 let modelOverrides = { main:'', vae:'', clip:'', clip_vision:'' };  // 自由组合：覆盖主干 / VAE / 文本编码器 / CLIP Vision
 let freeMainInfo = '';                            // 自由组合：原配方主干加载器类型提示
@@ -1159,6 +1167,7 @@ async function loadBootstrap(notify){
     await syncHistoryFromServer();
     restorePageState();
     syncConnUI();
+    startQueuePoll();
     dlInitBadge();
     if(notify) toast('模型与工作流已刷新');
   }catch(e){ toast('加载失败：'+e.message); }
@@ -1167,12 +1176,65 @@ function syncConnUI(){
   const u = (D && (D.comfy_url || D.comfy)) || '';
   const st = (D && D.status) || {};
   const host = String(u).replace(/^https?:\/\//,'') || '127.0.0.1:8188';
-  const txt = st.online ? (st.short || ('ComfyUI 已连接 · ' + (st.gpu || st.device || 'GPU'))) : (st.short || ('ComfyUI 未启动 · ' + host));
+  let txt = st.online ? (st.short || ('ComfyUI 已连接 · ' + (st.gpu || st.device || 'GPU'))) : (st.short || ('ComfyUI 未启动 · ' + host));
+  const q = Q || (st.queue || null);
+  if(q && q.online && txt.indexOf('队列 ') < 0) txt += ' · 队列 ' + q.running_count + '/' + q.pending_count;
   const dot = document.getElementById('dot'); if(dot) dot.className = 'dot' + (st.online ? ' on' : '');
   const stx = document.getElementById('statusText'); if(stx){ stx.textContent = txt; stx.title = txt; }
   const btn = document.getElementById('statusBtn');
-  if(btn) btn.title = '当前地址：' + u + '\n点击查看完整 GPU / 显存 / 内存信息，或切换 ComfyUI 地址';
+  if(btn) btn.title = '当前地址：' + u + '\n点击查看完整 GPU / 显存 / 内存 / 队列信息，或切换 ComfyUI 地址';
+  renderQueueUI();
   renderUrlDD();
+}
+/* ---------- 右上角：ComfyUI 队列使用情况与一键清空 ---------- */
+function qText(){
+  const q = Q;
+  if(!q || !q.online) return '队列 —';
+  return '运行 ' + q.running_count + ' / 等待 ' + q.pending_count;
+}
+function renderQueueUI(){
+  const badge = document.getElementById('qCount');
+  const btn = document.getElementById('queueClearBtn');
+  const n = (Q && Q.online) ? (Q.total || 0) : 0;
+  if(badge) badge.textContent = String(n);
+  if(btn){
+    btn.classList.toggle('busy', n > 0);
+    btn.title = n > 0
+      ? ('当前运行 ' + Q.running_count + ' 条、等待 ' + Q.pending_count + ' 条\n点击中断当前执行并清空所有等待任务')
+      : '当前没有运行或等待中的任务（点击可强制中断当前执行）';
+  }
+  const m = document.getElementById('statusDDMenu');
+  if(m && m.classList.contains('open') && !(document.activeElement && m.contains(document.activeElement))) renderUrlDD();
+}
+async function refreshQueue(ev){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  try{
+    Q = await (await fetch('/api/queue')).json();
+    if(D) D.status = Object.assign({}, D.status || {}, {queue: Q});
+    syncConnUI();
+  }catch(e){}
+  return Q;
+}
+function startQueuePoll(){
+  clearInterval(qPollTimer);
+  refreshQueue();
+  qPollTimer = setInterval(refreshQueue, 5000);
+}
+async function clearComfyQueue(ev){
+  if(ev){ ev.stopPropagation(); ev.preventDefault(); }
+  const btn = document.getElementById('queueClearBtn');
+  if(btn) btn.disabled = true;
+  try{
+    const r = await (await fetch('/api/queue/clear', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    await refreshQueue();
+    if(r.ok){
+      const left = (r.after && r.after.running_count) || 0;
+      toast(left ? ('已清空等待队列并中断当前任务，ComfyUI 正在退出当前采样（运行 ' + left + '）') : ('已清空队列：中断运行 ' + (r.before?.running_count||0) + ' 条、清除等待 ' + (r.before?.pending_count||0) + ' 条'));
+    } else {
+      toast('清空队列失败：' + (r.error || (r.errors||[]).join('；') || '未知错误'));
+    }
+  }catch(e){ toast('清空队列失败：' + e.message); }
+  finally{ if(btn) btn.disabled = false; }
 }
 /* ---------- 右上角：服务器资源（完整 GPU / 显存 / 内存，可复制） ---------- */
 function sysBar(pct){
@@ -1191,7 +1253,21 @@ function sysHtml(){
     `<div class="syskv" style="margin-top:5px;border-top:1px dashed var(--line);padding-top:5px">
       <span class="k">GPU #${i+2}</span><span class="v">${esc(d.short || d.name)} · 显存 ${d.vram_used_gb||0}/${d.vram_total_gb||0} GB（空闲 ${d.vram_free_gb||0} GB）</span>
     </div>`).join('');
-  return `<div class="sysbox" onclick="event.stopPropagation()">
+  const q = Q || st.queue || {};
+  const qrows = q.online ? [
+    ...(q.running || []).map(x=>`<div class="qrow"><span class="pill warn">运行中${x.pct?' '+x.pct+'%':''}</span><span class="qid" title="${esc(x.prompt_id)}">${esc(x.node_label || '执行中')} · ${esc(String(x.prompt_id||'').slice(0,8))}${x.elapsed?' · '+Math.round(x.elapsed)+'s':''}</span></div>`),
+    ...(q.pending || []).map(x=>`<div class="qrow"><span class="pill info">等待中</span><span class="qid" title="${esc(x.prompt_id)}">${esc(x.workflow || '待执行任务')} · ${esc(String(x.prompt_id||'').slice(0,8))}</span></div>`),
+  ].join('') : '';
+  const qbox = `<div class="sysbox" onclick="event.stopPropagation()">
+    <div class="syshd"><span>队列使用情况</span>
+      <span class="pill ${q.online && q.total ? 'warn' : (q.online ? 'ok' : 'miss')}">${q.online ? (q.total ? '运行 '+q.running_count+' · 等待 '+q.pending_count : '空闲') : '未连接'}</span>
+      <span class="sp"></span>
+      <button type="button" class="sysbtn" onclick="refreshQueue(event)">⟳ 刷新</button>
+      <button type="button" class="sysbtn" onclick="clearComfyQueue(event)" style="border-color:var(--err);color:var(--err)">✕ 清空运行与等待</button>
+    </div>
+    ${qrows || (q.online ? '<div class="qrow" style="border-top:0">当前没有运行或等待中的任务</div>' : '<div class="qrow" style="border-top:0">无法读取 ComfyUI 队列</div>')}
+  </div>`;
+  return qbox + `<div class="sysbox" onclick="event.stopPropagation()">
     <div class="syshd"><span>服务器资源</span>
       <span class="pill ${st.online?'ok':'miss'}">${st.online?'已连接':'未连接'}</span>
       <span class="sp"></span>
@@ -1237,6 +1313,7 @@ async function refreshSysInfo(ev){
   try{
     const st = await (await fetch('/api/status')).json();
     if(D) D.status = st;
+    if(st.queue) Q = st.queue;
     syncConnUI();
     toast(st.online ? '服务器资源已刷新' : 'ComfyUI 未连接：' + (st.error||''));
   }catch(e){ toast('刷新失败：'+e.message); }
