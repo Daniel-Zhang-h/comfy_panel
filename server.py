@@ -8478,6 +8478,29 @@ def history_clear_all():
             "files_deleted": del_loc + rem_del, "files_missing": miss_loc + rem_miss,
             "files_failed": failed, "local_mode": local_mode}
 
+# ---------------------------------------------------------------------------
+# 远程 ComfyUI 模式：下载 / 安装 / 状态请求代理给服务器上的面板
+# 目的：下载走服务器网络与磁盘（不占用户本机流量），文件直接落到服务器 models / custom_nodes
+# ---------------------------------------------------------------------------
+_REMOTE_PROXY_DONE = {"ts": 0.0}
+
+def remote_panel_url():
+    """所连远程 ComfyUI 所在主机上的面板地址（默认同主机 8189 端口；可在 settings.remote_panel_url 覆盖）"""
+    try:
+        if is_local_comfy(): return ""
+    except Exception:
+        return ""
+    st = load_settings()
+    u = str(st.get("remote_panel_url") or "").strip().rstrip("/")
+    if u: return u
+    try:
+        p = urllib.parse.urlparse(COMFY)
+        host = p.hostname or ""
+        if not host or host in ("127.0.0.1", "localhost", "0.0.0.0", "::1"): return ""
+        return (p.scheme or "http") + "://" + host + ":8189"
+    except Exception:
+        return ""
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[panel] " + (fmt % args) + "\n")
@@ -8491,6 +8514,60 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         if not getattr(self, "head_only", False): self.wfile.write(body)
+
+    def _proxy_remote(self, method, path, query="", body=None):
+        """远程 ComfyUI 模式：把下载/安装相关请求转发给服务器面板。
+        返回 True 表示已处理（已写出响应）；False 表示不代理，走本地逻辑。"""
+        try:
+            base = remote_panel_url()
+        except Exception:
+            base = ""
+        if not base: return False
+        target = base + path + (("?" + query) if query else "")
+        try:
+            data = json.dumps(body if body is not None else {}).encode("utf-8") if method == "POST" else None
+            req = urllib.request.Request(target, data=data, method=method,
+                                         headers={"Content-Type": "application/json", "User-Agent": "comfy-panel-proxy"})
+            slow = path in ("/api/dl/parse", "/api/comp/install", "/api/dl/config")
+            try:
+                with urllib.request.urlopen(req, timeout=120 if slow else 25) as r:
+                    raw = r.read().decode("utf-8", "replace"); code = r.status
+            except urllib.error.HTTPError as he:
+                raw = he.read().decode("utf-8", "replace"); code = he.code
+            try:
+                obj = json.loads(raw) if raw.strip() else {"ok": True}
+            except Exception:
+                obj = {"error": (raw[:300] or "服务器面板返回异常")}
+            # 旧版服务器面板还没更新接口时给出明确提示
+            if isinstance(obj, dict) and code == 404 and str(obj.get("error") or "").lower() in ("not found", ""):
+                if path.startswith("/api/comp/"):
+                    obj = {"ok": False, "error": "服务器上的面板还是旧版（没有组件下载安装接口）：请在服务器上执行一次 comfy-panel-deploy 更新服务器面板，之后就能直接在这里点下载安装了", "tasks": [], "installed": []}
+                else:
+                    obj = {"error": "服务器面板版本过旧（" + path + " 不存在），请执行 comfy-panel-deploy 更新服务器面板"}
+                code = 200
+            if isinstance(obj, dict):
+                obj["_via"] = "server-panel"
+                obj["_server_panel"] = base
+            # 远程任务状态里有已完成或刚变化时，让本地模型清单重新同步一次
+            if path == "/api/dl/state" and isinstance(obj, dict):
+                try:
+                    sig = "|".join(str(t.get("id")) + ":" + str(t.get("status")) for t in (obj.get("tasks") or [])[:8])
+                    if sig != _REMOTE_PROXY_DONE.get("sig"):
+                        _REMOTE_PROXY_DONE["sig"] = sig
+                        _REMOTE_MODELS_SYNC["ts"] = 0.0
+                        _COMBOS_CACHE["ts"] = 0.0
+                except Exception:
+                    pass
+            self.send_json(obj, code if 100 <= code < 600 else 200)
+            return True
+        except Exception as ex:
+            msg = "服务器面板（" + base + "）连接失败：" + str(ex)[:120]
+            if path == "/api/dl/state":
+                return False   # 回退本地 state，页面还能打开
+            if path == "/api/comp/state":
+                self.send_json({"ok": False, "error": msg, "tasks": [], "installed": []}, 200); return True
+            self.send_json({"error": msg + "。下载/安装需要 ComfyUI 服务器上的面板在运行（http://<服务器>:8189），不会改走本机网络"}, 502)
+            return True
 
     def send_file(self, path):
         if not path or not os.path.isfile(path):
@@ -8530,6 +8607,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(u.path)
         qs = urllib.parse.parse_qs(u.query)
         try:
+            # 远程 ComfyUI 模式：模型下载/组件安装的状态、推荐、配置请求交给服务器面板处理（走服务器网络）
+            if path in ("/api/dl/state", "/api/dl/recommend", "/api/comp/state"):
+                if self._proxy_remote("GET", path, u.query): return
             if path in ("/", "/index.html"):
                 self.send_file(os.path.join(HERE, "index.html")); return
             if path == "/api/status":
@@ -8759,6 +8839,11 @@ class Handler(BaseHTTPRequestHandler):
         path = u.path
         try:
             body = self.read_json()
+            # 远程 ComfyUI 模式：下载/安装/任务控制等请求转发给服务器上的面板（走服务器网络与磁盘，不占本机流量）
+            if path in ("/api/dl/parse", "/api/dl/start", "/api/dl/control", "/api/dl/find_model", "/api/dl/name_map",
+                        "/api/dl/set_link", "/api/dl/config", "/api/dl/delete_model", "/api/dl/rename_model",
+                        "/api/dl/reset_model_name", "/api/comp/install"):
+                if self._proxy_remote("POST", path, "", body if isinstance(body, dict) else {}): return
             if path == "/api/queue/clear":
                 try:
                     self.send_json(clear_comfy_queue())
