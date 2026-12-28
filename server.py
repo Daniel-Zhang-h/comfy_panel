@@ -4395,13 +4395,14 @@ def flf_pair_prompts(fields, lang="zh"):
         ep = str(fields.get("end_pose") or "").strip()
         if sp and re.search(r"[\u4e00-\u9fff]", sp): sp = ""
         if ep and re.search(r"[\u4e00-\u9fff]", ep): ep = ""
-        # 画风跟随用户描述：插画/动漫，或写实摄影
+        # 画风跟随用户描述：写实摄影 / 模型原生二次元。
+        # 不再自行追加 clean lineart / vibrant colors 这类会盖掉 checkpoint 自身风格（如夜明的厚涂光感）的词
         if re.search(r"photo|photograph|realistic|real person|写实|真人|摄影|照片", hint, re.I):
             media = "photorealistic, realistic, raw photo, cinematic lighting"
         else:
-            media = "illustration, anime style, clean lineart, vibrant colors"
+            media = "anime, detailed illustration"
         # 关键标签（画质/画风/姿态）放前面，长段主体描述放后面，避免被 CLIP 截断掉
-        head = "masterpiece, best quality, ultra detailed, " + media + ", full body shot"
+        head = "masterpiece, best quality, newest, absurdres, very aesthetic, " + media + ", full body shot"
         def _join(pose):
             parts = [head, pose, ident]
             if subject and subject.lower() not in ident.lower() and subject.lower() not in pose.lower():
