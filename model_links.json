@@ -92,7 +92,8 @@
     "upscale_models/4x-UltraSharp.pth": {
       "url": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
       "source": "download",
-      "at": "2026-12-26 11:11:02"
+      "at": "2026-12-26 11:11:02",
+      "size": 66961958
     },
     "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": {
       "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
@@ -163,6 +164,11 @@
       "url": "https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main/LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf",
       "source": "recorded",
       "at": "2026-12-28 09:05:44"
+    },
+    "upscale_models/RealESRGAN_x2plus.pth": {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+      "source": "recorded",
+      "size": 67061725
     }
   }
 }

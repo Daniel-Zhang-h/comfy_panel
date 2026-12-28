@@ -121,7 +121,8 @@
           "name": "图像",
           "type": "IMAGE",
           "links": [
-            10
+            10,
+            20
           ],
           "slot_index": 0
         },
@@ -318,7 +319,7 @@
         {
           "name": "start_image",
           "type": "IMAGE",
-          "link": 10
+          "link": 21
         }
       ],
       "outputs": [
@@ -394,8 +395,8 @@
       "widgets_values": [
         "-1",
         "randomize",
-        "4",
-        "1",
+        "8",
+        "2",
         "euler",
         "simple",
         1
@@ -433,7 +434,8 @@
           "name": "图像",
           "type": "IMAGE",
           "links": [
-            14
+            14,
+            23
           ],
           "slot_index": 0
         }
@@ -463,7 +465,7 @@
         "Node name for S&R": "Note"
       },
       "widgets_values": [
-        "【图片生成视频 · 一步出片极速版】\n底模：Wan2.2-5B-Q4 GGUF + FastWan rank128 蒸馏 LoRA；补帧：RIFE V4.26（GPU）。\n参数：4 步 / cfg 1 / 13 帧 / 512×512 → RIFE 4×补帧(49帧) → lanczos 2×放大(1024×1024) → 24fps ≈ 2.04 秒。\n实测（RTX A2000 Laptop 8GB）：生成约 1 分钟，加上补帧放大总计约 1.5–2 分钟；已移除 CPU 4x-UltraSharp 超分（原耗时半小时的元凶）。\nFastWan 蒸馏 LoRA 不可与官方动漫 LoRA 同时叠加。"
+        "【图片生成视频 · 高清版（一步出片）】\n底模：Wan2.2-5B-Q4 GGUF + FastWan rank128 蒸馏 LoRA；补帧：RIFE V4.26（GPU）；超分：RealESRGAN_x2plus（2× 真超分，恢复人脸细节）。\n参数：8 步 / cfg 2 / 13 帧 / 512×512 → 等比留边不裁头脚 → 2× 真超分到 1024×1024 → RIFE 4×补帧(49帧) → 24fps ≈ 2.04 秒。\n实测（RTX 3050 Ti 4GB）：约 1 分 45 秒；已移除纯插值 lanczos 放大与 CPU 4x-UltraSharp。\n起帧图建议用 1024×1024 全身清晰图；FastWan 蒸馏 LoRA 不可与官方动漫 LoRA 同时叠加。"
       ],
       "title": "使用说明"
     },
@@ -523,7 +525,7 @@
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 14
+          "link": 24
         }
       ],
       "outputs": [
@@ -531,7 +533,7 @@
           "name": "IMAGE",
           "type": "IMAGE",
           "links": [
-            17
+            25
           ],
           "slot_index": 0
         }
@@ -543,46 +545,6 @@
         4
       ],
       "title": "4× 补帧（13帧→49帧）"
-    },
-    {
-      "id": 18,
-      "type": "ImageScaleBy",
-      "pos": [
-        2000,
-        220
-      ],
-      "size": [
-        240,
-        100
-      ],
-      "flags": {},
-      "order": 18,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 17
-        }
-      ],
-      "outputs": [
-        {
-          "name": "图像",
-          "type": "IMAGE",
-          "links": [
-            18
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ImageScaleBy"
-      },
-      "widgets_values": [
-        "lanczos",
-        2.0
-      ],
-      "title": "2× 放大 512→1024（GPU 秒级）"
     },
     {
       "id": 19,
@@ -602,7 +564,7 @@
         {
           "name": "images",
           "type": "IMAGE",
-          "link": 18
+          "link": 25
         }
       ],
       "outputs": [
@@ -652,6 +614,102 @@
         "视频/极速2秒高清",
         "auto",
         "auto"
+      ]
+    },
+    {
+      "id": 21,
+      "type": "ResizeAndPadImage",
+      "pos": [
+        100,
+        420
+      ],
+      "size": [
+        260,
+        110
+      ],
+      "title": "等比留边 512×512（不裁头脚）",
+      "widgets_values": [
+        512,
+        512,
+        "black",
+        "lanczos"
+      ],
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 20
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ]
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "UpscaleModelLoader",
+      "pos": [
+        680,
+        640
+      ],
+      "size": [
+        280,
+        80
+      ],
+      "title": "2× 真超分模型 RealESRGAN",
+      "widgets_values": [
+        "RealESRGAN_x2plus.pth"
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "UPSCALE_MODEL",
+          "links": [
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "ImageUpscaleWithModel",
+      "pos": [
+        980,
+        560
+      ],
+      "size": [
+        260,
+        100
+      ],
+      "title": "2× 真超分（512→1024，人脸细节清晰）",
+      "widgets_values": [],
+      "inputs": [
+        {
+          "name": "upscale_model",
+          "type": "UPSCALE_MODEL",
+          "link": 22
+        },
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            24
+          ]
+        }
       ]
     }
   ],
@@ -769,28 +827,60 @@
       "INTERP_MODEL"
     ],
     [
-      17,
-      17,
-      0,
-      18,
-      0,
-      "IMAGE"
-    ],
-    [
-      18,
-      18,
-      0,
-      19,
-      0,
-      "IMAGE"
-    ],
-    [
       19,
       19,
       0,
       20,
       0,
       "VIDEO"
+    ],
+    [
+      20,
+      4,
+      0,
+      21,
+      0,
+      "IMAGE"
+    ],
+    [
+      21,
+      21,
+      0,
+      10,
+      1,
+      "IMAGE"
+    ],
+    [
+      22,
+      22,
+      0,
+      23,
+      0,
+      "UPSCALE_MODEL"
+    ],
+    [
+      23,
+      12,
+      0,
+      23,
+      1,
+      "IMAGE"
+    ],
+    [
+      24,
+      23,
+      0,
+      17,
+      1,
+      "IMAGE"
+    ],
+    [
+      25,
+      17,
+      0,
+      19,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [],

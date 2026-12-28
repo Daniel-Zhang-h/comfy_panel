@@ -3573,11 +3573,11 @@ def generate_long_video_workflow(fields):
         "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁")
     image = str(fields.get("image") or "1.png").strip() or "1.png"
     try:
-        steps = max(1, min(20, int(float(fields.get("steps") or 4))))
-        cfg = float(fields.get("cfg") or 1)
+        steps = max(1, min(20, int(float(fields.get("steps") or 8))))
+        cfg = float(fields.get("cfg") or 2.0)
         seed = int(float(fields.get("seed") or -1))
     except Exception:
-        steps, cfg, seed = 4, 1.0, -1
+        steps, cfg, seed = 8, 2.0, -1
 
     # 复用 2 秒极速工作流的模型加载链路（名称随用户工作流/覆盖自动保持一致）
     base = generate_workflow("wf_c8c8274e", fields)
@@ -3611,6 +3611,13 @@ def generate_long_video_workflow(fields):
     if "16" in api:
         api["16"]["inputs"]["model_name"] = "rife_v4.26.safetensors"
 
+    # 首帧等比留边 512×512（避免竖图被中心裁掉头脚）+ 2× 真超分模型（恢复人脸细节，防段间累积模糊）
+    api["50"] = {"class_type": "ResizeAndPadImage",
+                 "inputs": {"image": ["4", 0], "target_width": 512, "target_height": 512,
+                            "padding_color": "black", "interpolation": "lanczos"}}
+    api["51"] = {"class_type": "UpscaleModelLoader",
+                 "inputs": {"model_name": "RealESRGAN_x2plus.pth"}}
+
     # 分镜文本：自定义（用 | 或换行分隔）优先，否则用动作预设
     custom = str(fields.get("segments") or "").strip()
     if custom:
@@ -3622,7 +3629,7 @@ def generate_long_video_workflow(fields):
         if len(seg_actions) < nseg:
             seg_actions = [seg_actions[i % len(seg_actions)] for i in range(nseg)]
 
-    prev_start = "4"
+    prev_start = "50"
     acc = None
     for i in range(nseg):
         b = 100 + i * 10
@@ -3646,7 +3653,13 @@ def generate_long_video_workflow(fields):
         if i < nseg - 1:
             api[str(b + 4)] = {"class_type": "ImageFromBatch",
                                "inputs": {"image": [str(b + 3), 0], "batch_index": last_idx, "length": 1}}
-            prev_start = str(b + 4)
+            # 末帧先做一次 2× 真超分再缩回 512，抵消反复 VAE 编解码造成的脸部累积模糊
+            api[str(b + 7)] = {"class_type": "ImageUpscaleWithModel",
+                               "inputs": {"upscale_model": ["51", 0], "image": [str(b + 4), 0]}}
+            api[str(b + 8)] = {"class_type": "ImageScale",
+                               "inputs": {"image": [str(b + 7), 0], "width": 512, "height": 512,
+                                          "upscale_method": "lanczos", "crop": "disabled"}}
+            prev_start = str(b + 8)
             take_id = str(b + 5)
             api[take_id] = {"class_type": "ImageFromBatch",
                             "inputs": {"image": [str(b + 3), 0], "batch_index": 1, "length": last_idx}}
@@ -3662,11 +3675,12 @@ def generate_long_video_workflow(fields):
     total_frames = frames + (nseg - 1) * last_idx
     expected_out = 4 * total_frames - 3
     fps = round(expected_out / float(dur), 3)
+    # 汇总帧先 2× 真超分到 1024×1024，再 RIFE 4× 补帧，人脸细节清晰
+    api["899"] = {"class_type": "ImageUpscaleWithModel",
+                  "inputs": {"upscale_model": ["51", 0], "image": [acc, 0]}}
     api["900"] = {"class_type": "FrameInterpolate",
-                  "inputs": {"interp_model": ["16", 0], "images": [acc, 0], "multiplier": 4}}
-    api["901"] = {"class_type": "ImageScaleBy",
-                  "inputs": {"image": ["900", 0], "upscale_method": "lanczos", "scale_by": 2.0}}
-    api["902"] = {"class_type": "CreateVideo", "inputs": {"images": ["901", 0], "fps": fps}}
+                  "inputs": {"interp_model": ["16", 0], "images": ["899", 0], "multiplier": 4}}
+    api["902"] = {"class_type": "CreateVideo", "inputs": {"images": ["900", 0], "fps": fps}}
     api["903"] = {"class_type": "SaveVideo",
                   "inputs": {"video": ["902", 0], "filename_prefix": "视频/长视频动作",
                              "format": "auto", "codec": "auto"}}
@@ -4860,6 +4874,11 @@ DL_RECOMMEND_SPECS = [
      "path": "4x-UltraSharp.pth", "folder": "upscale_models",
      "type": "4x-UltraSharp 放大模型（4×）",
      "desc": "「图片放大 2 倍」工作流（放大 / 超分）用的 AI 超分模型：4 倍超分后缩回 2 倍，1024×720 → 2048×1440，约 67MB。"},
+    {"group": "放大 / 超分模型（视频高清）", "repo": "xinntao/Real-ESRGAN",
+     "path": "RealESRGAN_x2plus.pth", "folder": "upscale_models",
+     "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+     "type": "RealESRGAN_x2plus 2× 真超分（视频人脸清晰）",
+     "desc": "「图片生成视频」高清工作流用的 2× 真超分模型：13 帧 512² → 1024² 恢复五官细节后再 RIFE 4× 补帧，约 67MB，比逐帧 4× 超分快 10 倍以上。"},
     # 视频加速 / 补帧（服务器端下载，配「视频加速」系列工作流）
     {"group": "视频加速与补帧（服务器端下载）", "repo": "Kijai/WanVideo_comfy",
      "path": "FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors", "folder": "loras",
@@ -6313,6 +6332,7 @@ DL_KNOWN_LINKS = {
     "ultralytics/bbox/hand_yolov8s.pt": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
     "ultralytics/bbox/yolov8m.pt": "https://hf-mirror.com/Ultralytics/YOLOv8/resolve/main/yolov8m.pt",
     "upscale_models/4x-UltraSharp.pth": "https://huggingface.co/Kim2091/UltraSharp/resolve/main/4x-UltraSharp.pth",
+    "upscale_models/RealESRGAN_x2plus.pth": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
     "loras/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
     "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
     "loras/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/Lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank32_bf16.safetensors",
