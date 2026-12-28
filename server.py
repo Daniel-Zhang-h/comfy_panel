@@ -8846,6 +8846,8 @@ def remote_panel_url():
 # 生成（三视图 / 首尾帧 / 视频 / 合成）在后续里程碑接入，前端按钮先占位
 # ============================================================================
 PROJECTS_DIR = os.path.join(HERE, "projects")
+PROJECTS_ASSET_DIR = os.path.join(PROJECTS_DIR, "assets")   # 导入的三视图 / 设定图
+CHAR_LIB_PATH = os.path.join(HERE, "char_library.json")      # 全局角色库（12 个默认槽位）
 ST_STYLES = ("anime", "real")
 ST_RATIOS = ("9:16", "16:9", "1:1")
 ST_STATUS = ("pending", "frames_ready", "video_ready", "approved", "failed")
@@ -8875,72 +8877,246 @@ def _st_int(v, d):
         return d
 
 
-def _st_norm_project(p):
-    p = p if isinstance(p, dict) else {}
-    now = _st_now()
-    out = {
-        "id": _st_safe_id(p.get("id")) or ("p_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]),
-        "title": _st_str(p.get("title"), 80) or "未命名项目",
-        "style": p.get("style") if p.get("style") in ST_STYLES else "anime",
-        "ratio": p.get("ratio") if p.get("ratio") in ST_RATIOS else "9:16",
-        "fps": 16,
-        "synopsis": _st_str(p.get("synopsis"), 6000),
-        "created": _st_str(p.get("created"), 32) or now,
-        "updated": now,
-        "characters": [], "scenes": [], "shots": [],
+# ---------------------------- 角色库（12 个默认槽位） ---------------------------
+_ST_MAIN_ORDER = ["male_lead", "female_lead", "male_second", "female_second"]
+_ST_EXTRA_M = ["extra_m_a", "extra_m_b", "extra_m_c", "extra_m_d"]
+_ST_EXTRA_F = ["extra_f_a", "extra_f_b", "extra_f_c", "extra_f_d"]
+# (槽位 id, 定位, main/extra, 性别, 固定种子, 默认中文描述, 默认英文 tags)
+_ST_DEFAULT_SLOTS = [
+    ("male_lead", "男主", "main", "m", 1101,
+     "22 岁左右的清俊青年，黑色短碎发，剑眉杏眼，鼻梁挺直，白色衬衫外搭深蓝短款夹克，黑色长裤，干净利落带少年感",
+     "1boy, young man, short messy black hair, sharp eyebrows, handsome, white shirt, navy jacket, black pants, clean sharp look"),
+    ("female_lead", "女主", "main", "f", 1202,
+     "20 岁左右的清丽女孩，及腰黑色长直发，空气刘海，明亮杏眼，白色针织开衫配浅蓝连衣裙，银色细项链，身姿纤细",
+     "1girl, young woman, long straight black hair, bangs, bright eyes, white knit cardigan, light blue dress, silver necklace, slender, gentle"),
+    ("male_second", "男二", "main", "m", 1303,
+     "25 岁左右的儒雅精英，栗色微卷短发，金丝边眼镜，温和含笑，深灰色三件套西装，白衬衫领带，腕表，斯文成熟",
+     "1boy, mature man, wavy brown hair, gold-rimmed glasses, gentle smile, dark grey three-piece suit, white shirt, tie, wristwatch, refined"),
+    ("female_second", "女二", "main", "f", 1404,
+     "24 岁左右的明艳职场女性，酒红色大波浪长发，红唇，黑色修身西装裙，金色耳环，踩着高跟鞋，气场强势",
+     "1girl, mature woman, long wavy wine-red hair, red lips, black fitted blazer dress, gold earrings, high heels, confident glamorous"),
+    ("extra_m_a", "路人男甲", "extra", "m", 1505,
+     "30 岁左右的路人上班族，黑色平头，普通长相，灰色短袖 T 恤配深色牛仔裤，帆布鞋，身形中等，表情平淡",
+     "1boy, ordinary man, short buzz cut, plain face, grey t-shirt, dark jeans, sneakers, average build, office worker"),
+    ("extra_m_b", "路人男乙", "extra", "m", 1606,
+     "45 岁左右微胖的中年男子，短发有些花白，圆脸，格子衬衫配黑色休闲裤，腰挂钥匙串，手里拎着塑料袋，市井气",
+     "1boy, middle-aged man, slightly chubby, short greying hair, round face, plaid shirt, black casual pants, plastic bag, townsman"),
+    ("extra_m_c", "路人男丙", "extra", "m", 1707,
+     "17 岁左右的高中生少年，黑色寸头，黑框眼镜，黑色连帽卫衣配灰色运动裤，背着双肩书包，学生气十足",
+     "1boy, teenage student, short black hair, black-framed glasses, black hoodie, grey sweatpants, backpack, youthful"),
+    ("extra_m_d", "路人男丁", "extra", "m", 1808,
+     "35 岁左右的壮实男子，肤色偏深，利落短发，深蓝工装夹克配卡其裤，工装靴，双手插兜，沉默寡言",
+     "1boy, burly man, tanned skin, short hair, dark blue work jacket, khaki pants, work boots, hands in pockets, serious"),
+    ("extra_f_a", "路人女甲", "extra", "f", 1909,
+     "25 岁左右的邻家女孩，棕色高马尾，圆脸笑眼，白色短袖 T 恤配浅蓝牛仔裤，帆布包，清爽自然",
+     "1girl, young woman, brown high ponytail, round face, smiling eyes, white t-shirt, light blue jeans, canvas tote bag, fresh natural"),
+    ("extra_f_b", "路人女乙", "extra", "f", 2010,
+     "40 岁左右的中年阿姨，齐耳短卷发，微胖，碎花连衣裙外搭米色针织开衫，提着手提包，和蔼热心",
+     "1girl, middle-aged woman, short curly hair, slightly plump, floral dress, beige knit cardigan, handbag, kind warm"),
+    ("extra_f_c", "路人女丙", "extra", "f", 2111,
+     "16 岁左右的活泼少女，黑色双马尾系粉色蝴蝶结，粉色卫衣配百褶短裙，白色长袜，元气可爱",
+     "1girl, teenage girl, black twin tails, pink ribbon, pink hoodie, pleated skirt, white socks, energetic cute"),
+    ("extra_f_d", "路人女丁", "extra", "f", 2212,
+     "30 岁左右的干练女职员，黑色齐肩短发，白衬衫配黑色铅笔裙，胸前挂着工牌，抱着文件夹，神情专注",
+     "1girl, office lady, shoulder-length black hair, white shirt, black pencil skirt, id badge, holding folder, professional"),
+]
+
+
+def _st_default_char_library():
+    out = []
+    for sid, label, kind, gender, seed, cn, en in _ST_DEFAULT_SLOTS:
+        out.append({"id": sid, "label": label, "kind": kind, "gender": gender, "desc_cn": cn, "desc_en": en,
+                    "seed": seed, "voice": "", "custom": False,
+                    "three_view": {"sheet": "", "front": "", "side": "", "back": ""}})
+    return out
+
+
+def _st_norm_char_slot(s, i=0):
+    s = s if isinstance(s, dict) else {}
+    tv = s.get("three_view") if isinstance(s.get("three_view"), dict) else {}
+    return {
+        "id": _st_safe_id(s.get("id")) or ("s%d" % (i + 1)),
+        "label": _st_str(s.get("label"), 20) or ("角色%d" % (i + 1)),
+        "kind": s.get("kind") if s.get("kind") in ("main", "extra") else "extra",
+        "gender": s.get("gender") if s.get("gender") in ("m", "f") else "",
+        "desc_cn": _st_str(s.get("desc_cn"), 600),
+        "desc_en": _st_str(s.get("desc_en"), 600),
+        "seed": _st_int(s.get("seed"), 123456789),
+        "voice": _st_str(s.get("voice"), 60),
+        "custom": bool(s.get("custom")),
+        "three_view": {k: _st_str(tv.get(k), 300) for k in ("sheet", "front", "side", "back")},
     }
-    for i, c in enumerate(p.get("characters") or []):
-        if not isinstance(c, dict):
+
+
+def st_char_library_save(slots):
+    out, seen = [], set()
+    for i, x in enumerate(slots if isinstance(slots, list) else []):
+        if not isinstance(x, dict):
             continue
-        tv = c.get("three_view") if isinstance(c.get("three_view"), dict) else {}
-        out["characters"].append({
-            "id": _st_safe_id(c.get("id")) or ("c%d" % (i + 1)),
-            "name": _st_str(c.get("name"), 40) or ("角色%d" % (i + 1)),
-            "desc_cn": _st_str(c.get("desc_cn"), 600),
-            "desc_en": _st_str(c.get("desc_en"), 600),
-            "seed": _st_int(c.get("seed"), 123456789),
-            "voice": _st_str(c.get("voice"), 60),
+        c = _st_norm_char_slot(x, i)
+        base = c["id"]; n = 1
+        while c["id"] in seen:
+            n += 1
+            c["id"] = "%s_%d" % (base, n)
+        seen.add(c["id"]); out.append(c)
+    if not out:
+        out = _st_default_char_library()
+    try:
+        tmp = CHAR_LIB_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"version": 1, "slots": out}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, CHAR_LIB_PATH)
+    except Exception:
+        pass
+    return out
+
+
+def st_char_library_load():
+    try:
+        raw = json.load(open(CHAR_LIB_PATH, encoding="utf-8"))
+        slots = raw.get("slots") if isinstance(raw, dict) else raw
+        if isinstance(slots, list) and slots:
+            out, seen = [], set()
+            for i, x in enumerate(slots):
+                if not isinstance(x, dict):
+                    continue
+                c = _st_norm_char_slot(x, i)
+                base = c["id"]; n = 1
+                while c["id"] in seen:
+                    n += 1
+                    c["id"] = "%s_%d" % (base, n)
+                seen.add(c["id"]); out.append(c)
+            if out:
+                return out
+    except Exception:
+        pass
+    slots = _st_default_char_library()
+    try:
+        if not os.path.exists(CHAR_LIB_PATH):
+            st_char_library_save(slots)
+    except Exception:
+        pass
+    return slots
+
+
+def st_char_library_reset(slot_id=""):
+    sid = _st_safe_id(slot_id)
+    slots = st_char_library_load()
+    dflt = {d["id"]: d for d in _st_default_char_library()}
+    if sid:
+        for i, s in enumerate(slots):
+            if s["id"] == sid and sid in dflt:
+                d = dict(dflt[sid])
+                d["three_view"] = dict(s.get("three_view") or d["three_view"])   # 三视图保留
+                slots[i] = d
+        return st_char_library_save(slots)
+    custom = [s for s in slots if s.get("custom") or s["id"] not in dflt]
+    return st_char_library_save(_st_default_char_library() + custom)
+
+
+# ---------------------------- 项目：cast 映射 + 章节 + 分镜 --------------------
+def _st_new_cast(slot, name=""):
+    return {"slot": _st_safe_id(slot), "name": _st_str(name, 40), "desc_cn": "", "desc_en": "", "seed": 0,
+            "voice": "", "three_view": {"sheet": "", "front": "", "side": "", "back": ""}, "face_ref": "", "note": ""}
+
+
+def _st_norm_cast(raw):
+    out, used = [], set()
+    for e in raw or []:
+        if not isinstance(e, dict):
+            continue
+        slot = _st_safe_id(e.get("slot"))
+        if not slot or slot in used:
+            continue
+        used.add(slot)
+        tv = e.get("three_view") if isinstance(e.get("three_view"), dict) else {}
+        c = _st_new_cast(slot)
+        c.update({
+            "name": _st_str(e.get("name"), 40),
+            "desc_cn": _st_str(e.get("desc_cn"), 600),
+            "desc_en": _st_str(e.get("desc_en"), 600),
+            "seed": _st_int(e.get("seed"), 0),
+            "voice": _st_str(e.get("voice"), 60),
             "three_view": {k: _st_str(tv.get(k), 300) for k in ("sheet", "front", "side", "back")},
-            "face_ref": _st_str(c.get("face_ref"), 300),
+            "face_ref": _st_str(e.get("face_ref"), 300),
+            "note": _st_str(e.get("note"), 100),
         })
-    # 角色 id 去重
-    seen = set()
-    for i, c in enumerate(out["characters"]):
-        if c["id"] in seen:
-            c["id"] = "c%d" % (i + 1)
-        seen.add(c["id"])
-    for i, s in enumerate(p.get("scenes") or []):
+        out.append(c)
+    return out
+
+
+def _st_guess_gender(name, desc):
+    t = str(name or "") + " " + str(desc or "")
+    if re.search(r"[女妹姐娘母婆姑姨]|少女|女生|女孩|姑娘|公主|小姐|夫人|太太|她|裙|长发|马尾|辫|口红|高跟鞋", t):
+        return "f"
+    if re.search(r"[男哥弟爸父叔爷]|少年|男生|男孩|先生|男人|他|胡子|西装|领带|寸头", t):
+        return "m"
+    return ""
+
+
+def _st_pick_slot(lib_index, gender, used):
+    if gender == "f":
+        order = ["female_lead", "female_second"] + _ST_EXTRA_F + ["male_lead", "male_second"] + _ST_EXTRA_M
+    elif gender == "m":
+        order = ["male_lead", "male_second"] + _ST_EXTRA_M + ["female_lead", "female_second"] + _ST_EXTRA_F
+    else:
+        order = ["male_lead", "female_lead", "male_second", "female_second"]
+        for a, b in zip(_ST_EXTRA_M, _ST_EXTRA_F):
+            order += [a, b]
+    for sid in order:
+        if sid not in used and sid in lib_index:
+            return sid
+    for sid in lib_index:
+        if sid not in used:
+            return sid
+    return ""
+
+
+def _st_norm_scene_list(raw):
+    out, seen = [], set()
+    for s in raw or []:
         if not isinstance(s, dict):
             continue
+        sid = _st_safe_id(s.get("id")) or ("s%d" % (len(out) + 1))
+        base = sid; n = 1
+        while sid in seen:
+            n += 1; sid = "%s_%d" % (base, n)
+        seen.add(sid)
         refs = [str(x)[:300] for x in (s.get("refs") or []) if str(x).strip()][:8]
-        out["scenes"].append({
-            "id": _st_safe_id(s.get("id")) or ("s%d" % (i + 1)),
-            "name": _st_str(s.get("name"), 40) or ("场景%d" % (i + 1)),
-            "desc_cn": _st_str(s.get("desc_cn"), 600),
-            "desc_en": _st_str(s.get("desc_en"), 600),
-            "refs": refs,
-        })
-    seen_s = set()
-    for i, s in enumerate(out["scenes"]):
-        if s["id"] in seen_s:
-            s["id"] = "s%d" % (i + 1)
-        seen_s.add(s["id"])
-    for s in p.get("shots") or []:
+        out.append({"id": sid, "name": _st_str(s.get("name"), 40) or ("场景%d" % (len(out) + 1)),
+                    "desc_cn": _st_str(s.get("desc_cn"), 600), "desc_en": _st_str(s.get("desc_en"), 600), "refs": refs})
+    return out
+
+
+def _st_norm_shot_list(raw, cast_slots, scene_ids, resolve=None):
+    out, seen = [], set()
+    for s in raw or []:
         if not isinstance(s, dict):
             continue
         dl = []
         for d in (s.get("dialogue") or []):
             if isinstance(d, dict) and _st_str(d.get("text"), 300):
-                dl.append({"who": _st_safe_id(d.get("who")), "text": _st_str(d.get("text"), 300),
+                who = (resolve(str(d.get("who") or "")) if resolve else _st_safe_id(d.get("who")))
+                dl.append({"who": who if who in cast_slots else "", "text": _st_str(d.get("text"), 300),
                            "emotion": _st_str(d.get("emotion"), 30)})
         dur = _st_int(s.get("duration"), 5)
         dur = 3 if dur < 3 else (10 if dur > 10 else dur)
         stt = s.get("status") if s.get("status") in ST_STATUS else "pending"
-        out["shots"].append({
-            "id": _st_safe_id(s.get("id")) or ("sh%02d" % (len(out["shots"]) + 1)),
-            "no": len(out["shots"]) + 1,
-            "scene_id": _st_safe_id(s.get("scene_id")),
-            "characters": [_st_safe_id(x) for x in (s.get("characters") or []) if _st_safe_id(x)],
+        shid = _st_safe_id(s.get("id")) or ("sh%02d" % (len(out) + 1))
+        base = shid; n = 1
+        while shid in seen:
+            n += 1; shid = "%s_%d" % (base, n)
+        seen.add(shid)
+        scid = _st_safe_id(s.get("scene_id"))
+        chs = []
+        for x in (s.get("characters") or []):
+            t = (resolve(str(x or "")) if resolve else _st_safe_id(x))
+            if t and t in cast_slots and t not in chs:
+                chs.append(t)
+        out.append({
+            "id": shid, "no": len(out) + 1,
+            "scene_id": scid if scid in scene_ids else "",
+            "characters": chs,
             "shot_size": _st_str(s.get("shot_size"), 16) or "中景",
             "camera": _st_str(s.get("camera"), 24) or "固定镜头",
             "duration": dur,
@@ -8958,20 +9134,121 @@ def _st_norm_project(p):
             "video": _st_str(s.get("video"), 300),
             "status": stt,
         })
-    cids = {c["id"] for c in out["characters"]}
-    sids = {s["id"] for s in out["scenes"]}
-    seen_sh = set()
-    for i, s in enumerate(out["shots"]):
-        s["no"] = i + 1
-        if s["id"] in seen_sh:
-            s["id"] = "sh%02d" % (i + 1)
-        seen_sh.add(s["id"])
-        s["characters"] = [x for x in s["characters"] if x in cids]
-        if s["scene_id"] and s["scene_id"] not in sids:
-            s["scene_id"] = ""
-        for d in s["dialogue"]:
-            if d["who"] and d["who"] not in cids:
-                d["who"] = ""
+    return out
+
+
+def _st_norm_chapter(ch, idx, cast_slots, resolve=None):
+    ch = ch if isinstance(ch, dict) else {}
+    scenes = _st_norm_scene_list(ch.get("scenes"))
+    shots = _st_norm_shot_list(ch.get("shots"), cast_slots, {s["id"] for s in scenes}, resolve)
+    return {"id": _st_safe_id(ch.get("id")) or ("ch%02d" % (idx + 1)),
+            "title": _st_str(ch.get("title"), 80) or ("第%d章" % (idx + 1)),
+            "synopsis": _st_str(ch.get("synopsis"), 4000), "scenes": scenes, "shots": shots}
+
+
+def _st_norm_project(p):
+    p = p if isinstance(p, dict) else {}
+    now = _st_now()
+    lib = st_char_library_load()
+    lib_index = {s["id"]: s for s in lib}
+    out = {
+        "id": _st_safe_id(p.get("id")) or ("p_" + time.strftime("%Y%m%d_%H%M%S") + "_" + uuid.uuid4().hex[:4]),
+        "title": _st_str(p.get("title"), 80) or "未命名项目",
+        "style": p.get("style") if p.get("style") in ST_STYLES else "anime",
+        "ratio": p.get("ratio") if p.get("ratio") in ST_RATIOS else "9:16",
+        "fps": 16,
+        "synopsis": _st_str(p.get("synopsis"), 6000),
+        "created": _st_str(p.get("created"), 32) or now,
+        "updated": now,
+        "cast": [], "chapters": [], "active_chapter": "",
+    }
+    raw_cast = p.get("cast") if isinstance(p.get("cast"), list) else None
+    legacy_ids = {}
+    if raw_cast is None:
+        # 旧版项目：characters[] → 按性别 / 顺序映射到默认槽位，原描述作为该项目单独改写保留
+        raw_cast = []; used = set()
+        for i, c in enumerate(p.get("characters") or []):
+            if not isinstance(c, dict):
+                continue
+            nm = _st_str(c.get("name"), 40); dc = _st_str(c.get("desc_cn"), 600)
+            slot = _st_pick_slot(lib_index, _st_guess_gender(nm, dc), used) or ("old_" + (_st_safe_id(c.get("id")) or str(i + 1)))
+            used.add(slot)
+            lid = _st_safe_id(c.get("id"))
+            if lid:
+                legacy_ids[lid] = slot
+            raw_cast.append({"slot": slot, "name": nm, "desc_cn": dc, "desc_en": c.get("desc_en"),
+                             "seed": c.get("seed"), "voice": c.get("voice"), "three_view": c.get("three_view"),
+                             "face_ref": c.get("face_ref")})
+    out["cast"] = _st_norm_cast(raw_cast)
+    cast_slots = {c["slot"] for c in out["cast"]}
+    name2slot = {}
+    for c in out["cast"]:
+        if c.get("name"):
+            name2slot.setdefault(c["name"], c["slot"])
+    for s in lib:
+        name2slot.setdefault(s["label"], s["id"]); name2slot.setdefault(s["id"], s["id"])
+    for lid, slot in legacy_ids.items():
+        name2slot.setdefault(lid, slot)
+
+    def _resolve(x):
+        raw = str(x or "").strip()
+        if not raw:
+            return ""
+        if raw in cast_slots:
+            return raw
+        if raw in name2slot:
+            return name2slot[raw]
+        sid = _st_safe_id(raw)
+        if sid and sid in cast_slots:
+            return sid
+        if sid and sid in name2slot:
+            return name2slot[sid]
+        return ""
+
+    if isinstance(p.get("chapters"), list) and p.get("chapters"):
+        raw_chs = p.get("chapters")
+    else:
+        raw_chs = [{"id": "ch01", "title": "第1章", "synopsis": p.get("synopsis") or "",
+                    "scenes": p.get("scenes") or [], "shots": p.get("shots") or []}]
+
+    # 镜头里引用了但没进 cast 的角色：自动补齐（库里有同名槽位就用库槽位，否则按性别/顺序分配空闲槽位）
+    used = set(cast_slots)
+    for ch in raw_chs:
+        if not isinstance(ch, dict):
+            continue
+        for s in ch.get("shots") or []:
+            if not isinstance(s, dict):
+                continue
+            refs = list(s.get("characters") or []) + [d.get("who") for d in (s.get("dialogue") or []) if isinstance(d, dict)]
+            for r in refs:
+                t = str(r or "").strip()
+                if not t or _resolve(t):
+                    continue
+                sid = _st_safe_id(t)
+                if sid and sid in lib_index:
+                    slot = sid; nm = ""
+                else:
+                    slot = _st_pick_slot(lib_index, _st_guess_gender(t, ""), used) or ("x_" + uuid.uuid4().hex[:5])
+                    nm = t
+                used.add(slot); cast_slots.add(slot)
+                out["cast"].append(_st_new_cast(slot, nm))
+                name2slot[t] = slot
+                if sid and sid in lib_index:
+                    name2slot.setdefault(sid, slot)
+
+    seen_ch = set()
+    for ch in raw_chs:
+        if not isinstance(ch, dict):
+            continue
+        c = _st_norm_chapter(ch, len(out["chapters"]), cast_slots, _resolve)
+        base = c["id"]; n = 1
+        while c["id"] in seen_ch:
+            n += 1; c["id"] = "%s_%d" % (base, n)
+        seen_ch.add(c["id"]); out["chapters"].append(c)
+    if not out["chapters"]:
+        out["chapters"].append({"id": "ch01", "title": "第1章", "synopsis": out["synopsis"], "scenes": [], "shots": []})
+    want = _st_safe_id(p.get("active_chapter"))
+    out["active_chapter"] = want if any(c["id"] == want for c in out["chapters"]) else out["chapters"][0]["id"]
     return out
 
 
@@ -9008,6 +9285,10 @@ def story_delete_project(pid):
     return {"ok": True}
 
 
+def _st_all_shots(p):
+    return [s for ch in (p.get("chapters") or []) for s in (ch.get("shots") or [])]
+
+
 def story_list_projects(seed_if_empty=True):
     try:
         os.makedirs(PROJECTS_DIR, exist_ok=True)
@@ -9028,12 +9309,12 @@ def story_list_projects(seed_if_empty=True):
         if not isinstance(p, dict):
             continue
         p = _st_norm_project(p)
-        shots = p.get("shots") or []
-        chars = p.get("characters") or []
+        shots = _st_all_shots(p)
+        chars = p.get("cast") or []
         items.append({
             "id": p["id"], "title": p["title"], "style": p["style"], "ratio": p["ratio"],
             "created": p["created"], "updated": p["updated"],
-            "n_chars": len(chars), "n_shots": len(shots),
+            "n_chars": len(chars), "n_chapters": len(p.get("chapters") or []), "n_shots": len(shots),
             "n_sheets": sum(1 for c in chars if (c.get("three_view") or {}).get("sheet")),
             "n_frames": sum(1 for s in shots if s.get("start_image") and s.get("end_image")),
             "n_videos": sum(1 for s in shots if s.get("video")),
@@ -9054,40 +9335,43 @@ def story_list_projects(seed_if_empty=True):
 
 
 def _st_sample_project():
-    """首次打开「长视频项目」自动放进去的示例（可直接看页面结构，也可删除）"""
+    """首次打开「长视频」自动放进去的示例（新格式：cast 槽位→名字 + chapters）"""
     return {
         "id": "p_sample_rain",
         "title": "示例 · 雨夜重逢（第一集）",
         "style": "anime", "ratio": "9:16",
         "synopsis": "雨夜，林夏独自在天台等一个人。陈默撑着黑伞出现，两人隔着雨幕对视；随后街角咖啡店里，一杯热咖啡推到林夏面前。",
-        "characters": [
-            {"id": "c1", "name": "林夏", "desc_cn": "黑色长直发，白衬衫，银色耳坠，神情清冷的年轻女生",
-             "desc_en": "young woman, long straight black hair, white blouse, silver earrings, calm expression", "seed": 123456789},
-            {"id": "c2", "name": "陈默", "desc_cn": "黑色短发，深色风衣，眉眼冷峻的年轻男人",
-             "desc_en": "young man, short black hair, dark trench coat, sharp eyebrows", "seed": 234567890},
+        "cast": [
+            {"slot": "male_lead", "name": "陈默"},
+            {"slot": "female_lead", "name": "林夏"},
         ],
-        "scenes": [
-            {"id": "s1", "name": "天台 · 雨夜", "desc_cn": "城市高楼天台，霓虹在雨幕中晕开，栏杆被雨打湿", "refs": []},
-            {"id": "s2", "name": "街角咖啡店", "desc_cn": "暖黄灯光的街角咖啡店，玻璃窗上全是雨痕", "refs": []},
-        ],
-        "shots": [
-            {"id": "sh01", "scene_id": "s1", "characters": ["c1"], "shot_size": "中景", "camera": "固定镜头", "duration": 5,
-             "desc": "雨夜天台，林夏独自站在栏杆边，风吹动她的长发", "action": "林夏站在天台栏杆边，缓缓回头", "dialogue": [], "status": "pending"},
-            {"id": "sh02", "scene_id": "s1", "characters": ["c1"], "shot_size": "近景", "camera": "缓慢推近", "duration": 5,
-             "desc": "林夏侧脸，雨珠顺着发梢滴落", "action": "林夏低头轻轻叹息",
-             "dialogue": [{"who": "c1", "text": "你终于来了。", "emotion": "平静"}], "status": "pending"},
-            {"id": "sh03", "scene_id": "s1", "characters": ["c2"], "shot_size": "中景", "camera": "固定镜头", "duration": 5,
-             "desc": "陈默撑着黑伞从楼梯间走上来，风衣下摆被风吹起", "action": "陈默撑伞走到天台中央，停下脚步", "dialogue": [], "status": "pending"},
-            {"id": "sh04", "scene_id": "s1", "characters": ["c1", "c2"], "shot_size": "近景", "camera": "缓慢推近", "duration": 5,
-             "desc": "两人隔着雨幕对视，林夏的眼神从惊讶变得平静", "action": "林夏抬起头，与陈默对视",
-             "dialogue": [{"who": "c2", "text": "对不起，我来晚了。", "emotion": "低沉"}], "status": "pending"},
-            {"id": "sh05", "scene_id": "s1", "characters": ["c1"], "shot_size": "特写", "camera": "固定镜头", "duration": 5,
-             "desc": "林夏眼眶微红，却努力扯出一个笑", "action": "林夏笑中带泪，轻轻摇头",
-             "dialogue": [{"who": "c1", "text": "没关系，我一直在等。", "emotion": "哽咽"}], "status": "pending"},
-            {"id": "sh06", "scene_id": "s2", "characters": ["c1", "c2"], "shot_size": "中景", "camera": "缓慢横移", "duration": 5,
-             "desc": "街角咖啡店窗边，两人面对面坐着，玻璃窗外雨还在下", "action": "两人坐在窗边，陈默把一杯热咖啡推到林夏面前",
-             "dialogue": [], "status": "pending"},
-        ],
+        "active_chapter": "ch01",
+        "chapters": [{
+            "id": "ch01", "title": "第一章 雨夜重逢",
+            "synopsis": "雨夜天台，林夏等来了撑伞的陈默；两人在街角咖啡店坐下。",
+            "scenes": [
+                {"id": "s1", "name": "天台 · 雨夜", "desc_cn": "城市高楼天台，霓虹在雨幕中晕开，栏杆被雨打湿", "refs": []},
+                {"id": "s2", "name": "街角咖啡店", "desc_cn": "暖黄灯光的街角咖啡店，玻璃窗上全是雨痕", "refs": []},
+            ],
+            "shots": [
+                {"id": "sh01", "scene_id": "s1", "characters": ["female_lead"], "shot_size": "中景", "camera": "固定镜头", "duration": 5,
+                 "desc": "雨夜天台，林夏独自站在栏杆边，风吹动她的长发", "action": "林夏站在天台栏杆边，缓缓回头", "dialogue": [], "status": "pending"},
+                {"id": "sh02", "scene_id": "s1", "characters": ["female_lead"], "shot_size": "近景", "camera": "缓慢推近", "duration": 5,
+                 "desc": "林夏侧脸，雨珠顺着发梢滴落", "action": "林夏低头轻轻叹息",
+                 "dialogue": [{"who": "female_lead", "text": "你终于来了。", "emotion": "平静"}], "status": "pending"},
+                {"id": "sh03", "scene_id": "s1", "characters": ["male_lead"], "shot_size": "中景", "camera": "固定镜头", "duration": 5,
+                 "desc": "陈默撑着黑伞从楼梯间走上来，风衣下摆被风吹起", "action": "陈默撑伞走到天台中央，停下脚步", "dialogue": [], "status": "pending"},
+                {"id": "sh04", "scene_id": "s1", "characters": ["female_lead", "male_lead"], "shot_size": "近景", "camera": "缓慢推近", "duration": 5,
+                 "desc": "两人隔着雨幕对视，林夏的眼神从惊讶变得平静", "action": "林夏抬起头，与陈默对视",
+                 "dialogue": [{"who": "male_lead", "text": "对不起，我来晚了。", "emotion": "低沉"}], "status": "pending"},
+                {"id": "sh05", "scene_id": "s1", "characters": ["female_lead"], "shot_size": "特写", "camera": "固定镜头", "duration": 5,
+                 "desc": "林夏眼眶微红，却努力扯出一个笑", "action": "林夏笑中带泪，轻轻摇头",
+                 "dialogue": [{"who": "female_lead", "text": "没关系，我一直在等。", "emotion": "哽咽"}], "status": "pending"},
+                {"id": "sh06", "scene_id": "s2", "characters": ["female_lead", "male_lead"], "shot_size": "中景", "camera": "缓慢横移", "duration": 5,
+                 "desc": "街角咖啡店窗边，两人面对面坐着，玻璃窗外雨还在下", "action": "两人坐在窗边，陈默把一杯热咖啡推到林夏面前",
+                 "dialogue": [], "status": "pending"},
+            ],
+        }],
     }
 
 
@@ -9397,18 +9681,196 @@ def _st_llm_breakdown(cfg, text, count, duration):
     return {"characters": chars, "scenes": scenes, "shots": shots}
 
 
+_ST_ASSET_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+
+
+def st_asset_path(name):
+    n = os.path.basename(str(name or ""))
+    if not n or not _ST_ASSET_RE.match(n):
+        return ""
+    return os.path.join(PROJECTS_ASSET_DIR, n)
+
+
+def st_asset_save(filename, data_b64):
+    """保存导入的三视图 / 设定图到 projects/assets/，返回引用 story_asset:<文件名>"""
+    raw = str(data_b64 or "")
+    if raw.startswith("data:") and "," in raw:
+        raw = raw.split(",", 1)[1]
+    try:
+        data = base64.b64decode(raw)
+    except Exception:
+        raise ValueError("图片数据不合法")
+    if not data:
+        raise ValueError("图片为空")
+    if len(data) > 20 * 1024 * 1024:
+        raise ValueError("图片过大（>20MB），请压缩后再导入")
+    ext = os.path.splitext(str(filename or ""))[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"):
+        ext = ".png"
+    name = "%s_%s%s" % (time.strftime("%Y%m%d_%H%M%S"), uuid.uuid4().hex[:6], ext)
+    os.makedirs(PROJECTS_ASSET_DIR, exist_ok=True)
+    with open(os.path.join(PROJECTS_ASSET_DIR, name), "wb") as f:
+        f.write(data)
+    return "story_asset:" + name
+
+
+def _st_skill_doc_path():
+    return os.path.join(HERE, "docs", "长视频分镜Skill.md")
+
+
+def _st_import_template():
+    """外部 AI 生成分镜时参照的 JSON 模板（也用于「⬇ 格式模板」下载）"""
+    return {
+        "format": "comfy-panel-story/v1",
+        "title": "示例 · 雨夜重逢",
+        "style": "anime",
+        "ratio": "9:16",
+        "synopsis": "一句话梗概（整部 / 本章）",
+        "cast": [
+            {"slot": "male_lead", "name": "陈默"},
+            {"slot": "female_lead", "name": "林夏"},
+            {"slot": "extra_m_a", "name": "伞店老板"},
+        ],
+        "chapters": [
+            {
+                "title": "第一章 雨夜重逢",
+                "synopsis": "本章梗概：雨夜天台，林夏等来了撑伞的陈默。",
+                "scenes": [
+                    {"name": "天台 · 雨夜", "desc_cn": "城市高楼天台，霓虹在雨幕中晕开，栏杆被雨打湿",
+                     "desc_en": "city rooftop at rainy night, neon lights blurring in the rain, wet railing"}
+                ],
+                "shots": [
+                    {"scene": "天台 · 雨夜", "characters": ["female_lead"], "shot_size": "中景", "camera": "固定镜头",
+                     "duration": 5, "desc": "雨夜天台，林夏独自站在栏杆边，风吹动她的黑色长发",
+                     "action": "林夏独自站在栏杆边，低头抱臂，风吹起长发",
+                     "dialogue": [], "emotion": "", "sfx": "雨声", "bgm": "低沉钢琴"},
+                    {"scene": "天台 · 雨夜", "characters": ["female_lead", "male_lead"], "shot_size": "近景", "camera": "缓慢推近",
+                     "duration": 5, "desc": "林夏回过头，陈默撑着黑伞站在她身后，两人隔着雨幕对视",
+                     "action": "林夏缓缓回头，与撑着黑伞的陈默对视",
+                     "dialogue": [{"who": "male_lead", "text": "对不起，我来晚了。", "emotion": "低沉"}],
+                     "sfx": "雨声渐大", "bgm": "钢琴渐强"}
+                ]
+            },
+            {
+                "title": "第二章 咖啡店",
+                "synopsis": "两人躲进街角咖啡店。",
+                "scenes": [
+                    {"name": "街角咖啡店", "desc_cn": "暖黄灯光的街角咖啡店，玻璃窗上全是雨痕",
+                     "desc_en": "cozy corner cafe, warm yellow lights, raindrops on the glass window"}
+                ],
+                "shots": [
+                    {"scene": "街角咖啡店", "characters": ["female_lead", "male_lead"], "shot_size": "中景", "camera": "缓慢横移",
+                     "duration": 5, "desc": "咖啡店窗边，两人面对面坐着，窗外雨还在下",
+                     "action": "陈默把一杯热咖啡推到林夏面前",
+                     "dialogue": [{"who": "female_lead", "text": "你终于来了。", "emotion": "平静"}]}
+                ]
+            }
+        ]
+    }
+
+
+def story_import_project(body):
+    """导入外部生成的 JSON 分镜（/api/project/import）。支持 cast 为对象映射（{"男主":"陈默"}）或数组。"""
+    body = body if isinstance(body, dict) else {}
+    data = body.get("data")
+    if isinstance(data, str):
+        try:
+            data = json.loads(data.lstrip("\ufeff"))
+        except Exception as ex:
+            return {"ok": False, "error": "JSON 解析失败：" + str(ex)[:160]}
+    if not isinstance(data, dict):
+        return {"ok": False, "error": "导入内容必须是一个 JSON 对象（参考「⬇ 格式模板」）"}
+    if isinstance(data.get("project"), dict):
+        data = data["project"]
+    d = json.loads(json.dumps(data, ensure_ascii=False))   # 深拷贝，避免改到入参
+    lib = st_char_library_load()
+    lib_index = {s["id"]: s for s in lib}
+    label2id = {}
+    for s in lib:
+        label2id[s["label"]] = s["id"]; label2id[s["id"]] = s["id"]
+    notes = []
+
+    # cast 也允许写成映射对象：{"男主": "陈默", "女主": "林夏"}
+    if isinstance(d.get("cast"), dict):
+        arr = []
+        for kk, vv in d["cast"].items():
+            slot = label2id.get(str(kk).strip()) or _st_safe_id(kk)
+            if not slot:
+                continue
+            if isinstance(vv, dict):
+                e = dict(vv); e["slot"] = slot
+            else:
+                e = {"slot": slot, "name": _st_str(vv, 40)}
+            arr.append(e)
+        d["cast"] = arr
+
+    if isinstance(d.get("cast"), list):
+        fixed, used = [], set()
+        for e in d["cast"]:
+            if isinstance(e, str):
+                e = {"name": e.strip()}
+            if not isinstance(e, dict):
+                continue
+            e = dict(e)
+            slot = _st_safe_id(e.get("slot"))
+            if not slot:
+                slot = label2id.get(str(e.get("slot_label") or e.get("label") or "").strip(), "")
+            if slot:
+                used.add(slot)
+            e["slot"] = slot
+            fixed.append(e)
+        for e in fixed:
+            if not e.get("slot"):
+                g = _st_guess_gender(e.get("name"), e.get("desc_cn"))
+                slot = _st_pick_slot(lib_index, g, used) or ("x_" + uuid.uuid4().hex[:5])
+                used.add(slot); e["slot"] = slot
+                if e.get("name"):
+                    notes.append("角色「%s」没指定槽位，已映射到「%s」" % (e["name"], (lib_index.get(slot) or {}).get("label", slot)))
+        d["cast"] = fixed
+
+    # 顶层直接给 scenes/shots 也当成第 1 章；支持单章 {"chapter": {...}}
+    if not isinstance(d.get("chapters"), list) or not d.get("chapters"):
+        if isinstance(d.get("chapter"), dict):
+            d["chapters"] = [d["chapter"]]
+        elif any(k in d for k in ("shots", "scenes")):
+            d["chapters"] = [{"title": d.get("chapter_title") or "第1章", "synopsis": d.get("synopsis") or "",
+                              "scenes": d.get("scenes") or [], "shots": d.get("shots") or []}]
+    if not isinstance(d.get("chapters"), list):
+        return {"ok": False, "error": "缺少 chapters：至少给一章，每章里有 scenes 和 shots"}
+    for ch in d["chapters"]:
+        if not isinstance(ch, dict):
+            continue
+        scenes = ch.get("scenes") if isinstance(ch.get("scenes"), list) else []
+        for j, sc in enumerate(scenes):
+            if isinstance(sc, dict) and not sc.get("id"):
+                sc["id"] = "s%d" % (j + 1)
+        name2sid = {str(sc.get("name") or "").strip(): sc.get("id") for sc in scenes if isinstance(sc, dict) and sc.get("name")}
+        for s in ch.get("shots") or []:
+            if isinstance(s, dict) and not s.get("scene_id"):
+                sn = str(s.get("scene") or "").strip()
+                if sn and sn in name2sid:
+                    s["scene_id"] = name2sid[sn]
+    if not any((isinstance(ch, dict) and ch.get("shots")) for ch in d["chapters"]):
+        return {"ok": False, "error": "chapters 里没有任何 shots（分镜镜头）"}
+
+    d["id"] = _st_safe_id(body.get("overwrite_id")) or ""
+    if not d.get("title"):
+        d["title"] = _st_str(os.path.splitext(str(body.get("filename") or ""))[0], 60) or "导入项目"
+    d.pop("format", None)
+    p = story_save_project(d)
+    return {"ok": True, "project": p, "notes": notes}
+
+
 def story_breakdown(body):
     body = body if isinstance(body, dict) else {}
     text = _st_str(body.get("text"), 30000)
     if len(text) < 8:
         return {"ok": False, "error": "请先粘贴至少一两句话的小说/剧本内容"}
     style = body.get("style") if body.get("style") in ST_STYLES else "anime"
-    count = _st_int(body.get("count"), 8)
-    count = max(1, min(40, count))
+    count = max(1, min(40, _st_int(body.get("count"), 8)))
     duration = _st_int(body.get("duration"), 5)
     duration = 3 if duration < 3 else (10 if duration > 10 else duration)
-    engine, warn = "rule", ""
-    frag = None
+    engine, warn, frag = "rule", "", None
     cfg = _st_llm_cfg()
     if cfg:
         try:
@@ -9424,8 +9886,24 @@ def story_breakdown(body):
             frag = _st_rule_breakdown(text, count, duration)
         except Exception as ex:
             return {"ok": False, "error": str(ex)[:300]}
+    # 拆出来的角色名 → 默认槽位（男主/女主/男二/女二/路人…），镜头 / 台词引用改写成槽位 id
+    lib = st_char_library_load()
+    lib_index = {s["id"]: s for s in lib}
+    used, id2slot, cast = set(), {}, []
+    for c in frag["characters"]:
+        g = _st_guess_gender(c.get("name"), c.get("desc_cn"))
+        slot = _st_pick_slot(lib_index, g, used) or ("x_" + uuid.uuid4().hex[:5])
+        used.add(slot); id2slot[c["id"]] = slot
+        # 只映射名字；外观沿用角色库里该槽位的默认描述（不在拆解时写入单独覆盖）
+        e = _st_new_cast(slot, c.get("name"))
+        e["voice"] = _st_str(c.get("voice"), 60)
+        cast.append(e)
+    for s in frag["shots"]:
+        s["characters"] = [id2slot.get(x, x) for x in s.get("characters") or []]
+        for d in s.get("dialogue") or []:
+            d["who"] = id2slot.get(d.get("who"), "")
     return {"ok": True, "engine": engine, "warn": warn, "style": style,
-            "characters": frag["characters"], "scenes": frag["scenes"], "shots": frag["shots"]}
+            "cast": cast, "characters": frag["characters"], "scenes": frag["scenes"], "shots": frag["shots"]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -9547,6 +10025,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not pj:
                     self.send_json({"ok": False, "error": "项目不存在"}, 404); return
                 self.send_json({"ok": True, "project": pj}); return
+            if path == "/api/char_library":
+                self.send_json({"ok": True, "slots": st_char_library_load()}); return
+            if path == "/api/story/template":
+                self.send_json(_st_import_template()); return
+            if path == "/api/story/skill":
+                fp = _st_skill_doc_path()
+                if not os.path.isfile(fp):
+                    self.send_json({"error": "缺少 docs/长视频分镜Skill.md"}, 404); return
+                self.send_raw(open(fp, "rb").read(), "text/markdown; charset=utf-8"); return
+            if path == "/api/story/asset":
+                fp = st_asset_path((qs.get("name") or [""])[0])
+                if not fp or not os.path.isfile(fp):
+                    self.send_json({"error": "文件不存在"}, 404); return
+                self.send_file(fp); return
             if path == "/api/status":
                 st = comfy_status()
                 q = comfy_queue()
@@ -9788,6 +10280,35 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/project/delete":
                 self.send_json(story_delete_project(body.get("id") if isinstance(body, dict) else "")); return
+            if path == "/api/char_library/save":
+                try:
+                    slots = st_char_library_save(body.get("slots") if isinstance(body, dict) else [])
+                    self.send_json({"ok": True, "slots": slots})
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/char_library/reset":
+                try:
+                    sid = body.get("id") if isinstance(body, dict) else ""
+                    self.send_json({"ok": True, "slots": st_char_library_reset(sid or "")})
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/asset":
+                try:
+                    ref = st_asset_save(body.get("filename") if isinstance(body, dict) else "",
+                                        body.get("data") if isinstance(body, dict) else "")
+                    self.send_json({"ok": True, "ref": ref, "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])})
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/project/import":
+                try:
+                    res = story_import_project(body)
+                    self.send_json(res, 200 if res.get("ok") else 400)
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:400]}, 400)
+                return
             if path == "/api/story/breakdown":
                 try:
                     res = story_breakdown(body)

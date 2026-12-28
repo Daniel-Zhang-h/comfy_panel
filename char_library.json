@@ -1,0 +1,209 @@
+{
+ "version": 1,
+ "slots": [
+  {
+   "id": "male_lead",
+   "label": "男主",
+   "kind": "main",
+   "gender": "m",
+   "desc_cn": "22 岁左右的清俊青年，黑色短碎发，剑眉杏眼，鼻梁挺直，白色衬衫外搭深蓝短款夹克，黑色长裤，干净利落带少年感",
+   "desc_en": "1boy, young man, short messy black hair, sharp eyebrows, handsome, white shirt, navy jacket, black pants, clean sharp look",
+   "seed": 1101,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "female_lead",
+   "label": "女主",
+   "kind": "main",
+   "gender": "f",
+   "desc_cn": "20 岁左右的清丽女孩，及腰黑色长直发，空气刘海，明亮杏眼，白色针织开衫配浅蓝连衣裙，银色细项链，身姿纤细",
+   "desc_en": "1girl, young woman, long straight black hair, bangs, bright eyes, white knit cardigan, light blue dress, silver necklace, slender, gentle",
+   "seed": 1202,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "male_second",
+   "label": "男二",
+   "kind": "main",
+   "gender": "m",
+   "desc_cn": "25 岁左右的儒雅精英，栗色微卷短发，金丝边眼镜，温和含笑，深灰色三件套西装，白衬衫领带，腕表，斯文成熟",
+   "desc_en": "1boy, mature man, wavy brown hair, gold-rimmed glasses, gentle smile, dark grey three-piece suit, white shirt, tie, wristwatch, refined",
+   "seed": 1303,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "female_second",
+   "label": "女二",
+   "kind": "main",
+   "gender": "f",
+   "desc_cn": "24 岁左右的明艳职场女性，酒红色大波浪长发，红唇，黑色修身西装裙，金色耳环，踩着高跟鞋，气场强势",
+   "desc_en": "1girl, mature woman, long wavy wine-red hair, red lips, black fitted blazer dress, gold earrings, high heels, confident glamorous",
+   "seed": 1404,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_m_a",
+   "label": "路人男甲",
+   "kind": "extra",
+   "gender": "m",
+   "desc_cn": "30 岁左右的路人上班族，黑色平头，普通长相，灰色短袖 T 恤配深色牛仔裤，帆布鞋，身形中等，表情平淡",
+   "desc_en": "1boy, ordinary man, short buzz cut, plain face, grey t-shirt, dark jeans, sneakers, average build, office worker",
+   "seed": 1505,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_m_b",
+   "label": "路人男乙",
+   "kind": "extra",
+   "gender": "m",
+   "desc_cn": "45 岁左右微胖的中年男子，短发有些花白，圆脸，格子衬衫配黑色休闲裤，腰挂钥匙串，手里拎着塑料袋，市井气",
+   "desc_en": "1boy, middle-aged man, slightly chubby, short greying hair, round face, plaid shirt, black casual pants, plastic bag, townsman",
+   "seed": 1606,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_m_c",
+   "label": "路人男丙",
+   "kind": "extra",
+   "gender": "m",
+   "desc_cn": "17 岁左右的高中生少年，黑色寸头，黑框眼镜，黑色连帽卫衣配灰色运动裤，背着双肩书包，学生气十足",
+   "desc_en": "1boy, teenage student, short black hair, black-framed glasses, black hoodie, grey sweatpants, backpack, youthful",
+   "seed": 1707,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_m_d",
+   "label": "路人男丁",
+   "kind": "extra",
+   "gender": "m",
+   "desc_cn": "35 岁左右的壮实男子，肤色偏深，利落短发，深蓝工装夹克配卡其裤，工装靴，双手插兜，沉默寡言",
+   "desc_en": "1boy, burly man, tanned skin, short hair, dark blue work jacket, khaki pants, work boots, hands in pockets, serious",
+   "seed": 1808,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_f_a",
+   "label": "路人女甲",
+   "kind": "extra",
+   "gender": "f",
+   "desc_cn": "25 岁左右的邻家女孩，棕色高马尾，圆脸笑眼，白色短袖 T 恤配浅蓝牛仔裤，帆布包，清爽自然",
+   "desc_en": "1girl, young woman, brown high ponytail, round face, smiling eyes, white t-shirt, light blue jeans, canvas tote bag, fresh natural",
+   "seed": 1909,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_f_b",
+   "label": "路人女乙",
+   "kind": "extra",
+   "gender": "f",
+   "desc_cn": "40 岁左右的中年阿姨，齐耳短卷发，微胖，碎花连衣裙外搭米色针织开衫，提着手提包，和蔼热心",
+   "desc_en": "1girl, middle-aged woman, short curly hair, slightly plump, floral dress, beige knit cardigan, handbag, kind warm",
+   "seed": 2010,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_f_c",
+   "label": "路人女丙",
+   "kind": "extra",
+   "gender": "f",
+   "desc_cn": "16 岁左右的活泼少女，黑色双马尾系粉色蝴蝶结，粉色卫衣配百褶短裙，白色长袜，元气可爱",
+   "desc_en": "1girl, teenage girl, black twin tails, pink ribbon, pink hoodie, pleated skirt, white socks, energetic cute",
+   "seed": 2111,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  },
+  {
+   "id": "extra_f_d",
+   "label": "路人女丁",
+   "kind": "extra",
+   "gender": "f",
+   "desc_cn": "30 岁左右的干练女职员，黑色齐肩短发，白衬衫配黑色铅笔裙，胸前挂着工牌，抱着文件夹，神情专注",
+   "desc_en": "1girl, office lady, shoulder-length black hair, white shirt, black pencil skirt, id badge, holding folder, professional",
+   "seed": 2212,
+   "voice": "",
+   "custom": false,
+   "three_view": {
+    "sheet": "",
+    "front": "",
+    "side": "",
+    "back": ""
+   }
+  }
+ ]
+}
