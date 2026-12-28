@@ -505,8 +505,18 @@ input[type=file]{display:none}
 .cv-in-port.hot{background:var(--pri);color:#fff;border-color:var(--pri)}
 .cv-in-port.linked{border-style:solid;background:#e8f7ef;border-color:#9fd3b3;color:#168a5a}
 .cv-in-ports{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cv-out-ports{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin-left:auto}
 .cv-out-port{font-size:10.5px;padding:3px 9px;border-radius:12px;background:#e8f7ef;border:1px solid #9fd3b3;color:#168a5a;cursor:crosshair;white-space:nowrap;touch-action:none;margin-left:auto}
 .cv-out-port:hover{background:#d6f2e2}
+.cv-pair-box{margin-top:6px;padding:7px;border:1px dashed var(--line);border-radius:8px;background:var(--bg2)}
+.cv-pair-hd{font-size:11px;font-weight:600;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
+.cv-pair-imgs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cv-pair-slot{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px;text-align:center}
+.cv-pair-slot img{width:100%;height:92px;object-fit:contain;border-radius:4px;background:#111;display:block;cursor:zoom-in}
+.cv-pair-slot .lb{font-size:10px;color:var(--tx3);margin-top:3px;display:block}
+.cv-pair-empty{width:100%;height:92px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--tx3);border-radius:4px}
+.cv-pair-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.cv-pair-acts .btn{font-size:11px;padding:3px 8px}
 .cv-node-sum{font-size:11px;color:var(--tx2);background:var(--soft);border-radius:6px;padding:4px 7px;line-height:1.45;word-break:break-all}
 .cv-node-extra{font-size:10.5px;color:var(--tx3);margin-top:3px;word-break:break-all}
 .cv-node-prev{display:flex;gap:5px;margin-top:5px}
@@ -3421,7 +3431,7 @@ const _cvDepsCache = {};
 function cvCatName(id){ return ((D && D.categories) || []).find(c => c.id === id)?.name || id || ''; }
 function cvUid(p){ return (p || 'n') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function cvSleep(ms){ return new Promise(r => setTimeout(r, ms)); }
-function cvIncomingEdge(id, field){
+function cvEdgeForInput(id, field){
   if(!cvCur) return null;
   const es = cvCur.edges || [];
   if(field){
@@ -3432,8 +3442,10 @@ function cvIncomingEdge(id, field){
   }
   return es.find(e => e.to === id) || null;
 }
+function cvIncomingEdge(id, field){ return cvEdgeForInput(id, field); }
 function cvNodeEl(id){ return [...document.querySelectorAll('#cvNodes .cv-node')].find(x => x.dataset.id === id) || null; }
 const CV_ASSET_RECIPE = '__asset__';
+const CV_PAIR_RECIPE = 'flf_pair';
 function cvIsAssetNode(n){ return !!(n && n.recipe_id === CV_ASSET_RECIPE); }
 
 /* 配方节点的输入/输出端口：每个图片/视频字段都是一个独立入参口（首尾帧=首帧图+尾帧图两个口） */
@@ -3449,6 +3461,15 @@ function cvOutputKindOf(rec, n){
   if(cvIsAssetNode(n) || (rec && rec.id === CV_ASSET_RECIPE)) return ((n && n.fields && n.fields.kind) || (rec && rec.fields && rec.fields.kind) || 'image') === 'video' ? 'video' : 'image';
   const c = String((rec && rec.category) || '');
   return ['i2v', 'flf2v', 't2v', 'v2v'].includes(c) ? 'video' : 'image';
+}
+/* 输出口：首尾帧双图节点有「首帧图」「尾帧图」两个独立输出口，可分别连到视频工作流的首帧/尾帧入参 */
+function cvOutputPortsOf(rec, n){
+  if(rec && rec.id === CV_PAIR_RECIPE) return [
+    {key: 'start', kind: 'image', label: '输出首帧图'},
+    {key: 'end', kind: 'image', label: '输出尾帧图'}
+  ];
+  const k = cvOutputKindOf(rec, n);
+  return [{key: '', kind: k, label: '输出' + cvKindLabel(k)}];
 }
 function cvKindLabel(kind){ return kind === 'video' ? '视频' : '图片'; }
 
@@ -4115,6 +4136,30 @@ function cvNodeHtml(n){
         return `<div class="cv-in-port ${inc ? 'linked' : ''}" data-node="${esc(n.id)}" data-field="${esc(p.key)}" data-kind="${p.kind}" onclick="cvEditNode('${escJs(n.id)}')" style="cursor:pointer" title="输入口（${esc(p.label)} · ${cvKindLabel(p.kind)}）：把上游节点的「输出」拖到这里；${inc ? '已接上游连线，点可查看/断开' : '不连线时点这里直接选图/上传'}">◀ ${esc(p.label)}${inc ? ' ✓' : ''}</div>`;
       }).join('')}</div>`
     : `<div class="cv-in-port none" title="${isAsset ? '素材节点是流程起点，没有入参口' : '这个工作流没有输入口（只能当流程的开头）'}">${isAsset ? '素材起点' : '无可接输入'}</div>`;
+  const outPorts = cvOutputPortsOf(rec, n);
+  const outPortsHtml = `<div class="cv-out-ports">${outPorts.map(op => {
+    const linked = (cvCur.edges || []).some(e => e.from === n.id && String(e.from_field || '') === op.key);
+    return `<div class="cv-out-port" data-node="${esc(n.id)}" data-field="${esc(op.key)}" data-kind="${op.kind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}','${escJs(op.key)}')" title="输出口（${esc(op.label)}）：按住拖到下一个节点左侧对应输入口${linked ? '（已连线）' : ''}">${esc(op.label)}${linked ? ' ✓' : ''} ●</div>`;
+  }).join('')}</div>`;
+  let pairHtml = '';
+  if(rec && rec.id === CV_PAIR_RECIPE){
+    const sOut = outs.find(o => o.slot === 'start' && mediaKindOf(o) === 'image');
+    const eOut = outs.find(o => o.slot === 'end' && mediaKindOf(o) === 'image');
+    const slotCell = (lb, o) => {
+      const u = o && (o.url || cvImgUrlFor(o.name));
+      return `<div class="cv-pair-slot">${u ? `<img src="${esc(u)}" alt="${esc(lb)}" data-src="${esc(u)}" data-kind="image" data-title="${esc(lb + ' · ' + (o.name || ''))}" data-meta="首尾帧双图 · ${esc(lb)}" onerror="this.style.visibility='hidden'">` : '<div class="cv-pair-empty">未生成</div>'}<span class="lb">${esc(lb)}${o ? ' · ' + esc(String(o.name || '').split('/').pop().slice(0, 14)) : ''}</span></div>`;
+    };
+    pairHtml = `<div class="cv-pair-box">
+      <div class="cv-pair-hd"><span>首尾帧双图 · 主体一致</span><span style="font-weight:400;color:var(--tx3)">同外形锚定 + 同种子</span></div>
+      <div class="cv-pair-imgs">${slotCell('首帧', sOut)}${slotCell('尾帧', eOut)}</div>
+      <div class="cv-pair-acts">
+        <button type="button" class="btn sec" onclick="cvRegenPair('${escJs(n.id)}','both')" title="按当前一句话描述换一个新种子重新生成首帧和尾帧两张图，两张仍是同一个主体">⟳ 重新生成两张</button>
+        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','start')" title="外形描述不变、换一个新种子只重生成首帧，主体造型与尾帧一致">⟳ 重生成首帧</button>
+        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','end')" title="外形描述不变、换一个新种子只重生成尾帧，主体造型与首帧一致">⟳ 重生成尾帧</button>
+      </div>
+      <div style="font-size:10px;color:var(--tx3);margin-top:5px">从右侧「输出首帧图 / 输出尾帧图」分别拖线到视频工作流的「首帧图 / 尾帧图」入参口</div>
+    </div>`;
+  }
   return `<div class="cv-node ${st.cls || ''} ${isAsset ? 'asset' : ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
     <div class="cv-node-hd" onpointerdown="cvDragStart(event,'${escJs(n.id)}')">
       <b title="${esc(title)}">${esc(title)}</b>
@@ -4123,12 +4168,13 @@ function cvNodeHtml(n){
     <div class="cv-node-sub">${esc(cat)}${!isAsset && !rec.id ? ' · （工作流已不存在）' : ''}${(linkedCount || (isAsset && f.value)) ? ' · 已就绪' : ''}${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 模型</span>` : ''}</div>
     <div class="cv-ports">
       ${portsHtml}
-      <div class="cv-out-port" data-node="${esc(n.id)}" data-kind="${outKind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}')" title="输出口（${cvKindLabel(outKind)}）：按住拖到下一个节点左侧对应输入口">输出${cvKindLabel(outKind)} ●</div>
+      ${outPortsHtml}
     </div>
     <div class="cv-node-sum" title="${esc(sum)}">${esc(sum)}</div>
     ${thumbs.length ? `<div class="cv-node-inthumbs">${thumbs.join('')}</div>` : ''}
     ${extra.length ? `<div class="cv-node-extra">${extra.map(esc).join(' · ')}</div>` : ''}
     ${miss.length ? `<div class="cv-node-miss">缺 ${miss.length} 个模型：${esc(miss.slice(0, 2).map(x => String(x.name).split('/').pop()).join('、'))}${miss.length > 2 ? ' 等' : ''} <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">查看 / ⬇ 下载</button></div>` : ''}
+    ${pairHtml}
     ${outHtml}
     <div class="cv-node-st ${st.cls || ''}" id="cvst_${escJs(n.id)}">${esc(st.text || '待运行')}</div>
     ${isAsset ? `<div class="cv-asset-acts"><button type="button" class="btn sec" onclick="cvEditNode('${escJs(n.id)}')">${outKind === 'video' ? '🎬 选择视频 / 上传' : '🖼 选择图片 / 上传'}</button></div>` : ''}
@@ -4141,7 +4187,7 @@ function cvNodeHtml(n){
 function cvPortPos(id, side, field){
   const stage = document.getElementById('cvStage'); const node = cvNodeEl(id);
   if(!stage || !node) return null;
-  const sel = side === 'out' ? '.cv-out-port' : (field ? `.cv-in-port[data-field="${field}"]` : '.cv-in-port');
+  const sel = side === 'out' ? (field ? `.cv-out-port[data-field="${field}"]` : '.cv-out-port') : (field ? `.cv-in-port[data-field="${field}"]` : '.cv-in-port');
   const p = node.querySelector(sel); if(!p) return null;
   const sr = stage.getBoundingClientRect(), r = p.getBoundingClientRect();
   const x = side === 'out' ? (r.right - sr.left + stage.scrollLeft) : (r.left - sr.left + stage.scrollLeft);
@@ -4154,7 +4200,7 @@ function cvRenderEdges(){
   let h = `<defs><marker id="cvArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker></defs>`;
   if(cvCur){
     for(const e of (cvCur.edges || [])){
-      const p1 = cvPortPos(e.from, 'out'), p2 = cvPortPos(e.to, 'in', e.to_field);
+      const p1 = cvPortPos(e.from, 'out', e.from_field || ''), p2 = cvPortPos(e.to, 'in', e.to_field);
       if(!p1 || !p2) continue;
       const dx = Math.max(50, Math.abs(p2.x - p1.x) * 0.45);
       const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
@@ -4163,7 +4209,7 @@ function cvRenderEdges(){
     }
   }
   if(cvConnect){
-    const p1 = cvPortPos(cvConnect.from, 'out');
+    const p1 = cvPortPos(cvConnect.from, 'out', cvConnect.from_field || '');
     if(p1){
       const dx = Math.max(40, Math.abs(cvConnect.x2 - p1.x) * 0.45);
       const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${cvConnect.x2 - dx} ${cvConnect.y2}, ${cvConnect.x2} ${cvConnect.y2}`;
@@ -4209,7 +4255,9 @@ function cvOnPointerMove(ev){
       inp.classList.add('hot');
       const fromNode = cvCur.nodes.find(n => n.id === cvConnect.from) || {};
       const toNode = cvCur.nodes.find(n => n.id === inp.dataset.node) || {};
-      const fromKind = cvOutputKindOf(R(fromNode.recipe_id), fromNode);
+      const fromPorts = cvOutputPortsOf(R(fromNode.recipe_id), fromNode);
+      const fromPort = fromPorts.find(p => p.key === (cvConnect.from_field || '')) || fromPorts[0];
+      const fromKind = fromPort ? fromPort.kind : cvOutputKindOf(R(fromNode.recipe_id), fromNode);
       const toPort = cvInputPortsOf(R(toNode.recipe_id)).find(p => p.key === inp.dataset.field);
       cvConnect.bad = !(toPort && toPort.kind === fromKind);
     }
@@ -4225,20 +4273,20 @@ function cvOnPointerUp(ev){
     document.querySelectorAll('.cv-in-port.hot').forEach(x => x.classList.remove('hot'));
     const t = document.elementFromPoint(ev.clientX, ev.clientY);
     const inp = t && t.closest ? t.closest('.cv-in-port[data-node]') : null;
-    if(inp && !c.bad) cvConnectNodes(c.from, inp.dataset.node, inp.dataset.field || '');
+    if(inp && !c.bad) cvConnectNodes(c.from, inp.dataset.node, inp.dataset.field || '', c.from_field || '');
     cvRenderEdges();
   }
 }
-function cvOutDown(ev, id){
+function cvOutDown(ev, id, fromField){
   ev.preventDefault(); ev.stopPropagation();
   const stage = document.getElementById('cvStage'); if(!stage) return;
   const sr = stage.getBoundingClientRect();
-  cvConnect = {from: id, x2: ev.clientX - sr.left + stage.scrollLeft, y2: ev.clientY - sr.top + stage.scrollTop, bad: false};
+  cvConnect = {from: id, from_field: fromField || '', x2: ev.clientX - sr.left + stage.scrollLeft, y2: ev.clientY - sr.top + stage.scrollTop, bad: false};
   document.addEventListener('pointermove', cvOnPointerMove);
   document.addEventListener('pointerup', cvOnPointerUp);
   cvRenderEdges();
 }
-function cvConnectNodes(from, to, field){
+function cvConnectNodes(from, to, field, fromField){
   if(cvRunBusy){ toast('画布正在运行中，等运行完成后再调整连线'); return; }
   if(!cvCur || from === to) return;
   const a = cvCur.nodes.find(n => n.id === from), b = cvCur.nodes.find(n => n.id === to);
@@ -4247,7 +4295,9 @@ function cvConnectNodes(from, to, field){
   const ports = cvInputPortsOf(rb);
   const port = field ? ports.find(p => p.key === field) : ports[0];
   if(!port){ toast('「' + (b.title || rb.name || '该节点') + '」没有输入口，不能接上游输出'); return; }
-  const fromKind = cvOutputKindOf(ra, a);
+  const fromPorts = cvOutputPortsOf(ra, a);
+  const fromPort = fromPorts.find(p => p.key === (fromField || '')) || fromPorts[0];
+  const fromKind = fromPort ? fromPort.kind : cvOutputKindOf(ra, a);
   if(port.kind !== fromKind){
     toast('类型不匹配：上游输出的是' + cvKindLabel(fromKind) + '，只能接「' + cvKindLabel(fromKind) + '」输入口（这个口要输入' + cvKindLabel(port.kind) + '）');
     return;
@@ -4259,7 +4309,7 @@ function cvConnectNodes(from, to, field){
   // 同一个输入口只连一条：替换该字段已有入边；首尾帧等不同字段可各连一条
   const fld = String(field || port.key || '');
   cvCur.edges = (cvCur.edges || []).filter(e => !(e.to === to && String(e.to_field || '') === fld));
-  cvCur.edges.push({id: cvUid('e'), from, to, to_field: fld});
+  cvCur.edges.push({id: cvUid('e'), from, to, from_field: String(fromField || ''), to_field: fld});
   cvMarkDirty(); cvRenderStage();
   toast('已连线：' + (a.title || ra.name || from) + '（输出' + cvKindLabel(fromKind) + '）→ ' + (b.title || rb.name || to) + '（' + (CV_FIELD_LABELS[fld] || port.label) + '）');
 }
@@ -4383,7 +4433,7 @@ async function cvSave(manual){
 
 /* ---- 编辑节点参数弹窗（与「配置与运行」同一套配置能力） ---- */
 let cvDraft = null, cvTranslating = false;
-const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）'};
+const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）', start_pose:'首帧/起势姿态描述（留空自动拆分）', end_pose:'尾帧/收势姿态描述（留空自动拆分）', identity:'主体一致性锁定描述（首尾帧共用，保证同一个人）'};
 const CV_INT_KEYS = ['seed','steps','width','height','length'];
 const CV_FLOAT_KEYS = ['cfg','denoise','lora','ip_weight'];
 
@@ -5009,6 +5059,65 @@ function cvVideoUrlFor(val){
   const parts = raw.split('/'); const fn = parts.pop() || raw; const sub = parts.join('/');
   return '/api/view?' + new URLSearchParams({filename: fn, subfolder: sub, type: s.endsWith(' [output]') ? 'output' : 'input'}).toString();
 }
+/* 首尾帧双图生成：一句话 → 首帧+尾帧，主体一致；支持只重生成其中一张 */
+async function cvFlfPairCall(id, mode){
+  const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
+  if(!n) throw new Error('节点不存在');
+  const f = n.fields || {}, title = n.title || '首尾帧双图生成';
+  const body = Object.assign({}, f, {mode});
+  if(!String(body.prompt || '').trim())
+    throw new Error('「' + title + '」还没有填一句话描述，点「✎ 参数」填写，例如「一个女生 从凳子上坐起来」');
+  const prev = cvRunResults[id] || [];
+  const sOut = prev.find(o => o.slot === 'start');
+  const eOut = prev.find(o => o.slot === 'end');
+  if(mode === 'start' && eOut) body.end_image = cvOutToRef(eOut);
+  if(mode === 'end' && sOut) body.start_image = cvOutToRef(sOut);
+  const modeName = mode === 'both' ? '重新生成两张' : (mode === 'start' ? '重生成首帧' : '重生成尾帧');
+  cvSetNodeSt(id, 'running', '正在' + modeName + '…');
+  let r;
+  try{
+    r = await (await fetch('/api/flf_pair', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)})).json();
+  }catch(e){ throw new Error('调用双图生成失败：' + (e && e.message || e)); }
+  if(!r || !r.ok) throw new Error(String((r && r.error) || '首尾帧双图生成失败').slice(0, 600));
+  const mk = (slot, o) => o ? {slot, kind: 'image', name: o.name, url: o.url} : null;
+  const ns = mk('start', r.start), ne = mk('end', r.end);
+  let merged = [];
+  if(mode === 'both'){ if(ns) merged.push(ns); if(ne) merged.push(ne); }
+  else {
+    const oldS = sOut || (ns ? null : null);
+    const oldE = eOut || (ne ? null : null);
+    if(ns || oldS) merged.push(ns || oldS);
+    if(ne || oldE) merged.push(ne || oldE);
+  }
+  cvRunResults[id] = merged;
+  n.last_outputs = merged.slice(0, 6).map(o => ({kind: 'image', name: String(o.name || ''), url: String(o.url || ''), slot: o.slot || ''}));
+  cvSetNodeSt(id, 'done', '✓ ' + modeName + '完成 · ' + (r.elapsed || '?') + 's');
+  cvRenderStage(); cvMarkDirty();
+  try{
+    addHistory({time: new Date().toLocaleString(), cat: 'canvas', group: '工作流画布',
+      title: (cvCur.name || '画布') + ' · ' + title + '（' + modeName + '）', recipe: CV_PAIR_RECIPE,
+      fields: body, outputs: merged, prompt_id: ''});
+  }catch(e){}
+  return merged;
+}
+async function cvRegenPair(id, mode){
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再重生成'); return; }
+  if(!cvCur) return;
+  if(!D || !D.status || !D.status.online){ toast('ComfyUI 当前未连接，无法运行'); return; }
+  if(!cvCur.id){ try{ await cvSave(true); }catch(e){} }
+  cvRunBusy = true; const btn = document.getElementById('cvRunBtn'); if(btn) btn.disabled = true;
+  const modeName = mode === 'both' ? '重新生成两张' : (mode === 'start' ? '重生成首帧' : '重生成尾帧');
+  try{
+    await cvFlfPairCall(id, mode);
+    toast('已' + modeName + '（主体保持与另一张一致）');
+  }catch(e){
+    cvSetNodeSt(id, 'error', '✗ ' + String((e && e.message) || e).slice(0, 80));
+    toast(modeName + '失败：' + String((e && e.message) || e).slice(0, 120));
+  }finally{
+    cvRunBusy = false; if(btn) btn.disabled = false; cvRenderStage();
+  }
+}
 async function cvRunOne(id){
   const n = cvCur.nodes.find(x => x.id === id); if(!n) throw new Error('节点不存在');
   const fields = {};
@@ -5035,6 +5144,9 @@ async function cvRunOne(id){
   }
   const rec = R(n.recipe_id); if(!rec) throw new Error('节点对应的工作流/配方已不存在：' + n.recipe_id);
   const title = n.title || rec.name || n.recipe_id;
+  if(rec.id === CV_PAIR_RECIPE){
+    return await cvFlfPairCall(id, 'both');
+  }
   const mm = cvMissingModels(n.recipe_id, n);
   if(mm.length) throw new Error('「' + title + '」缺少模型：' + mm.map(x => x.name).join('、') + '（点「✎ 参数」→ 模型配置里点「⬇ 下载」补充，或到模型下载页下载）');
   const comps = await cvGetDeps(n.recipe_id);
@@ -5047,7 +5159,9 @@ async function cvRunOne(id){
     if(!inc) continue;
     const outs = cvRunResults[inc.from];
     if(!outs || !outs.length) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」上游节点还没有运行结果，请先点「▶ 运行画布」按顺序运行，或先单跑上游节点');
-    const media = outs.find(o => mediaKindOf(o) === port.kind);
+    const fromField = String(inc.from_field || '');
+    const media = (fromField && outs.find(o => mediaKindOf(o) === port.kind && String(o.slot || '') === fromField))
+               || outs.find(o => mediaKindOf(o) === port.kind);
     if(!media) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」需要输入' + cvKindLabel(port.kind) + '，但上游「' + ((cvCur.nodes.find(x => x.id === inc.from) || {}).title || '上游') + '」的输出里没有' + cvKindLabel(port.kind) + '（输出类型不匹配）');
     fields[port.key] = cvOutToRef(media);
     upLabels.push((CV_FIELD_LABELS[port.key] || port.label) + '←' + String(media.name || '').slice(0, 22));

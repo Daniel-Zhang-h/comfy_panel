@@ -1,849 +1,969 @@
 {
-  "items": [
-    {
-      "id": "wf_a29fa898",
-      "group": "grp_custom_ed79f5ae",
-      "category": "t2i",
-      "name": "z-image",
-      "workflow": "z-image.json",
-      "speed": "自定义工作流",
-      "note": "从 config 工作流「z-image.json」载入到配置台：工作流里用到的模型已映射到本组（共 3 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
-      "defaults": {
-        "seed": 0,
-        "steps": 8,
-        "cfg": 1,
-        "denoise": 1,
-        "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
-        "width": 720,
-        "height": 1280
-      },
-      "fields": {
-        "seed": [
-          "wf",
-          "7",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "7",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "7",
-          "cfg"
-        ],
-        "denoise": [
-          "wf",
-          "7",
-          "denoise"
-        ],
-        "prompt": [
-          "wf",
-          "4",
-          "text"
-        ],
-        "width": [
-          "wf",
-          "8",
-          "width"
-        ],
-        "height": [
-          "wf",
-          "8",
-          "height"
-        ]
-      },
-      "size_presets": [
-        [
-          720,
-          1280,
-          "默认 720×1280"
-        ],
-        [
-          1280,
-          720,
-          "16:9 横图"
-        ],
-        [
-          1024,
-          1024,
-          "1:1 方图"
-        ],
-        [
-          768,
-          1360,
-          "9:16 长图"
-        ]
-      ],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::z-image.json",
-      "wf_source": "local",
-      "wf_rel": "z-image.json",
-      "wf_models": [
-        [
-          "diffusion_models",
-          "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
-          "扩散主模型"
-        ],
-        [
-          "vae",
-          "VAE-ZImage-FLUX兼容.safetensors",
-          "VAE"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-Qwen3-4B-ZImage专用.safetensors",
-          "文本编码器"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-25 16:18:58",
-      "updated_at": "2026-12-25 16:18:58"
-    },
-    {
-      "id": "wf_963cb572",
-      "group": "grp_custom_2155a199",
-      "category": "v2v",
-      "name": "视频后处理-帧插值补帧2倍",
-      "workflow": "视频后处理-帧插值补帧2倍.json",
-      "speed": "自定义工作流",
-      "note": "极速后处理：RIFE GPU 4×补帧 + lanczos 2×放大，已移除 CPU 4x-UltraSharp 超分（原耗时半小时的元凶）。",
-      "defaults": {
-        "video": ""
-      },
-      "fields": {
-        "video": [
-          "wf",
-          "1",
-          "file"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::视频后处理-帧插值补帧2倍.json",
-      "wf_source": "local",
-      "wf_rel": "视频后处理-帧插值补帧2倍.json",
-      "wf_models": [
-        [
-          "frame_interpolation",
-          "rife_v4.26.safetensors",
-          "RIFE 补帧模型"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-26 12:48:06",
-      "updated_at": "2026-12-26 12:49:48"
-    },
-    {
-      "id": "wf_8839207e",
-      "group": "grp_custom_a8263f2e",
-      "category": "flf2v",
-      "name": "视频加速-首尾帧-14B-4步蒸馏",
-      "workflow": "视频加速-首尾帧-14B-4步蒸馏.json",
-      "speed": "自定义工作流",
-      "note": "从 config 工作流「视频加速-首尾帧-14B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 5 个，缺 1 个，可点「⬇ 下载」补充）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
-      "defaults": {
-        "seed": "-1",
-        "steps": "8",
-        "cfg": "1",
-        "denoise": 1,
-        "lora": "1.0",
-        "prompt": "镜头缓慢推进，人物微微转头，发丝与衣袂随清风飘动，电影级运镜，流畅自然的动态",
-        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形",
-        "start_image": "1.png",
-        "end_image": "2.png"
-      },
-      "fields": {
-        "seed": [
-          "wf",
-          "15",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "15",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "15",
-          "cfg"
-        ],
-        "denoise": [
-          "wf",
-          "15",
-          "denoise"
-        ],
-        "lora": [
-          "wf",
-          "7",
-          "strength_model"
-        ],
-        "prompt": [
-          "wf",
-          "12",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "13",
-          "text"
-        ],
-        "start_image": [
-          "wf",
-          "5",
-          "image"
-        ],
-        "end_image": [
-          "wf",
-          "6",
-          "image"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::视频加速-首尾帧-14B-4步蒸馏.json",
-      "wf_source": "local",
-      "wf_rel": "视频加速-首尾帧-14B-4步蒸馏.json",
-      "wf_models": [
-        [
-          "diffusion_models",
-          "首尾帧模型-Wan2.1-14B-Q3.gguf",
-          "扩散主模型"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.1视频.safetensors",
-          "VAE"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "clip_vision",
-          "clip_vision_h.safetensors",
-          "CLIP Vision"
-        ],
-        [
-          "loras",
-          "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
-          "LoRA"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-26 12:49:10",
-      "updated_at": "2026-12-27 10:47:40"
-    },
-    {
-      "id": "wf_c8c8274e",
-      "group": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "name": "视频加速-5B-4步蒸馏",
-      "workflow": "视频加速-5B-4步蒸馏.json",
-      "speed": "自定义工作流",
-      "note": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧。起帧用中近景（脸≥1/4画面）才能全程锁脸；全身远景首帧清晰但后续脸会糊。",
-      "defaults": {
-        "seed": "-1",
-        "steps": "8",
-        "cfg": "2",
-        "denoise": 1,
-        "lora": "1.0",
-        "prompt": "动漫风格，二次元，高质量，镜头缓慢推进，人物微动，发丝与衣袖随风轻摆，光影自然流动",
-        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印",
-        "image": "start_square.png"
-      },
-      "fields": {
-        "seed": [
-          "wf",
-          "11",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "11",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "11",
-          "cfg"
-        ],
-        "denoise": [
-          "wf",
-          "11",
-          "denoise"
-        ],
-        "lora": [
-          "wf",
-          "5",
-          "strength_model"
-        ],
-        "prompt": [
-          "wf",
-          "8",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "9",
-          "text"
-        ],
-        "image": [
-          "wf",
-          "4",
-          "image"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::视频加速-5B-4步蒸馏.json",
-      "wf_source": "local",
-      "wf_rel": "视频加速-5B-4步蒸馏.json",
-      "wf_models": [
-        [
-          "unet",
-          "图生视频主模型-Wan2.2-5B-Q4.gguf",
-          "扩散主模型"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.2视频.safetensors",
-          "VAE"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "loras",
-          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-          "LoRA"
-        ],
-        [
-          "frame_interpolation",
-          "rife_v4.26.safetensors",
-          "RIFE 补帧模型"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-26 12:47:00",
-      "updated_at": "2026-12-27 11:37:13"
-    },
-    {
-      "id": "long_video_action",
-      "group": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "name": "长视频 · 分段动作（10s/15s）",
-      "workflow": "长视频-10秒分段动作-下蹲拔剑.json",
-      "speed": "分段续接",
-      "note": "每段末帧先 2× 真超分再接续。pace=紧凑（10秒8段/15秒12段，每段9帧）或标准（10秒5段/15秒8段）；action=下蹲拔剑/通用动作；segments 用 | 自定义。锁脸关键：起帧用中近景，脸占画面高度≥1/4，否则512²下五官像素不足会从第2帧开始糊并漂移。",
-      "defaults": {
-        "duration": "10",
-        "action": "下蹲拔剑",
-        "segments": "",
-        "seed": "-1",
-        "steps": "8",
-        "cfg": "2",
-        "denoise": "1",
-        "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
-        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
-        "image": "start_square.png",
-        "pace": "紧凑"
-      },
-      "fields": {
-        "duration": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "action": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "segments": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "seed": [
-          "wf",
-          "11",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "11",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "11",
-          "cfg"
-        ],
-        "prompt": [
-          "wf",
-          "8",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "9",
-          "text"
-        ],
-        "image": [
-          "wf",
-          "4",
-          "image"
-        ],
-        "pace": [
-          "wf",
-          "0",
-          "text"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::长视频-10秒分段动作-下蹲拔剑.json",
-      "wf_source": "local",
-      "wf_rel": "长视频-10秒分段动作-下蹲拔剑.json",
-      "wf_models": [
-        [
-          "unet",
-          "图生视频主模型-Wan2.2-5B-Q4.gguf",
-          "扩散主模型"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.2视频.safetensors",
-          "VAE"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "loras",
-          "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
-          "LoRA"
-        ],
-        [
-          "frame_interpolation",
-          "rife_v4.26.safetensors",
-          "RIFE 补帧模型"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-26 12:47:00",
-      "updated_at": "2026-12-27 11:37:13"
-    },
-    {
-      "id": "wf_facedetailer",
-      "group": "grp_custom_2155a199",
-      "category": "v2v",
-      "name": "视频后处理-逐帧人脸修复FaceDetailer",
-      "workflow": "视频后处理-逐帧人脸修复FaceDetailer.json",
-      "speed": "社区标准逐帧精修",
-      "note": "Impact Pack FaceDetailer：face_yolov8m 逐帧检测人脸，麦橘写实SD1.5 以 denoise 0.4 重绘五官并羽化贴回。实测可把已变形糊脸拉回稳定一致，49帧约 7.5 分钟（steps=8 约 4 分钟）。可接上游视频输出。",
-      "defaults": {
-        "video": "cv_in.mp4",
-        "denoise": "0.4",
-        "steps": "8",
-        "guide_size": "512",
-        "positive": "detailed beautiful face, sharp eyes, natural skin texture, consistent identity, cinematic lighting",
-        "negative": "blurry, deformed, plastic skin, extra eyes, watermark, low quality"
-      },
-      "fields": {
-        "video": [
-          "wf",
-          "1",
-          "file"
-        ],
-        "denoise": [
-          "wf",
-          "7",
-          "denoise"
-        ],
-        "steps": [
-          "wf",
-          "7",
-          "steps"
-        ],
-        "guide_size": [
-          "wf",
-          "7",
-          "guide_size"
-        ],
-        "positive": [
-          "wf",
-          "5",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "6",
-          "text"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::视频后处理-逐帧人脸修复FaceDetailer.json",
-      "wf_source": "local",
-      "wf_rel": "视频后处理-逐帧人脸修复FaceDetailer.json",
-      "wf_models": [
-        [
-          "checkpoints",
-          "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
-          "面部精修底模"
-        ],
-        [
-          "ultralytics",
-          "bbox/face_yolov8m.pt",
-          "人脸检测模型"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-28 10:35:00",
-      "updated_at": "2026-12-28 10:35:00"
-    },
-    {
-      "id": "wf_flf_lock",
-      "group": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "name": "首尾帧锁脸-14B硬锚微动作",
-      "workflow": "首尾帧锁脸-14B硬锚微动作.json",
-      "speed": "14B FLF2V + LightX2V 4步",
-      "note": "社区公认锁脸方案：首帧+尾帧双硬锚（ModelScope 15秒实测，软参考锁不住脸）。同图首尾=微表情/轻微动作，五官全程稳定；大动作需给同一角色的起势图与收势图。4步 cfg1 / 512² / 25帧，本机实测 191.7s。",
-      "defaults": {
-        "start_image": "start_closeup.png",
-        "end_image": "start_closeup.png",
-        "seed": "20261228",
-        "steps": "4",
-        "cfg": "1",
-        "prompt": "镜头缓慢推进，人物微微抬眸，发丝与衣袂随清风轻动，电影级运镜，保持面部五官完全一致",
-        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸"
-      },
-      "fields": {
-        "start_image": [
-          "wf",
-          "5",
-          "image"
-        ],
-        "end_image": [
-          "wf",
-          "6",
-          "image"
-        ],
-        "seed": [
-          "wf",
-          "15",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "15",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "15",
-          "cfg"
-        ],
-        "prompt": [
-          "wf",
-          "12",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "13",
-          "text"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::首尾帧锁脸-14B硬锚微动作.json",
-      "wf_source": "local",
-      "wf_rel": "首尾帧锁脸-14B硬锚微动作.json",
-      "wf_models": [
-        [
-          "diffusion_models",
-          "首尾帧模型-Wan2.1-14B-Q3.gguf",
-          "首尾帧14B主模型"
-        ],
-        [
-          "loras",
-          "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
-          "4步加速LoRA"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "clip_vision",
-          "clip_vision_h.safetensors",
-          "CLIP Vision"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.1视频.safetensors",
-          "VAE"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-28 10:35:00",
-      "updated_at": "2026-12-28 10:35:00"
-    },
-    {
-      "id": "wf_14b_flf",
-      "group": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "name": "14B双专家-首尾帧硬锚(保脸)",
-      "workflow": "图生视频-14B双专家-首尾帧硬锚.json",
-      "speed": "Wan2.2 14B 双专家 + LightX2V 4步",
-      "note": "Wan2.2 14B I2V 双专家（高噪管大动作、低噪管五官纹理）+ 首尾帧硬锚。8GB显存+32GB内存可跑：需从内存卸载模型，单条 640² 81帧较慢。首帧=起势、尾帧=收势（同一角色）；同图首尾≈微动作。",
-      "defaults": {
-        "start_image": "start_closeup.png",
-        "end_image": "start_closeup.png",
-        "seed": "20261228",
-        "steps": "4",
-        "cfg": "1",
-        "width": "640",
-        "height": "640",
-        "length": "81",
-        "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
-        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指"
-      },
-      "fields": {
-        "start_image": [
-          "wf",
-          "10",
-          "image"
-        ],
-        "end_image": [
-          "wf",
-          "11",
-          "image"
-        ],
-        "prompt": [
-          "wf",
-          "14",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "15",
-          "text"
-        ],
-        "seed": [
-          "wf",
-          "17",
-          "noise_seed"
-        ],
-        "steps": [
-          "wf",
-          "17",
-          "steps",
-          "18",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "17",
-          "cfg",
-          "18",
-          "cfg"
-        ],
-        "width": [
-          "wf",
-          "16",
-          "width"
-        ],
-        "height": [
-          "wf",
-          "16",
-          "height"
-        ],
-        "length": [
-          "wf",
-          "16",
-          "length"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::图生视频-14B双专家-首尾帧硬锚.json",
-      "wf_source": "local",
-      "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
-      "wf_models": [
-        [
-          "unet",
-          "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
-          "高噪专家（构图/大动作）"
-        ],
-        [
-          "unet",
-          "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
-          "低噪专家（五官/纹理）"
-        ],
-        [
-          "loras",
-          "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-          "高噪 4步蒸馏 LoRA"
-        ],
-        [
-          "loras",
-          "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-          "低噪 4步蒸馏 LoRA"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "clip_vision",
-          "clip_vision_h.safetensors",
-          "CLIP Vision"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.1视频.safetensors",
-          "VAE"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-28 11:06:05",
-      "updated_at": "2026-12-28 11:06:05"
-    },
-    {
-      "id": "long_video_14b_action",
-      "group": "grp_custom_4ef2a953",
-      "category": "i2v",
-      "name": "长视频14B双专家 · 分段动作（10s/15s）",
-      "workflow": "图生视频-14B双专家-首尾帧硬锚.json",
-      "speed": "14B双专家 + LightX2V 4步 · 分段续接",
-      "note": "Wan2.2 14B 双专家（高噪大动作+低噪五官精修）：10s=2段×81帧、15s=3段×81帧，每段 640² 5秒，末帧自动接下一段，最终 2×超分+RIFE 4×。8G显存+32G内存靠内存卸载，全程约 15–30 分钟。提示词优先写动作过程，起帧用中近景保脸。",
-      "defaults": {
-        "duration": "10",
-        "action": "下蹲拔剑",
-        "segments": "",
-        "seed": "-1",
-        "steps": "4",
-        "cfg": "1",
-        "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
-        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸",
-        "image": "start_closeup.png"
-      },
-      "fields": {
-        "duration": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "action": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "segments": [
-          "wf",
-          "0",
-          "text"
-        ],
-        "seed": [
-          "wf",
-          "11",
-          "seed"
-        ],
-        "steps": [
-          "wf",
-          "11",
-          "steps"
-        ],
-        "cfg": [
-          "wf",
-          "11",
-          "cfg"
-        ],
-        "prompt": [
-          "wf",
-          "8",
-          "text"
-        ],
-        "negative": [
-          "wf",
-          "9",
-          "text"
-        ],
-        "image": [
-          "wf",
-          "4",
-          "image"
-        ]
-      },
-      "size_presets": [],
-      "is_workflow_recipe": true,
-      "wf_source_id": "local::图生视频-14B双专家-首尾帧硬锚.json",
-      "wf_source": "local",
-      "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
-      "wf_models": [
-        [
-          "unet",
-          "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
-          "高噪专家"
-        ],
-        [
-          "unet",
-          "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
-          "低噪专家"
-        ],
-        [
-          "loras",
-          "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-          "高噪4步LoRA"
-        ],
-        [
-          "loras",
-          "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-          "低噪4步LoRA"
-        ],
-        [
-          "text_encoders",
-          "文本编码器-UMT5-XXL-Q4.gguf",
-          "文本编码器"
-        ],
-        [
-          "clip_vision",
-          "clip_vision_h.safetensors",
-          "CLIP Vision"
-        ],
-        [
-          "vae",
-          "VAE-Wan2.1视频.safetensors",
-          "VAE"
-        ],
-        [
-          "upscale_models",
-          "RealESRGAN_x2plus.pth",
-          "2×超分"
-        ],
-        [
-          "frame_interpolation",
-          "rife_v4.26.safetensors",
-          "RIFE补帧"
-        ]
-      ],
-      "warnings": [],
-      "created_at": "2026-12-28 11:07:15",
-      "updated_at": "2026-12-28 11:07:15"
-    }
-  ]
+ "items": [
+  {
+   "id": "wf_a29fa898",
+   "group": "grp_custom_ed79f5ae",
+   "category": "t2i",
+   "name": "z-image",
+   "workflow": "z-image.json",
+   "speed": "自定义工作流",
+   "note": "从 config 工作流「z-image.json」载入到配置台：工作流里用到的模型已映射到本组（共 3 个，全部已装）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+   "defaults": {
+    "seed": 0,
+    "steps": 8,
+    "cfg": 1,
+    "denoise": 1,
+    "prompt": "古风仙侠写实风格，一位清冷绝美的东方女子，身着飘逸的白色薄纱长裙，站在云雾缭绕的仙山之巅，长发随风轻扬，眉眼精致，五官立体，皮肤质感细腻通透，逆光勾勒出发丝与轮廓，晨雾弥漫，电影级光影，专业人像摄影，85mm 镜头，浅景深，超高细节",
+    "width": 720,
+    "height": 1280
+   },
+   "fields": {
+    "seed": [
+     "wf",
+     "7",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "7",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "7",
+     "cfg"
+    ],
+    "denoise": [
+     "wf",
+     "7",
+     "denoise"
+    ],
+    "prompt": [
+     "wf",
+     "4",
+     "text"
+    ],
+    "width": [
+     "wf",
+     "8",
+     "width"
+    ],
+    "height": [
+     "wf",
+     "8",
+     "height"
+    ]
+   },
+   "size_presets": [
+    [
+     720,
+     1280,
+     "默认 720×1280"
+    ],
+    [
+     1280,
+     720,
+     "16:9 横图"
+    ],
+    [
+     1024,
+     1024,
+     "1:1 方图"
+    ],
+    [
+     768,
+     1360,
+     "9:16 长图"
+    ]
+   ],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::z-image.json",
+   "wf_source": "local",
+   "wf_rel": "z-image.json",
+   "wf_models": [
+    [
+     "diffusion_models",
+     "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
+     "扩散主模型"
+    ],
+    [
+     "vae",
+     "VAE-ZImage-FLUX兼容.safetensors",
+     "VAE"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-Qwen3-4B-ZImage专用.safetensors",
+     "文本编码器"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-25 16:18:58",
+   "updated_at": "2026-12-25 16:18:58"
+  },
+  {
+   "id": "wf_963cb572",
+   "group": "grp_custom_2155a199",
+   "category": "v2v",
+   "name": "视频后处理-帧插值补帧2倍",
+   "workflow": "视频后处理-帧插值补帧2倍.json",
+   "speed": "自定义工作流",
+   "note": "极速后处理：RIFE GPU 4×补帧 + lanczos 2×放大，已移除 CPU 4x-UltraSharp 超分（原耗时半小时的元凶）。",
+   "defaults": {
+    "video": ""
+   },
+   "fields": {
+    "video": [
+     "wf",
+     "1",
+     "file"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::视频后处理-帧插值补帧2倍.json",
+   "wf_source": "local",
+   "wf_rel": "视频后处理-帧插值补帧2倍.json",
+   "wf_models": [
+    [
+     "frame_interpolation",
+     "rife_v4.26.safetensors",
+     "RIFE 补帧模型"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-26 12:48:06",
+   "updated_at": "2026-12-26 12:49:48"
+  },
+  {
+   "id": "wf_8839207e",
+   "group": "grp_custom_a8263f2e",
+   "category": "flf2v",
+   "name": "视频加速-首尾帧-14B-4步蒸馏",
+   "workflow": "视频加速-首尾帧-14B-4步蒸馏.json",
+   "speed": "自定义工作流",
+   "note": "从 config 工作流「视频加速-首尾帧-14B-4步蒸馏.json」载入到配置台：工作流里用到的模型已映射到本组（共 5 个，缺 1 个，可点「⬇ 下载」补充）。可在上方表单改提示词/尺寸/种子等参数，点「生成并运行」即按这份工作流转成的工作流执行。",
+   "defaults": {
+    "seed": "-1",
+    "steps": "8",
+    "cfg": "1",
+    "denoise": 1,
+    "lora": "1.0",
+    "prompt": "镜头缓慢推进，人物微微转头，发丝与衣袂随清风飘动，电影级运镜，流畅自然的动态",
+    "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形",
+    "start_image": "1.png",
+    "end_image": "2.png"
+   },
+   "fields": {
+    "seed": [
+     "wf",
+     "15",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "15",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "15",
+     "cfg"
+    ],
+    "denoise": [
+     "wf",
+     "15",
+     "denoise"
+    ],
+    "lora": [
+     "wf",
+     "7",
+     "strength_model"
+    ],
+    "prompt": [
+     "wf",
+     "12",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "13",
+     "text"
+    ],
+    "start_image": [
+     "wf",
+     "5",
+     "image"
+    ],
+    "end_image": [
+     "wf",
+     "6",
+     "image"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::视频加速-首尾帧-14B-4步蒸馏.json",
+   "wf_source": "local",
+   "wf_rel": "视频加速-首尾帧-14B-4步蒸馏.json",
+   "wf_models": [
+    [
+     "diffusion_models",
+     "首尾帧模型-Wan2.1-14B-Q3.gguf",
+     "扩散主模型"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.1视频.safetensors",
+     "VAE"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "clip_vision",
+     "clip_vision_h.safetensors",
+     "CLIP Vision"
+    ],
+    [
+     "loras",
+     "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+     "LoRA"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-26 12:49:10",
+   "updated_at": "2026-12-27 10:47:40"
+  },
+  {
+   "id": "wf_c8c8274e",
+   "group": "grp_custom_4ef2a953",
+   "category": "i2v",
+   "name": "视频加速-5B-4步蒸馏",
+   "workflow": "视频加速-5B-4步蒸馏.json",
+   "speed": "自定义工作流",
+   "note": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧。起帧用中近景（脸≥1/4画面）才能全程锁脸；全身远景首帧清晰但后续脸会糊。",
+   "defaults": {
+    "seed": "-1",
+    "steps": "8",
+    "cfg": "2",
+    "denoise": 1,
+    "lora": "1.0",
+    "prompt": "动漫风格，二次元，高质量，镜头缓慢推进，人物微动，发丝与衣袖随风轻摆，光影自然流动",
+    "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印",
+    "image": "start_square.png"
+   },
+   "fields": {
+    "seed": [
+     "wf",
+     "11",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "11",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "11",
+     "cfg"
+    ],
+    "denoise": [
+     "wf",
+     "11",
+     "denoise"
+    ],
+    "lora": [
+     "wf",
+     "5",
+     "strength_model"
+    ],
+    "prompt": [
+     "wf",
+     "8",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "9",
+     "text"
+    ],
+    "image": [
+     "wf",
+     "4",
+     "image"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::视频加速-5B-4步蒸馏.json",
+   "wf_source": "local",
+   "wf_rel": "视频加速-5B-4步蒸馏.json",
+   "wf_models": [
+    [
+     "unet",
+     "图生视频主模型-Wan2.2-5B-Q4.gguf",
+     "扩散主模型"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.2视频.safetensors",
+     "VAE"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "loras",
+     "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+     "LoRA"
+    ],
+    [
+     "frame_interpolation",
+     "rife_v4.26.safetensors",
+     "RIFE 补帧模型"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-26 12:47:00",
+   "updated_at": "2026-12-27 11:37:13"
+  },
+  {
+   "id": "long_video_action",
+   "group": "grp_custom_4ef2a953",
+   "category": "i2v",
+   "name": "长视频 · 分段动作（10s/15s）",
+   "workflow": "长视频-10秒分段动作-下蹲拔剑.json",
+   "speed": "分段续接",
+   "note": "每段末帧先 2× 真超分再接续。pace=紧凑（10秒8段/15秒12段，每段9帧）或标准（10秒5段/15秒8段）；action=下蹲拔剑/通用动作；segments 用 | 自定义。锁脸关键：起帧用中近景，脸占画面高度≥1/4，否则512²下五官像素不足会从第2帧开始糊并漂移。",
+   "defaults": {
+    "duration": "10",
+    "action": "下蹲拔剑",
+    "segments": "",
+    "seed": "-1",
+    "steps": "8",
+    "cfg": "2",
+    "denoise": "1",
+    "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
+    "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+    "image": "start_square.png",
+    "pace": "紧凑"
+   },
+   "fields": {
+    "duration": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "action": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "segments": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "seed": [
+     "wf",
+     "11",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "11",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "11",
+     "cfg"
+    ],
+    "prompt": [
+     "wf",
+     "8",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "9",
+     "text"
+    ],
+    "image": [
+     "wf",
+     "4",
+     "image"
+    ],
+    "pace": [
+     "wf",
+     "0",
+     "text"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::长视频-10秒分段动作-下蹲拔剑.json",
+   "wf_source": "local",
+   "wf_rel": "长视频-10秒分段动作-下蹲拔剑.json",
+   "wf_models": [
+    [
+     "unet",
+     "图生视频主模型-Wan2.2-5B-Q4.gguf",
+     "扩散主模型"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.2视频.safetensors",
+     "VAE"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "loras",
+     "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
+     "LoRA"
+    ],
+    [
+     "frame_interpolation",
+     "rife_v4.26.safetensors",
+     "RIFE 补帧模型"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-26 12:47:00",
+   "updated_at": "2026-12-27 11:37:13"
+  },
+  {
+   "id": "wf_facedetailer",
+   "group": "grp_custom_2155a199",
+   "category": "v2v",
+   "name": "视频后处理-逐帧人脸修复FaceDetailer",
+   "workflow": "视频后处理-逐帧人脸修复FaceDetailer.json",
+   "speed": "社区标准逐帧精修",
+   "note": "Impact Pack FaceDetailer：face_yolov8m 逐帧检测人脸，麦橘写实SD1.5 以 denoise 0.4 重绘五官并羽化贴回。实测可把已变形糊脸拉回稳定一致，49帧约 7.5 分钟（steps=8 约 4 分钟）。可接上游视频输出。",
+   "defaults": {
+    "video": "cv_in.mp4",
+    "denoise": "0.4",
+    "steps": "8",
+    "guide_size": "512",
+    "positive": "detailed beautiful face, sharp eyes, natural skin texture, consistent identity, cinematic lighting",
+    "negative": "blurry, deformed, plastic skin, extra eyes, watermark, low quality"
+   },
+   "fields": {
+    "video": [
+     "wf",
+     "1",
+     "file"
+    ],
+    "denoise": [
+     "wf",
+     "7",
+     "denoise"
+    ],
+    "steps": [
+     "wf",
+     "7",
+     "steps"
+    ],
+    "guide_size": [
+     "wf",
+     "7",
+     "guide_size"
+    ],
+    "positive": [
+     "wf",
+     "5",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "6",
+     "text"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::视频后处理-逐帧人脸修复FaceDetailer.json",
+   "wf_source": "local",
+   "wf_rel": "视频后处理-逐帧人脸修复FaceDetailer.json",
+   "wf_models": [
+    [
+     "checkpoints",
+     "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
+     "面部精修底模"
+    ],
+    [
+     "ultralytics",
+     "bbox/face_yolov8m.pt",
+     "人脸检测模型"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-28 10:35:00",
+   "updated_at": "2026-12-28 10:35:00"
+  },
+  {
+   "id": "wf_flf_lock",
+   "group": "grp_custom_4ef2a953",
+   "category": "i2v",
+   "name": "首尾帧锁脸-14B硬锚微动作",
+   "workflow": "首尾帧锁脸-14B硬锚微动作.json",
+   "speed": "14B FLF2V + LightX2V 4步",
+   "note": "社区公认锁脸方案：首帧+尾帧双硬锚（ModelScope 15秒实测，软参考锁不住脸）。同图首尾=微表情/轻微动作，五官全程稳定；大动作需给同一角色的起势图与收势图。4步 cfg1 / 512² / 25帧，本机实测 191.7s。",
+   "defaults": {
+    "start_image": "start_closeup.png",
+    "end_image": "start_closeup.png",
+    "seed": "20261228",
+    "steps": "4",
+    "cfg": "1",
+    "prompt": "镜头缓慢推进，人物微微抬眸，发丝与衣袂随清风轻动，电影级运镜，保持面部五官完全一致",
+    "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸"
+   },
+   "fields": {
+    "start_image": [
+     "wf",
+     "5",
+     "image"
+    ],
+    "end_image": [
+     "wf",
+     "6",
+     "image"
+    ],
+    "seed": [
+     "wf",
+     "15",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "15",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "15",
+     "cfg"
+    ],
+    "prompt": [
+     "wf",
+     "12",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "13",
+     "text"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::首尾帧锁脸-14B硬锚微动作.json",
+   "wf_source": "local",
+   "wf_rel": "首尾帧锁脸-14B硬锚微动作.json",
+   "wf_models": [
+    [
+     "diffusion_models",
+     "首尾帧模型-Wan2.1-14B-Q3.gguf",
+     "首尾帧14B主模型"
+    ],
+    [
+     "loras",
+     "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors",
+     "4步加速LoRA"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "clip_vision",
+     "clip_vision_h.safetensors",
+     "CLIP Vision"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.1视频.safetensors",
+     "VAE"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-28 10:35:00",
+   "updated_at": "2026-12-28 10:35:00"
+  },
+  {
+   "id": "wf_14b_flf",
+   "group": "grp_custom_4ef2a953",
+   "category": "i2v",
+   "name": "14B双专家-首尾帧硬锚(保脸)",
+   "workflow": "图生视频-14B双专家-首尾帧硬锚.json",
+   "speed": "Wan2.2 14B 双专家 + LightX2V 4步",
+   "note": "Wan2.2 14B I2V 双专家（高噪管大动作、低噪管五官纹理）+ 首尾帧硬锚。8GB显存+32GB内存可跑：需从内存卸载模型，单条 640² 81帧较慢。首帧=起势、尾帧=收势（同一角色）；同图首尾≈微动作。",
+   "defaults": {
+    "start_image": "start_closeup.png",
+    "end_image": "start_closeup.png",
+    "seed": "20261228",
+    "steps": "4",
+    "cfg": "1",
+    "width": "640",
+    "height": "640",
+    "length": "81",
+    "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
+    "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指"
+   },
+   "fields": {
+    "start_image": [
+     "wf",
+     "10",
+     "image"
+    ],
+    "end_image": [
+     "wf",
+     "11",
+     "image"
+    ],
+    "prompt": [
+     "wf",
+     "14",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "15",
+     "text"
+    ],
+    "seed": [
+     "wf",
+     "17",
+     "noise_seed"
+    ],
+    "steps": [
+     "wf",
+     "17",
+     "steps",
+     "18",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "17",
+     "cfg",
+     "18",
+     "cfg"
+    ],
+    "width": [
+     "wf",
+     "16",
+     "width"
+    ],
+    "height": [
+     "wf",
+     "16",
+     "height"
+    ],
+    "length": [
+     "wf",
+     "16",
+     "length"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::图生视频-14B双专家-首尾帧硬锚.json",
+   "wf_source": "local",
+   "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
+   "wf_models": [
+    [
+     "unet",
+     "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+     "高噪专家（构图/大动作）"
+    ],
+    [
+     "unet",
+     "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+     "低噪专家（五官/纹理）"
+    ],
+    [
+     "loras",
+     "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+     "高噪 4步蒸馏 LoRA"
+    ],
+    [
+     "loras",
+     "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+     "低噪 4步蒸馏 LoRA"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "clip_vision",
+     "clip_vision_h.safetensors",
+     "CLIP Vision"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.1视频.safetensors",
+     "VAE"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-28 11:06:05",
+   "updated_at": "2026-12-28 11:06:05"
+  },
+  {
+   "id": "long_video_14b_action",
+   "group": "grp_custom_4ef2a953",
+   "category": "i2v",
+   "name": "长视频14B双专家 · 分段动作（10s/15s）",
+   "workflow": "图生视频-14B双专家-首尾帧硬锚.json",
+   "speed": "14B双专家 + LightX2V 4步 · 分段续接",
+   "note": "Wan2.2 14B 双专家（高噪大动作+低噪五官精修）：10s=2段×81帧、15s=3段×81帧，每段 640² 5秒，末帧自动接下一段，最终 2×超分+RIFE 4×。8G显存+32G内存靠内存卸载，全程约 15–30 分钟。提示词优先写动作过程，起帧用中近景保脸。",
+   "defaults": {
+    "duration": "10",
+    "action": "下蹲拔剑",
+    "segments": "",
+    "seed": "-1",
+    "steps": "4",
+    "cfg": "1",
+    "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
+    "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸",
+    "image": "start_closeup.png"
+   },
+   "fields": {
+    "duration": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "action": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "segments": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "seed": [
+     "wf",
+     "11",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "11",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "11",
+     "cfg"
+    ],
+    "prompt": [
+     "wf",
+     "8",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "9",
+     "text"
+    ],
+    "image": [
+     "wf",
+     "4",
+     "image"
+    ]
+   },
+   "size_presets": [],
+   "is_workflow_recipe": true,
+   "wf_source_id": "local::图生视频-14B双专家-首尾帧硬锚.json",
+   "wf_source": "local",
+   "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
+   "wf_models": [
+    [
+     "unet",
+     "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+     "高噪专家"
+    ],
+    [
+     "unet",
+     "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+     "低噪专家"
+    ],
+    [
+     "loras",
+     "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+     "高噪4步LoRA"
+    ],
+    [
+     "loras",
+     "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+     "低噪4步LoRA"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-UMT5-XXL-Q4.gguf",
+     "文本编码器"
+    ],
+    [
+     "clip_vision",
+     "clip_vision_h.safetensors",
+     "CLIP Vision"
+    ],
+    [
+     "vae",
+     "VAE-Wan2.1视频.safetensors",
+     "VAE"
+    ],
+    [
+     "upscale_models",
+     "RealESRGAN_x2plus.pth",
+     "2×超分"
+    ],
+    [
+     "frame_interpolation",
+     "rife_v4.26.safetensors",
+     "RIFE补帧"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-28 11:07:15",
+   "updated_at": "2026-12-28 11:07:15"
+  },
+  {
+   "id": "flf_pair",
+   "group": "grp_custom_4ef2a953",
+   "category": "t2i",
+   "name": "首尾帧双图生成 · 一句话出首尾帧（主体一致）",
+   "workflow": "首尾帧对-首帧T2I.json",
+   "speed": "Z-Image Turbo 8步 × 2",
+   "note": "输入一句话（如「一个女生 从凳子上坐起来」），自动拆成起势/收势，同一段具体外形描述（发型/上衣/裤子/背景）+ 同一个随机种子分别文生图出首帧与尾帧，两张图是同一个主体、同一套衣服、同一个场景，姿态不同。支持「重新生成两张」（换新种子，两张仍同主体）「只重生成首帧」「只重生成尾帧」（新的种子，外形锚定不变）。首帧/尾帧两个输出口可直接连到视频工作流的「首帧图」「尾帧图」。",
+   "defaults": {
+    "prompt": "一个女生 从凳子上坐起来",
+    "start_pose": "",
+    "end_pose": "",
+    "identity": "",
+    "negative": "换脸，人物不一致，衣服变化，畸形，多余手指，模糊，低质量，水印，字幕",
+    "seed": "-1",
+    "steps": "8",
+    "cfg": "1",
+    "denoise": "1",
+    "width": "720",
+    "height": "1280"
+   },
+   "fields": {
+    "prompt": [
+     "wf",
+     "4",
+     "text"
+    ],
+    "start_pose": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "end_pose": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "identity": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "negative": [
+     "wf",
+     "0",
+     "text"
+    ],
+    "seed": [
+     "wf",
+     "7",
+     "seed"
+    ],
+    "steps": [
+     "wf",
+     "7",
+     "steps"
+    ],
+    "cfg": [
+     "wf",
+     "7",
+     "cfg"
+    ],
+    "denoise": [
+     "wf",
+     "7",
+     "denoise"
+    ],
+    "width": [
+     "wf",
+     "8",
+     "width"
+    ],
+    "height": [
+     "wf",
+     "8",
+     "height"
+    ]
+   },
+   "size_presets": [
+    [
+     "720",
+     "1280",
+     "默认 9:16 竖图"
+    ],
+    [
+     "1024",
+     "1024",
+     "1:1 方图（推荐给视频）"
+    ],
+    [
+     "1280",
+     "720",
+     "16:9 横图"
+    ]
+   ],
+   "is_workflow_recipe": false,
+   "wf_source_id": "",
+   "wf_source": "",
+   "wf_rel": "",
+   "wf_models": [
+    [
+     "diffusion_models",
+     "文生图底模-ZImageTurbo-int8-古风写实.safetensors",
+     "Z-Image Turbo 主模型"
+    ],
+    [
+     "vae",
+     "VAE-ZImage-FLUX兼容.safetensors",
+     "VAE"
+    ],
+    [
+     "text_encoders",
+     "文本编码器-Qwen3-4B-ZImage专用.safetensors",
+     "文本编码器"
+    ]
+   ],
+   "warnings": [],
+   "created_at": "2026-12-28 14:00:00",
+   "updated_at": "2026-12-28 14:00:00"
+  }
+ ]
 }

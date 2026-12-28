@@ -3146,7 +3146,11 @@ def canvas_clean(c):
             kd = str(_o.get("kind") or "")
             if kd not in ("image", "video"):
                 kd = "video" if nm.lower().endswith((".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")) else "image"
-            last_outputs.append({"kind": kd, "name": nm[:260], "url": u[:600]})
+            _lo = {"kind": kd, "name": nm[:260], "url": u[:600]}
+            _slot = str(_o.get("slot") or "")
+            if _slot in ("start", "end"):
+                _lo["slot"] = _slot
+            last_outputs.append(_lo)
         nodes.append({"id": nid, "recipe_id": rid, "x": round(x), "y": round(y),
                       "title": str(n.get("title") or "")[:80], "fields": fields,
                       "disabled": disabled[:40], "extra": extra[:40], "overrides": overrides,
@@ -3155,6 +3159,7 @@ def canvas_clean(c):
     for e in (c.get("edges") or []):
         if not isinstance(e, dict): continue
         f, t = str(e.get("from") or ""), str(e.get("to") or "")
+        ff = str(e.get("from_field") or "").strip()[:60]
         tf = str(e.get("to_field") or "").strip()[:60]
         if f not in seen or t not in seen or f == t: continue
         # 单个输入口只连一条（按 to + to_field 去重）；首尾帧等不同字段可各自接一条入边
@@ -3162,7 +3167,8 @@ def canvas_clean(c):
         if key in eseen: continue
         edges = [x for x in edges if not (x["to"] == t and str(x.get("to_field") or "") == tf)]
         eseen.add(key)
-        edges.append({"id": str(e.get("id") or ("e_" + uuid.uuid4().hex[:6])), "from": f, "to": t, "to_field": tf})
+        edges.append({"id": str(e.get("id") or ("e_" + uuid.uuid4().hex[:6])), "from": f, "to": t,
+                      "from_field": ff, "to_field": tf})
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     return {"id": cid, "name": name, "desc": str(c.get("desc") or "")[:200], "nodes": nodes[:60], "edges": edges[:120],
             "created_at": str(c.get("created_at") or now), "updated_at": now}
@@ -4104,6 +4110,8 @@ def generate_long_video_14b(fields):
 
 
 def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
+    if recipe_id == "flf_pair":
+        return flf_pair_stage_api("start", fields)
     if recipe_id == "long_video_action":
         return generate_long_video_workflow(fields)
     if recipe_id == "long_video_14b_action":
@@ -4190,6 +4198,250 @@ def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=No
     return apply_model_selection({"api": api, "warnings": warnings, "applied": applied,
                                   "recipe": recipe["id"], "workflow": recipe["workflow"]},
                                  recipe_id, disabled, extra, overrides)
+
+# ---------------------------------------------------------------------------
+# 首尾帧双图生成：一句话 → 首帧图 + 尾帧图（主体一致，支持单独重生成）
+# ---------------------------------------------------------------------------
+FLF_PAIR_ACTIONS = (
+    ("坐起来", "坐在凳子上，双手扶着凳沿，准备起身", "已经从凳子上站起来，双脚站在凳子前方的地面上，身体挺直，面向镜头"),
+    ("站起来", "坐在凳子上，上身微微前倾，正准备起身", "已经站起身，双脚站在凳子前方的地面上，身体挺直，姿态自然舒展"),
+    ("起身", "坐在凳子上，上身微微前倾，正准备起身", "已经站起身，双脚站在凳子前方的地面上，身体挺直，姿态自然舒展"),
+    ("下蹲", "直立站姿，双手自然垂放，视线平视前方", "缓缓下蹲，重心下沉，膝盖弯曲，双手护在身前"),
+    ("蹲下", "直立站姿，双手自然垂放，视线平视前方", "缓缓下蹲，重心下沉，膝盖弯曲，双手护在身前"),
+    ("拔剑", "右手搭在剑柄上，剑仍在鞘中，身体微侧", "右手握剑出鞘，剑身斜指前方，寒光闪烁"),
+    ("转身", "正面朝向镜头，身体放松自然", "身体侧转，回眸望向镜头，衣袂随动作扬起"),
+    ("回头", "背对镜头，肩膀放松自然", "回过头来望向镜头，发丝随动作轻扬"),
+    ("抬手", "双臂自然垂放，站姿放松", "手臂缓缓抬起，姿态舒展自然"),
+    ("举手", "双臂自然垂放，站姿放松", "手臂向上抬起，姿态舒展自然"),
+    ("走路", "双脚并拢站立，重心稳定", "迈步向前，步态自然，衣袂轻动"),
+    ("向前走", "双脚并拢站立，重心稳定", "迈步向前，步态自然，衣袂轻动"),
+)
+
+def flf_pair_split_prompt(text):
+    """把一句话确定性地拆成「主体」「起势」「收势」，不做模型试参。"""
+    text = str(text or "").strip()
+    if not text:
+        return "一位年轻女生", "动作开始前的静止姿态，自然放松", "动作完成后的姿态，自然稳定"
+    # 按空格/逗号切出主体与动作：如「一个女生 从凳子上坐起来」
+    parts = [x.strip() for x in re.split(r"[\s,，。；;|]+", text) if x.strip()]
+    subject = parts[0] if parts else text
+    action_text = " ".join(parts[1:]) if len(parts) > 1 else text
+    for kw, s_pose, e_pose in FLF_PAIR_ACTIONS:
+        if kw in action_text or kw in text:
+            return subject, s_pose, e_pose
+    return subject, "动作开始前的静止姿态，自然放松，保持姿态稳定", "动作完成后的姿态，自然稳定，主体与起势保持一致"
+
+FLF_OLD_GENERIC_IDENTITY = "同一位人物，同样的面部五官、发型、服装与场景"
+
+def flf_pair_auto_identity(subject):
+    """没填 identity 时按主体词自动锚定具体外形（发色发型/上衣/裤子/背景）。
+    同一种子 + 同一段具体外形描述，两张图会得到同一个人、同一套衣服、同一个房间；
+    只写「同一个人」这种抽象词模型锁不住。"""
+    s = str(subject or "")
+    if any(k in s for k in ("男", "先生", "他", "少年", "大叔", "学长", "哥")):
+        look = "同一位年轻男生，黑色短发，白色修身短袖T恤，深色牛仔裤"
+    elif any(k in s for k in ("女", "她", "姑娘", "小姐", "姐", "妹", "妈", "姨")):
+        look = "同一位年轻女生，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
+    else:
+        look = "同一个人物，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
+    return look + "，室内浅灰色墙面和浅色地板，写实人像摄影，自然光，电影级质感"
+
+def flf_pair_prompts(fields):
+    fields = fields or {}
+    text = str(fields.get("prompt") or "").strip()
+    subject, s_pose, e_pose = flf_pair_split_prompt(text)
+    ident = str(fields.get("identity") or "").strip()
+    if (not ident) or (FLF_OLD_GENERIC_IDENTITY in ident) or ident.strip() in ("同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",):
+        ident = flf_pair_auto_identity(subject)
+    sp = str(fields.get("start_pose") or "").strip()
+    ep = str(fields.get("end_pose") or "").strip()
+    style = "全身构图，主体清晰，画面干净，专业摄影，超高细节"
+    start_prompt = "，".join([ident, subject, sp or s_pose, style])
+    end_prompt = "，".join([ident, subject, ep or e_pose, style])
+    return {"subject": subject, "identity": ident, "start": start_prompt, "end": end_prompt,
+            "negative": str(fields.get("negative") or "").strip()}
+
+def flf_pair_ref(out):
+    """把输出记录转成 LoadImage 可用的引用（ComfyUI 可直接读 output 目录）"""
+    url = str((out or {}).get("url") or "")
+    try:
+        if url.startswith("/api/view?"):
+            q = urllib.parse.parse_qs(url.split("?", 1)[1])
+            fn = (q.get("filename") or [""])[0]
+            sub = (q.get("subfolder") or [""])[0].strip("/")
+            typ = (q.get("type") or ["output"])[0]
+            rel = (sub + "/" if sub else "") + fn
+            return rel if typ == "input" else rel + " [output]"
+        if url.startswith("/file/output/"):
+            return urllib.parse.unquote(url[len("/file/output/"):]) + " [output]"
+    except Exception:
+        pass
+    return str((out or {}).get("name") or "") + " [output]"
+
+def flf_pair_run_api(api, timeout=600):
+    """提交一次 ComfyUI 任务并同步等待图片输出（供首尾帧双图串行调用）"""
+    # seed=-1 随机化（与 /api/run 保持一致）
+    for _nid, _e in api.items():
+        if not (isinstance(_e, dict) and isinstance(_e.get("inputs"), dict)):
+            continue
+        for _sk in ("seed", "noise_seed"):
+            if _sk not in _e["inputs"]:
+                continue
+            _raw = _e["inputs"][_sk]
+            try:
+                if isinstance(_raw, str):
+                    _rand = float(_raw.strip()) < 0
+                else:
+                    _rand = float(_raw) < 0
+            except Exception:
+                _rand = False
+            if _rand:
+                _e["inputs"][_sk] = random.randint(0, 2**32 - 1)
+    ensure_ws()
+    r = comfy_post("/prompt", {"prompt": api, "client_id": CLIENT_ID}, 30)
+    pid = r.get("prompt_id")
+    if not pid:
+        raise RuntimeError("ComfyUI 未返回 prompt_id")
+    with PROGRESS_LOCK:
+        NODE_TYPES[pid] = {str(k): v.get("class_type", "") for k, v in api.items() if isinstance(v, dict)}
+        PROGRESS[pid] = {"state": "queued", "value": 0, "max": 0, "pct": 0,
+                         "node": "", "node_label": "排队中",
+                         "started_at": time.time(), "updated_at": time.time(), "error": None}
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        time.sleep(1.2)
+        try:
+            hist = comfy_get("/history/" + urllib.parse.quote(pid), 6)
+            entry = hist.get(pid) or {}
+            if entry:
+                st = entry.get("status") or {}
+                if st.get("status_str") in ("error", "interrupted"):
+                    raise RuntimeError("ComfyUI 执行失败：" + str(st.get("message") or st.get("status_str"))[:400])
+                outs = []
+                for o in (entry.get("outputs") or {}).values():
+                    for im in (o.get("images") or []):
+                        if isinstance(im, dict) and im.get("filename"):
+                            out = {"kind": "image", "name": im["filename"],
+                                   "url": remote_output_url(im["filename"], im.get("subfolder", ""), "output")}
+                            if out["url"] not in {x["url"] for x in outs}:
+                                outs.append(out)
+                if outs:
+                    return outs
+                raise RuntimeError("ComfyUI 已执行完成，但没有输出图片")
+        except urllib.error.HTTPError:
+            pass
+        except RuntimeError:
+            raise
+        except Exception:
+            pass
+        with PROGRESS_LOCK:
+            pe = PROGRESS.get(pid) or {}
+            if pe.get("error"):
+                raise RuntimeError(str(pe["error"])[:400])
+    raise TimeoutError("等待 ComfyUI 出图超时（" + str(int(timeout)) + " 秒）")
+
+def flf_pair_stage_api(stage, params):
+    """按 wf_templates 里的首尾帧模板构造单阶段 API prompt（不依赖 config 工作流目录）"""
+    params = params or {}
+    wf_name = "首尾帧对-首帧T2I.json" if stage == "start" else "首尾帧对-尾帧I2I.json"
+    wf_path = wf_template_path(wf_name)
+    if not wf_path:
+        raise RuntimeError("找不到首尾帧模板：" + wf_name)
+    wf = json.load(open(wf_path, encoding="utf-8"))
+    api, _keys, warnings = build_api(wf)
+    def one(ct):
+        return next((e for e in api.values() if e.get("class_type") == ct), None)
+    def num(v, integer=False):
+        try:
+            return int(float(str(v).strip())) if integer else float(str(v).strip())
+        except Exception:
+            return v
+    te, ks, si = one("CLIPTextEncode"), one("KSampler"), one("SaveImage")
+    if not (te and ks and si):
+        raise RuntimeError("首尾帧模板节点不完整")
+    if params.get("prompt"):
+        te["inputs"]["text"] = params["prompt"]
+    for k in ("seed", "steps"):
+        if k in params and k in ks["inputs"] and params[k] not in (None, ""):
+            ks["inputs"][k] = num(params[k], True)
+    for k in ("cfg", "denoise"):
+        if k in params and k in ks["inputs"] and params[k] not in (None, ""):
+            ks["inputs"][k] = num(params[k])
+    if stage == "start":
+        lat = one("EmptySD3LatentImage")
+        if lat:
+            for k in ("width", "height"):
+                if k in params and k in lat["inputs"] and params[k] not in (None, ""):
+                    lat["inputs"][k] = num(params[k], True)
+        si["inputs"]["filename_prefix"] = "首尾帧对/首帧"
+    else:
+        li = one("LoadImage")
+        if not li:
+            raise RuntimeError("尾帧 I2I 模板缺少 LoadImage 节点")
+        li["inputs"]["image"] = params.get("image") or ""
+        sc = one("ImageScale")
+        if sc:
+            for k in ("width", "height"):
+                if k in params and k in sc["inputs"] and params[k] not in (None, ""):
+                    sc["inputs"][k] = num(params[k], True)
+        si["inputs"]["filename_prefix"] = "首尾帧对/尾帧"
+    return apply_model_selection({"api": api, "warnings": warnings, "applied": params,
+                                  "recipe": "flf_pair", "workflow": wf_name},
+                                 "flf_pair", None, None, {})
+
+def _flf_pair_t2i(prompt, seed, base, prefix):
+    """文生图出一张首/尾帧：同一段具体外形锚定 + 同一随机种子，让两张图是同一个人、同一套衣服、同一个场景，
+    姿态由起势/收势提示词控制（不用图生图，图生图低 denoise 改不动姿势、高 denoise 会换衣服）。"""
+    res = flf_pair_stage_api("start", {**base, "seed": seed, "prompt": prompt, "denoise": 1,
+                                       "width": base["width"], "height": base["height"]})
+    if res.get("error"):
+        raise RuntimeError(str(res["error"]))
+    for _e in res["api"].values():
+        if _e.get("class_type") == "SaveImage":
+            _e["inputs"]["filename_prefix"] = prefix
+    outs = flf_pair_run_api(res["api"])
+    if not outs:
+        raise RuntimeError("ComfyUI 没有返回图片")
+    return outs
+
+def flf_pair_generate(body):
+    """mode: both=重新生成两张（同一随机种子锁主体）；start=只重生成首帧；end=只重生成尾帧。
+    单张重生成会用新的随机种子，外形锚定（同一段 identity 描述）保持不变，得到同一个人物的新姿态/新构图。"""
+    body = body or {}
+    f = body.get("fields") if isinstance(body.get("fields"), dict) else body
+    mode = str(body.get("mode") or f.get("mode") or "both").lower()
+    if mode not in ("both", "start", "end"):
+        raise ValueError("mode 只支持 both / start / end")
+    p = flf_pair_prompts(f)
+    raw_seed = f.get("seed")
+    try:
+        fixed_seed = int(float(str(raw_seed).strip())) if raw_seed not in (None, "", -1, "-1") else None
+    except Exception:
+        fixed_seed = None
+    # both：两张共用同一个种子（有固定种子就用它，否则随机一个）→ 五官/发型/服装/场景一致
+    # single：每点一次换一个新种子 → 每次都是一张新图
+    if mode == "both" and fixed_seed is not None:
+        seeds = {"start": fixed_seed, "end": fixed_seed}
+    elif mode == "both":
+        _s = random.randint(0, 2**32 - 2)
+        seeds = {"start": _s, "end": _s}
+    else:
+        seeds = {"start": random.randint(0, 2**32 - 1), "end": random.randint(0, 2**32 - 1)}
+    base = {"steps": f.get("steps") or 8, "cfg": f.get("cfg") or 1,
+            "denoise": 1, "width": f.get("width") or 1024, "height": f.get("height") or 1024}
+    out = {"ok": True, "mode": mode, "prompts": p, "seed": seeds["start"],
+           "seeds": seeds}
+    t0 = time.time()
+    if mode in ("both", "start"):
+        start_out = _flf_pair_t2i(p["start"], seeds["start"], base, "首尾帧对/首帧")
+        out["start"] = start_out[0]
+        out["start_all"] = start_out
+    if mode in ("both", "end"):
+        end_out = _flf_pair_t2i(p["end"], seeds["end"], base, "首尾帧对/尾帧")
+        out["end"] = end_out[0]
+        out["end_all"] = end_out
+    out["elapsed"] = round(time.time() - t0, 1)
+    return out
 
 def safe_join(base, rel):
     p = os.path.abspath(os.path.join(base, rel))
@@ -8335,6 +8587,12 @@ class Handler(BaseHTTPRequestHandler):
                                         extra=body.get("extra") or [],
                                         overrides=body.get("overrides") or {})
                 self.send_json(res); return
+            if path == "/api/flf_pair":
+                try:
+                    self.send_json(flf_pair_generate(body))
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:800]}, 400)
+                return
             if path == "/api/run":
                 api = body.get("api")
                 if not api:
