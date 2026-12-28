@@ -1250,6 +1250,10 @@ def _handle_ws_msg(msg):
         elif t == "execution_error":
             st["state"] = "error"
             st["error"] = d.get("exception_message", "执行出错")
+        elif t == "execution_interrupted":
+            st["state"] = "interrupted"
+            st["node_label"] = "已中断 / 清空队列"
+            st["error"] = "执行已中断"
         elif t == "history":
             st["state"] = "done"
             st["pct"] = 100
@@ -7792,6 +7796,10 @@ class Handler(BaseHTTPRequestHandler):
                                 _ex = str(_d.get("exception_message") or _d.get("exception_type") or _m[0])
                                 _parts.append(("节点 " + _nt + "：" if _nt else "") + _ex[:400])
                         job_err = "；".join(_parts) if _parts else (st.get("message") or "ComfyUI 执行出错")
+                    elif st.get("status_str") == "interrupted" or any(
+                        isinstance(_m, list) and len(_m) >= 2 and _m[0] == "execution_interrupted"
+                        for _m in (st.get("messages") or [])):
+                        job_err = "任务已中断（手动清空队列或 ComfyUI 中断）"
                     self.send_json({"done": bool(entry), "status": st.get("status_str"),
                                     "error": job_err,
                                     "outputs": outputs,
