@@ -2719,10 +2719,8 @@ def generate_wf_workflow(recipe, fields, disabled=None, extra=None, overrides=No
         spec = fmap.get(key)
         if not spec or len(spec) < 3: continue
         if val is None or val == "": continue
-        nid, inp = str(spec[1]), spec[2]
-        if nid not in api:
-            warnings.append("字段 " + key + " 对应的节点 " + nid + " 已不在工作流里（文件可能被改过），已跳过")
-            continue
+        # spec: ["wf", 节点, 参数] 或 ["wf", 节点1, 参数1, 节点2, 参数2, ...]（双专家等需要同时改多个节点）
+        targets = [(str(spec[1]), spec[2])] + [(str(spec[i]), spec[i + 1]) for i in range(3, len(spec) - 1, 2)]
         try:
             if key in ("seed", "steps", "width", "height", "length"): val = int(float(val))
             elif key in ("cfg", "denoise", "lora", "ip_weight"): val = float(val)
@@ -2734,10 +2732,18 @@ def generate_wf_workflow(recipe, fields, disabled=None, extra=None, overrides=No
             for e2 in api.values():
                 if e2["class_type"] in ("LoraLoader", "LoraLoaderModelOnly") and "strength_model" in e2["inputs"]:
                     e2["inputs"]["strength_model"] = val
-        else:
+            applied[key] = val
+            continue
+        hit = 0
+        for nid, inp in targets:
+            if nid not in api:
+                warnings.append("字段 " + key + " 对应的节点 " + nid + " 已不在工作流里（文件可能被改过），已跳过")
+                continue
             if isinstance(api[nid].get("inputs"), dict):
                 api[nid]["inputs"][inp] = val
-        applied[key] = val
+                hit += 1
+        if hit:
+            applied[key] = val
     # 改名前旧模型名兼容（只处理无子目录的文件名）
     try:
         am = installed_alias_basename_map()
@@ -3686,9 +3692,155 @@ def generate_long_video_workflow(fields):
                              "format": "auto", "codec": "auto"}}
     return {"api": api, "warnings": [], "duration": dur, "segments": nseg, "fps": fps}
 
+LONG_VIDEO_ACTIONS_14B = {
+    "下蹲拔剑": {
+        2: [
+            "人物站在云雾山巅，缓缓屈膝下蹲蓄力，右手握紧腰间剑柄，白色长裙与发丝随风轻摆，镜头缓慢推进，保持面部五官清晰一致",
+            "人物猛然起身，右手拔剑出鞘，剑身寒光四射，长发与衣袂飞扬，镜头环绕推进，定格持剑亮相，保持面部五官清晰一致",
+        ],
+        3: [
+            "人物站立于山巅，缓缓屈膝下蹲蓄力，右手握住剑柄，神情专注，镜头缓慢推进，保持面部五官清晰一致",
+            "人物继续下蹲，右手将长剑从鞘中缓缓拔出，剑身寒光渐露，衣袂飘动，镜头推进，保持面部五官清晰一致",
+            "人物起身挥剑出鞘，剑光划破云雾，长发与裙摆飞扬，定格持剑而立，镜头环绕，保持面部五官清晰一致",
+        ],
+    },
+    "通用动作": {
+        2: [
+            "镜头缓缓推进，人物自然转头环顾，衣袂与发丝随风轻摆，光影流动，动作连贯自然",
+            "镜头环绕人物，人物迈步向前，裙摆飘动，神情自然，电影级光影，保持五官一致",
+        ],
+        3: [
+            "镜头缓缓推进，人物轻轻转头望向远处，发丝随风飘动，保持五官一致",
+            "镜头环绕半圈，人物迈出一步抬起手臂，衣袂飘动，光影流动，保持五官一致",
+            "镜头拉近，人物轻轻转身回眸定格，微风拂动发丝，电影感光影，保持五官一致",
+        ],
+    },
+}
+
+
+def generate_long_video_14b(fields):
+    """Wan2.2 14B I2V 双专家（高噪+低噪）+ LightX2V 4步：10s=2段×81帧 / 15s=3段×81帧，段间末帧续接，最终 2× 超分 + RIFE 4×。"""
+    fields = fields or {}
+    try:
+        dur = int(float(fields.get("duration") or 10))
+    except Exception:
+        dur = 10
+    if dur not in (10, 15):
+        dur = 10
+    nseg = 2 if dur == 10 else 3
+    frames = 81
+    last_idx = frames - 1
+    width = 640
+    height = 640
+    try:
+        width = max(256, min(1024, int(float(fields.get("width") or 640)) // 16 * 16))
+        height = max(256, min(1024, int(float(fields.get("height") or 640)) // 16 * 16))
+    except Exception:
+        width, height = 640, 640
+    action = str(fields.get("action") or "下蹲拔剑").strip() or "下蹲拔剑"
+    base_prompt = str(fields.get("prompt") or "").strip() or (
+        "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节")
+    negative = str(fields.get("negative") or "").strip() or (
+        "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸")
+    image = str(fields.get("image") or "start_closeup.png").strip() or "start_closeup.png"
+    try:
+        steps = max(2, min(8, int(float(fields.get("steps") or 4))))
+        cfg = float(fields.get("cfg") or 1.0)
+        seed = int(float(fields.get("seed") or -1))
+    except Exception:
+        steps, cfg, seed = 4, 1.0, -1
+    split_step = max(1, steps // 2)
+
+    custom = str(fields.get("segments") or "").strip()
+    if custom:
+        parts = [p.strip() for p in custom.replace("\n", "|").split("|") if p.strip()]
+        seg_actions = [(parts[i] if i < len(parts) else parts[-1]) for i in range(nseg)]
+    else:
+        preset = LONG_VIDEO_ACTIONS_14B.get(action) or LONG_VIDEO_ACTIONS_14B["下蹲拔剑"]
+        lst = list(preset.get(nseg) or preset[2])
+        seg_actions = [(lst[i] if i < len(lst) else lst[-1]) for i in range(nseg)]
+
+    if seed < 0:
+        base_seed = random.randint(0, 2**63 - 1)
+    else:
+        base_seed = seed
+
+    api = {
+        "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf"}},
+        "2": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "strength_model": 1.0}},
+        "3": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["2", 0], "shift": 5.0}},
+        "4": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf"}},
+        "5": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["4", 0], "lora_name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "strength_model": 1.0}},
+        "6": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["5", 0], "shift": 5.0}},
+        "7": {"class_type": "CLIPLoaderGGUF", "inputs": {"clip_name": "文本编码器-UMT5-XXL-Q4.gguf", "type": "wan"}},
+        "8": {"class_type": "VAELoader", "inputs": {"vae_name": "VAE-Wan2.1视频.safetensors"}},
+        "9": {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": "clip_vision_h.safetensors"}},
+        "10": {"class_type": "LoadImage", "inputs": {"image": image}},
+        "11": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["7", 0], "text": negative}},
+        "12": {"class_type": "UpscaleModelLoader", "inputs": {"model_name": "RealESRGAN_x2plus.pth"}},
+        "13": {"class_type": "FrameInterpolationModelLoader", "inputs": {"model_name": "rife_v4.26.safetensors"}},
+    }
+
+    prev_start = ["10", 0]
+    acc = None
+    for i in range(nseg):
+        b = 100 + i * 10
+        sd = (base_seed + i * 101) % (2**63 - 1)
+        api[str(b)] = {"class_type": "CLIPVisionEncode",
+                       "inputs": {"clip_vision": ["9", 0], "image": prev_start, "crop": "none"}}
+        api[str(b + 1)] = {"class_type": "CLIPTextEncode",
+                           "inputs": {"clip": ["7", 0], "text": seg_actions[i] + "；" + base_prompt}}
+        api[str(b + 2)] = {"class_type": "WanFirstLastFrameToVideo",
+                           "inputs": {"positive": [str(b + 1), 0], "negative": ["11", 0], "vae": ["8", 0],
+                                      "width": width, "height": height, "length": frames, "batch_size": 1,
+                                      "clip_vision_start_image": [str(b), 0], "start_image": prev_start}}
+        api[str(b + 3)] = {"class_type": "KSamplerAdvanced",
+                           "inputs": {"model": ["3", 0], "positive": [str(b + 2), 0], "negative": [str(b + 2), 1],
+                                      "latent_image": [str(b + 2), 2], "add_noise": "enable", "noise_seed": sd,
+                                      "steps": steps, "cfg": cfg, "sampler_name": "euler", "scheduler": "simple",
+                                      "start_at_step": 0, "end_at_step": split_step, "return_with_leftover_noise": "enable"}}
+        api[str(b + 4)] = {"class_type": "KSamplerAdvanced",
+                           "inputs": {"model": ["6", 0], "positive": [str(b + 2), 0], "negative": [str(b + 2), 1],
+                                      "latent_image": [str(b + 3), 0], "add_noise": "disable", "noise_seed": 0,
+                                      "steps": steps, "cfg": cfg, "sampler_name": "euler", "scheduler": "simple",
+                                      "start_at_step": split_step, "end_at_step": 10000, "return_with_leftover_noise": "disable"}}
+        api[str(b + 5)] = {"class_type": "VAEDecode",
+                           "inputs": {"samples": [str(b + 4), 0], "vae": ["8", 0]}}
+        if i < nseg - 1:
+            api[str(b + 6)] = {"class_type": "ImageFromBatch",
+                               "inputs": {"image": [str(b + 5), 0], "batch_index": last_idx, "length": 1}}
+            prev_start = [str(b + 6), 0]
+            take_id = str(b + 7)
+            api[take_id] = {"class_type": "ImageFromBatch",
+                            "inputs": {"image": [str(b + 5), 0], "batch_index": 1, "length": last_idx}}
+        else:
+            take_id = str(b + 5)
+        if acc is None:
+            acc = take_id
+        else:
+            api[str(b + 8)] = {"class_type": "ImageBatch",
+                               "inputs": {"image1": [acc, 0], "image2": [take_id, 0]}}
+            acc = str(b + 8)
+
+    total_frames = frames + (nseg - 1) * last_idx
+    expected_out = 4 * total_frames - 3
+    fps = round(expected_out / float(dur), 3)
+    api["899"] = {"class_type": "ImageUpscaleWithModel",
+                  "inputs": {"upscale_model": ["12", 0], "image": [acc, 0]}}
+    api["900"] = {"class_type": "FrameInterpolate",
+                  "inputs": {"interp_model": ["13", 0], "images": ["899", 0], "multiplier": 4}}
+    api["902"] = {"class_type": "CreateVideo", "inputs": {"images": ["900", 0], "fps": fps}}
+    api["903"] = {"class_type": "SaveVideo",
+                  "inputs": {"video": ["902", 0], "filename_prefix": "视频/长视频14B动作",
+                             "format": "auto", "codec": "auto"}}
+    return {"api": api, "warnings": [], "duration": dur, "segments": nseg, "fps": fps}
+
+
 def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
     if recipe_id == "long_video_action":
         return generate_long_video_workflow(fields)
+    if recipe_id == "long_video_14b_action":
+        return generate_long_video_14b(fields)
     _wf_rec = _wf_find_recipe(recipe_id)
     if _wf_rec:
         return generate_wf_workflow(_wf_rec, fields, disabled, extra, overrides)
@@ -7070,6 +7222,24 @@ def _hist_delete_remote(files, wipe_all=False):
         except Exception: pass
     return deleted, missing, errors, ""
 
+def history_time_num(x):
+    """兼容 2026/12/28 10:08:59 与 2026-12-28 09:59 两种时间格式，返回可比较的整数。"""
+    import re as _re
+    m = _re.search(r"(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?",
+                   str((x or {}).get("time") or "") if isinstance(x, dict) else str(x or ""))
+    if not m: return 0
+    return (((int(m.group(1)) * 13 + int(m.group(2))) * 32 + int(m.group(3))) * 24 * 3600
+            + int(m.group(4) or 0) * 3600 + int(m.group(5) or 0) * 60 + int(m.group(6) or 0))
+
+
+def history_sorted(items):
+    """按时间降序排列生成记录（等值保持原顺序）。"""
+    try:
+        return [x for _, x in sorted(enumerate(items), key=lambda p: (-history_time_num(p[1]), p[0]))]
+    except Exception:
+        return items
+
+
 def history_delete_records(ids, records=None):
     """删除生成记录，并删除它们对应的服务器输出文件；返回 {ok, deleted, files_deleted, files_missing, files_failed, items}"""
     ids = [str(x) for x in (ids or []) if x]
@@ -7333,7 +7503,8 @@ class Handler(BaseHTTPRequestHandler):
                     items = hd.get("items") if isinstance(hd, dict) else (hd if isinstance(hd, list) else [])
                 except Exception:
                     items = []
-                self.send_json({"items": items if isinstance(items, list) else [],
+                items = history_sorted(items if isinstance(items, list) else [])
+                self.send_json({"items": items,
                                 "cleared": bool(load_settings().get("history_cleared"))}); return
             if path == "/api/history/rebuild":
                 limit = 150
@@ -7432,7 +7603,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(items, list):
                     self.send_json({"error": "items 格式错误"}, 400); return
                 tmp = HISTORY_FILE + ".tmp"
-                json.dump({"items": items[:300]}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                # 统一按时间降序落盘，避免旧页面/合并逻辑把新记录追加到末尾导致「最近 N 条」漏掉新图
+                json.dump({"items": history_sorted(items[:300])}, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                 os.replace(tmp, HISTORY_FILE)
                 # 重新有了非空记录（新增生成/手动恢复）：取消「已清空」标记
                 if items:
@@ -7902,12 +8074,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/open_dir":
                 # 在资源管理器中定位到该记录的输出文件；没有指定文件则打开 ComfyUI output 总目录
                 url = str(body.get("url") or "")
-                if url.startswith("/api/view") or (not is_local_comfy() and url.startswith("/file/output")):
+                if not is_local_comfy() and (url.startswith("/api/view") or url.startswith("/file/output")):
                     self.send_json({"ok": False, "error": "当前连接的是远程 ComfyUI（" + COMFY + "），输出文件在远端，无法打开本机目录"}, 400); return
                 kind = body.get("kind") or "output"
-                base = {"output": OUTPUT_DIR, "sample": None, "input": INPUT_DIR}.get(kind, OUTPUT_DIR)
                 target = None
-                if url.startswith("/file/"):
+                if url.startswith("/api/view"):
+                    # 远程时代的历史记录用 /api/view 链接；切回本机后，只要文件确实在本机 output 里就能定位
+                    vq = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+                    fn = (vq.get("filename") or [""])[0]
+                    sub = (vq.get("subfolder") or [""])[0]
+                    typ = (vq.get("type") or ["output"])[0]
+                    b = {"output": OUTPUT_DIR, "input": INPUT_DIR}.get(typ, OUTPUT_DIR)
+                    if fn:
+                        target = safe_join(b, os.path.join(sub, fn))
+                    if not (target and os.path.isfile(target)):
+                        self.send_json({"ok": False, "error": "该输出文件不在本机 output 目录（可能来自远程 ComfyUI 或已被删除）"}, 404); return
+                elif url.startswith("/file/"):
                     rest = url[len("/file/"):]
                     parts = rest.split("/", 1)
                     if len(parts) == 2:

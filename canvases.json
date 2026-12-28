@@ -3,7 +3,7 @@
     {
       "id": "cv_img2video",
       "name": "图片生成视频",
-      "desc": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧，1024×1024 / 约2秒，实测约1分45秒，人脸清晰。对应工作流：图片生成视频-4步极速2秒.json。",
+      "desc": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧，1024×1024 / 约2秒，实测约1分45秒。锁脸关键：起帧用中近景（脸占画面≥1/4），默认 start_closeup.png；全身远景会因512²下脸部像素太少而糊脸。对应工作流：图片生成视频-4步极速2秒.json。",
       "nodes": [
         {
           "id": "n_i2v_fast",
@@ -19,7 +19,7 @@
             "lora": "1.0",
             "prompt": "古风仙侠写实风格，清冷绝美的东方女子微微抬眸，长发与白色薄纱长裙随风缓缓飘动，云雾在身侧轻柔流动，镜头缓慢向前推进并轻微环绕，逆光勾勒发丝与轮廓，晨雾与光斑自然流动，电影级运镜，流畅自然的动态，超高细节",
             "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
-            "image": "start_square.png"
+            "image": "start_closeup.png"
           },
           "disabled": [],
           "extra": [],
@@ -35,7 +35,7 @@
       ],
       "edges": [],
       "created_at": "2026-12-27 10:58:31",
-      "updated_at": "2026-12-27 13:41:52"
+      "updated_at": "2026-12-28 10:11:52"
     },
     {
       "id": "cv_e2a1d133",
@@ -80,8 +80,8 @@
         {
           "id": "nmy3vwnyqen0",
           "recipe_id": "i2v_wan22_anime",
-          "x": 370,
-          "y": 40,
+          "x": 347,
+          "y": 0,
           "title": "Wan2.2-5B 动漫图生视频",
           "fields": {
             "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。开心的跳起，捧腹大笑",
@@ -109,7 +109,7 @@
         }
       ],
       "created_at": "2026-12-25 16:14:16",
-      "updated_at": "2026-12-26 11:54:05"
+      "updated_at": "2026-12-28 10:05:16"
     },
     {
       "id": "cv_b829a9d9",
@@ -123,7 +123,7 @@
           "y": 40,
           "title": "夜明 Yoake 动漫画质",
           "fields": {
-            "prompt": " A charming anime character with golden hair adorned with cat ears and a bow, exudes an air of playful innocence. The character's large, expressive blue eyes are accentuated by delicate blush marks on the cheeks, enhancing the overall sense of youthful vivacity. Dressed in a neatly tailored outfit featuring musical motifs, the character holds a small object close to their face, suggesting a moment of curiosity or contemplation. The soft color palette and meticulous attention to detail in the artwork contribute to a harmonious and endearing visual experience. ",
+            "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
             "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
             "seed": "-1",
             "steps": "20",
@@ -138,8 +138,8 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "ComfyUI_00092_.png",
-              "url": "/api/view?filename=ComfyUI_00092_.png&subfolder=&type=output"
+              "name": "ComfyUI_00094_.png",
+              "url": "/api/view?filename=ComfyUI_00094_.png&subfolder=&type=output"
             }
           ]
         },
@@ -166,8 +166,8 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "眼睛面部修复_00006_.png",
-              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00006_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+              "name": "眼睛面部修复_00008_.png",
+              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00008_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
             }
           ]
         },
@@ -194,31 +194,31 @@
           "last_outputs": [
             {
               "kind": "image",
-              "name": "手部修复_00010_.png",
-              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00010_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+              "name": "手部修复_00012_.png",
+              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00012_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
             }
           ]
         }
       ],
       "edges": [
         {
-          "id": "emy2pjkgbllk",
-          "from": "nmy2phxifh6a",
-          "to": "nmy2pjd2e2uo"
-        },
-        {
           "id": "emy2pkqh9idk",
           "from": "nmy2pjd2e2uo",
           "to": "nmy2pkjfqot1"
+        },
+        {
+          "id": "emy6n14rxd8t",
+          "from": "nmy2phxifh6a",
+          "to": "nmy2pjd2e2uo"
         }
       ],
       "created_at": "2026-12-25 16:06:02",
-      "updated_at": "2026-12-26 11:48:47"
+      "updated_at": "2026-12-28 10:10:09"
     },
     {
       "id": "cv_long_video_action",
       "name": "长视频 · 分段动作（10秒/15秒）",
-      "desc": "分段续接长视频：duration 填 10（5段）或 15（8段），action 选 下蹲拔剑 / 通用动作，segments 可用 | 自定义每段动作；每段末帧接下一段首帧，1024×1024 / 约24fps，实测10秒约5分钟、15秒约8分钟。对应工作流：长视频-10秒分段动作-下蹲拔剑.json / 长视频-15秒分段动作-下蹲拔剑.json。",
+      "desc": "分段续接长视频：duration 填 10（8段）或 15（12段），pace 推荐紧凑，action 选 下蹲拔剑 / 通用动作，segments 可用 | 自定义。每段末帧先 2× 真超分再接续，1024×1024 / 约25.7fps；起帧务必用中近景（脸≥1/4画面）以锁住身份，全身远景会漂移糊脸。实测10秒约6分45秒。",
       "nodes": [
         {
           "id": "n_long_action",
@@ -235,7 +235,7 @@
             "cfg": "2",
             "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，下蹲，拔剑，逆光勾勒发丝，电影级光影，超高细节",
             "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
-            "image": "start_square.png",
+            "image": "start_closeup.png",
             "pace": "紧凑"
           },
           "disabled": [],
@@ -252,7 +252,141 @@
       ],
       "edges": [],
       "created_at": "2026-12-27 13:18:00",
-      "updated_at": "2026-12-27 19:06:32"
+      "updated_at": "2026-12-28 10:11:52"
+    },
+    {
+      "id": "cv_face_detailer",
+      "name": "人脸修复 · 逐帧精修（FaceDetailer）",
+      "desc": "社区标准保脸后处理：把任意视频（含全身糊脸版）逐帧检测人脸并用麦橘写实 SD1.5 低去噪重绘贴回，实测第12/24帧变形五官全部拉回一致。可接上游画布视频输出；49帧约 4–7 分钟。",
+      "nodes": [
+        {
+          "id": "n_fd",
+          "recipe_id": "wf_facedetailer",
+          "x": 40,
+          "y": 40,
+          "title": "逐帧 FaceDetailer 人脸修复",
+          "fields": {
+            "video": "cv_in.mp4",
+            "denoise": "0.4",
+            "steps": "8",
+            "guide_size": "512",
+            "positive": "detailed beautiful face, sharp eyes, natural skin texture, consistent identity, cinematic lighting",
+            "negative": "blurry, deformed, plastic skin, extra eyes, watermark, low quality"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "社区方案-FaceDetailer逐帧_00001_.mp4",
+              "url": "/api/view?filename=%E7%A4%BE%E5%8C%BA%E6%96%B9%E6%A1%88-FaceDetailer%E9%80%90%E5%B8%A7_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 10:35:00",
+      "updated_at": "2026-12-28 10:32:34"
+    },
+    {
+      "id": "cv_flf_face_lock",
+      "name": "首尾帧锁脸 · 14B 硬锚",
+      "desc": "社区公认锁脸方案（ModelScope 15秒实测）：首帧与尾帧双硬锚，五官全程稳定不漂移。同图首尾≈微动作；要下蹲拔剑等大动作，给首尾分别上传同一角色的起势图与收势图。4步 cfg1，实测 192 秒。",
+      "nodes": [
+        {
+          "id": "n_flf",
+          "recipe_id": "wf_flf_lock",
+          "x": 40,
+          "y": 40,
+          "title": "首尾帧硬锚 · 14B 锁脸",
+          "fields": {
+            "start_image": "start_closeup.png",
+            "end_image": "start_closeup.png",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "prompt": "镜头缓慢推进，人物微微抬眸，发丝与衣袂随清风轻动，电影级运镜，保持面部五官完全一致",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "社区方案-FLF2V硬锚_00001_.mp4",
+              "url": "/api/view?filename=%E7%A4%BE%E5%8C%BA%E6%96%B9%E6%A1%88-FLF2V%E7%A1%AC%E9%94%9A_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 10:35:00",
+      "updated_at": "2026-12-28 10:32:34"
+    },
+    {
+      "id": "cv_14b_flf",
+      "name": "14B双专家 · 首尾帧锁脸",
+      "desc": "Wan2.2 14B I2V 双专家（高噪大动作+低噪五官精修）+ 首尾帧硬锚。8G显存+32G内存可跑，模型靠内存卸载较慢。首帧起势/尾帧收势给同一角色两张图可做大动作。",
+      "nodes": [
+        {
+          "id": "n_14b",
+          "recipe_id": "wf_14b_flf",
+          "x": 40,
+          "y": 40,
+          "title": "14B双专家 · 首尾帧硬锚",
+          "fields": {
+            "start_image": "start_closeup.png",
+            "end_image": "start_closeup.png",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "width": "640",
+            "height": "640",
+            "length": "81",
+            "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {}
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 11:06:05",
+      "updated_at": "2026-12-28 11:06:05"
+    },
+    {
+      "id": "cv_long_video_14b",
+      "name": "长视频14B · 下蹲拔剑（10s/15s）",
+      "desc": "Wan2.2 14B 双专家分段生成：10s=2段、15s=3段（每段640² 81帧≈5秒），末帧自动续接，最终2×超分+RIFE 4×。8G显存+32G内存靠内存卸载，较慢但保脸能力远超5B。",
+      "nodes": [
+        {
+          "id": "n_14bv",
+          "recipe_id": "long_video_14b_action",
+          "x": 40,
+          "y": 40,
+          "title": "14B双专家 · 10s/15s 下蹲拔剑",
+          "fields": {
+            "duration": "10",
+            "action": "下蹲拔剑",
+            "segments": "",
+            "seed": "-1",
+            "steps": "4",
+            "cfg": "1",
+            "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
+            "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸",
+            "image": "start_closeup.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {}
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 11:07:15",
+      "updated_at": "2026-12-28 11:07:15"
     }
   ]
 }
