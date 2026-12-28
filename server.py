@@ -8926,9 +8926,19 @@ def _st_default_char_library():
     out = []
     for sid, label, kind, gender, seed, cn, en in _ST_DEFAULT_SLOTS:
         out.append({"id": sid, "label": label, "kind": kind, "gender": gender, "desc_cn": cn, "desc_en": en,
-                    "seed": seed, "voice": "", "custom": False,
-                    "three_view": {"sheet": "", "front": "", "side": "", "back": ""}})
+                    "seed": seed, "voice": "", "model": "anime", "custom": False,
+                    "three_view": {"sheet": "", "front": "", "side": "", "back": ""}, "front_try": []})
     return out
+
+
+def _st_try_list(raw):
+    """正面全身照「抽卡」候选列表（最多 8 张）"""
+    out = []
+    for x in (raw if isinstance(raw, list) else []):
+        v = _st_str(x, 300)
+        if v and v not in out:
+            out.append(v)
+    return out[-8:]
 
 
 def _st_norm_char_slot(s, i=0):
@@ -8943,12 +8953,22 @@ def _st_norm_char_slot(s, i=0):
         "desc_en": _st_str(s.get("desc_en"), 600),
         "seed": _st_int(s.get("seed"), 123456789),
         "voice": _st_str(s.get("voice"), 60),
+        "model": s.get("model") if s.get("model") in ("anime", "real") else "anime",
         "custom": bool(s.get("custom")),
         "three_view": {k: _st_str(tv.get(k), 300) for k in ("sheet", "front", "side", "back")},
+        "front_try": _st_try_list(s.get("front_try")),
     }
 
 
-def st_char_library_save(slots):
+def st_char_library_save(slots, replace=False):
+    disk_tv, disk_try = {}, {}
+    if not replace:
+        try:
+            for s in st_char_library_load():
+                disk_tv[s["id"]] = dict(s.get("three_view") or {})
+                disk_try[s["id"]] = list(s.get("front_try") or [])
+        except Exception:
+            disk_tv, disk_try = {}, {}
     out, seen = [], set()
     for i, x in enumerate(slots if isinstance(slots, list) else []):
         if not isinstance(x, dict):
@@ -8958,7 +8978,18 @@ def st_char_library_save(slots):
         while c["id"] in seen:
             n += 1
             c["id"] = "%s_%d" % (base, n)
-        seen.add(c["id"]); out.append(c)
+        seen.add(c["id"])
+        dtv = disk_tv.get(c["id"]) or {}
+        for k in ("sheet", "front", "side", "back"):
+            if not c["three_view"].get(k) and dtv.get(k):
+                c["three_view"][k] = dtv[k]
+        dtry = disk_try.get(c["id"]) or []
+        ctry = c.get("front_try") if isinstance(c.get("front_try"), list) else []
+        for x in dtry:
+            if x not in ctry:
+                ctry.append(x)
+        c["front_try"] = ctry[-8:]
+        out.append(c)
     if not out:
         out = _st_default_char_library()
     try:
@@ -9017,7 +9048,8 @@ def st_char_library_reset(slot_id=""):
 # ---------------------------- 项目：cast 映射 + 章节 + 分镜 --------------------
 def _st_new_cast(slot, name=""):
     return {"slot": _st_safe_id(slot), "name": _st_str(name, 40), "desc_cn": "", "desc_en": "", "seed": 0,
-            "voice": "", "three_view": {"sheet": "", "front": "", "side": "", "back": ""}, "face_ref": "", "note": ""}
+            "voice": "", "model": "",
+            "three_view": {"sheet": "", "front": "", "side": "", "back": ""}, "front_try": [], "face_ref": "", "note": ""}
 
 
 def _st_norm_cast(raw):
@@ -9037,7 +9069,9 @@ def _st_norm_cast(raw):
             "desc_en": _st_str(e.get("desc_en"), 600),
             "seed": _st_int(e.get("seed"), 0),
             "voice": _st_str(e.get("voice"), 60),
+            "model": e.get("model") if e.get("model") in ("anime", "real") else "",
             "three_view": {k: _st_str(tv.get(k), 300) for k in ("sheet", "front", "side", "back")},
+            "front_try": _st_try_list(e.get("front_try")),
             "face_ref": _st_str(e.get("face_ref"), 300),
             "note": _st_str(e.get("note"), 100),
         })
@@ -9263,10 +9297,44 @@ def story_load_project(pid):
     return _st_norm_project(p)
 
 
-def story_save_project(project):
+def story_save_project(project, replace=False):
     p = _st_norm_project(project)
     os.makedirs(PROJECTS_DIR, exist_ok=True)
     path = _st_path(p["id"])
+    # 合并后台生成结果：前端保存时本地副本可能还没拿到队列刚写入的图/视频，别把它们覆盖掉
+    if not replace and os.path.exists(path):
+        try:
+            disk = _st_norm_project(json.load(open(path, encoding="utf-8")))
+            dshots = {s["id"]: s for s in _st_all_shots(disk)}
+            for s in _st_all_shots(p):
+                ds = dshots.get(s["id"])
+                if not ds:
+                    continue
+                for k in ("start_image", "end_image", "video"):
+                    if not s.get(k) and ds.get(k):
+                        s[k] = ds[k]
+                if s.get("status") == "pending" and ds.get("status") and ds.get("status") != "pending":
+                    s["status"] = ds["status"]
+            dcast = {c.get("slot"): c for c in (disk.get("cast") or [])}
+            for c in (p.get("cast") or []):
+                dc = dcast.get(c.get("slot"))
+                if not dc:
+                    continue
+                dctv = dc.get("three_view") or {}
+                ctv = c.setdefault("three_view", {})
+                for k in ("sheet", "front", "side", "back"):
+                    if not ctv.get(k) and dctv.get(k):
+                        ctv[k] = dctv[k]
+                if not c.get("face_ref") and dc.get("face_ref"):
+                    c["face_ref"] = dc["face_ref"]
+                dtry = dc.get("front_try") if isinstance(dc.get("front_try"), list) else []
+                ctry = c.get("front_try") if isinstance(c.get("front_try"), list) else []
+                for x in dtry:
+                    if x not in ctry:
+                        ctry.append(x)
+                c["front_try"] = ctry[-8:]
+        except Exception:
+            pass
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(p, f, ensure_ascii=False, indent=1)
@@ -9906,6 +9974,729 @@ def story_breakdown(body):
             "cast": cast, "characters": frag["characters"], "scenes": frag["scenes"], "shots": frag["shots"]}
 
 
+# ============================================================================
+# 长视频生成队列（角色三视图 / 镜头首尾帧 / 镜头 5s 视频）
+# 后台单线程串行：一张张提交 ComfyUI（显存只够 1 并发），前端轮询 /api/story/queue 看进度
+# ============================================================================
+ST_Q = []
+ST_Q_LOCK = threading.Lock()
+ST_Q_COND = threading.Condition(ST_Q_LOCK)
+ST_Q_WORKER = [None]
+ST_Q_SEQ = [0]
+ST_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+
+_ST_TV_STYLE_PROMPT = {
+    "anime": {
+        "recipe": "yoake_anime", "ref_recipe": "face_ref_anime", "steps": 26, "cfg": 6.0,
+        "front_size": (832, 1216), "sheet_size": (1216, 832), "view_size": (832, 1216),
+        "ref_steps": 28, "ref_cfg": 6.0, "ref_weight": 0.8,
+        "front": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
+                  "1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
+                  "looking at viewer, white background, simple background, {desc}, clean lineart, soft shading"),
+        "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head"),
+        "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                "watermark, text, signature, cropped, complex background, deformed, multiple views of different characters"),
+        "sheet": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
+                  "character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
+                  "white background, simple background, same character as reference, same outfit, {desc}, clean lineart, flat colors"),
+        "side": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
+                 "1 character, solo, full body, standing, side view, profile, facing left, white background, simple background, "
+                 "same character as reference, same outfit, {desc}, clean lineart, soft shading"),
+        "back": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
+                 "1 character, solo, full body, standing, back view, from behind, showing back of head and outfit, white background, simple background, "
+                 "same character as reference, same outfit, {desc}, clean lineart, soft shading"),
+    },
+    "real": {
+        "recipe": "sd15_quick", "ref_recipe": "face_ref_real", "steps": 25, "cfg": 7.0,
+        "front_size": (512, 768), "sheet_size": (768, 512), "view_size": (512, 768),
+        "ref_steps": 25, "ref_cfg": 6.5, "ref_weight": 0.82,
+        "front": ("masterpiece, best quality, photorealistic, raw photo, 1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
+                  "looking at viewer, white background, studio lighting, 85mm lens, {desc}, sharp focus, detailed skin texture"),
+        "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, cartoon, anime"),
+        "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                "watermark, text, signature, cropped, complex background, deformed, cartoon, anime, multiple views of different characters"),
+        "sheet": ("masterpiece, best quality, photorealistic, raw photo, character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
+                  "white background, studio lighting, same person as reference, same outfit, {desc}, sharp focus, detailed skin texture"),
+        "side": ("masterpiece, best quality, photorealistic, raw photo, 1 character, solo, full body, standing, side view, profile, facing left, white background, studio lighting, "
+                 "same person as reference, same outfit, {desc}, sharp focus, detailed skin texture"),
+        "back": ("masterpiece, best quality, photorealistic, raw photo, 1 character, solo, full body, standing, back view, from behind, showing back of head and outfit, white background, studio lighting, "
+                 "same person as reference, same outfit, {desc}, sharp focus, detailed skin texture"),
+    },
+}
+
+
+def _st_now():
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def st_q_public(t):
+    return {k: t.get(k) for k in ("id", "kind", "status", "label", "scope", "slot", "project_id", "chapter_id",
+                                  "shot_id", "shot_no", "progress", "message", "error", "created", "started",
+                                  "finished", "result")}
+
+
+def st_q_list():
+    with ST_Q_LOCK:
+        return [st_q_public(t) for t in ST_Q]
+
+
+def st_q_summary():
+    tasks = st_q_list()
+    return {"ok": True, "tasks": tasks,
+            "running": sum(1 for t in tasks if t["status"] == "running"),
+            "queued": sum(1 for t in tasks if t["status"] == "queued"),
+            "done": sum(1 for t in tasks if t["status"] == "done"),
+            "error": sum(1 for t in tasks if t["status"] == "error"),
+            "cancelled": sum(1 for t in tasks if t["status"] == "cancelled")}
+
+
+def st_q_add(kind, label, key="", **fields):
+    with ST_Q_LOCK:
+        if key:
+            for t in ST_Q:
+                if t.get("_key") == key and t.get("status") in ("queued", "running"):
+                    return None
+        ST_Q_SEQ[0] += 1
+        t = {"id": "sq%04d_%s" % (ST_Q_SEQ[0], uuid.uuid4().hex[:4]), "kind": kind, "label": label,
+             "status": "queued", "progress": 0, "message": "排队中", "error": "",
+             "created": _st_now(), "started": "", "finished": "", "result": {}, "_key": key}
+        t.update(fields)
+        ST_Q.append(t)
+    st_q_kick()
+    return t
+
+
+def st_q_clear():
+    n = 0
+    with ST_Q_LOCK:
+        for t in ST_Q:
+            if t["status"] == "queued":
+                t["status"] = "cancelled"; t["finished"] = _st_now(); t["message"] = "已取消"; n += 1
+    return {"ok": True, "cancelled": n, "queue": st_q_summary()}
+
+
+def _st_q_worker():
+    while True:
+        task = None
+        with ST_Q_COND:
+            while True:
+                task = next((t for t in ST_Q if t["status"] == "queued"), None)
+                if task:
+                    task["status"] = "running"; task["started"] = _st_now()
+                    task["message"] = "开始执行"; task["progress"] = 0
+                    break
+                ST_Q_COND.wait(5)
+        try:
+            res = _st_q_execute(task)
+            with ST_Q_LOCK:
+                task["status"] = "done"; task["finished"] = _st_now(); task["progress"] = 100
+                task["message"] = "完成"; task["result"] = res or {}; task["error"] = ""
+        except Exception as ex:
+            with ST_Q_LOCK:
+                task["status"] = "error"; task["finished"] = _st_now()
+                task["error"] = str(ex)[:500]; task["message"] = "失败"
+        # 只保留最近 40 条已结束的历史
+        with ST_Q_LOCK:
+            hist = [t for t in ST_Q if t["status"] not in ("queued", "running")]
+            if len(hist) > 40:
+                drop = set(id(t) for t in hist[:-40])
+                ST_Q[:] = [t for t in ST_Q if id(t) not in drop]
+
+
+def _st_q_ensure_worker():
+    w = ST_Q_WORKER[0]
+    if w and w.is_alive():
+        return
+    th = threading.Thread(target=_st_q_worker, name="story-queue", daemon=True)
+    ST_Q_WORKER[0] = th
+    th.start()
+
+
+def st_q_kick():
+    _st_q_ensure_worker()
+    with ST_Q_COND:
+        ST_Q_COND.notify_all()
+
+
+def _st_outputs_from_entry(entry):
+    outs, seen = [], set()
+
+    def add(fn, sub, kind=""):
+        if not fn:
+            return
+        is_vid = kind == "video" or str(fn).lower().endswith(ST_VIDEO_EXTS)
+        key = (sub or "") + "/" + str(fn)
+        if key in seen:
+            return
+        seen.add(key)
+        outs.append({"kind": "video" if is_vid else "image", "name": fn, "sub": sub or "",
+                     "url": remote_output_url(fn, sub or "", "output")})
+
+    for o in ((entry or {}).get("outputs") or {}).values():
+        if not isinstance(o, dict):
+            continue
+        for im in (o.get("images") or []):
+            if isinstance(im, dict):
+                add(im.get("filename"), im.get("subfolder", ""),
+                    "video" if (im.get("animated") or im.get("is_video")) else "image")
+        for k in ("videos", "gifs"):
+            for vd in (o.get(k) or []):
+                if isinstance(vd, dict):
+                    add(vd.get("filename"), vd.get("subfolder", ""), "video" if k == "videos" else "")
+    return outs
+
+
+def _st_submit_and_wait(api, task=None, timeout=900, phase=""):
+    """提交一批 API 到 ComfyUI 并等它跑完，返回输出列表（同时把进度写回队列任务）。"""
+    for _nid, _e in api.items():
+        if not (isinstance(_e, dict) and isinstance(_e.get("inputs"), dict)):
+            continue
+        for _sk in ("seed", "noise_seed"):
+            if _sk not in _e["inputs"]:
+                continue
+            _raw = _e["inputs"][_sk]
+            try:
+                _rand = float(str(_raw).strip()) < 0
+            except Exception:
+                _rand = False
+            if _rand:
+                _e["inputs"][_sk] = random.randint(0, 2**32 - 1)
+    ensure_ws()
+    r = comfy_post("/prompt", {"prompt": api, "client_id": CLIENT_ID}, 30)
+    pid = r.get("prompt_id")
+    if not pid:
+        raise RuntimeError("ComfyUI 未返回 prompt_id")
+    with PROGRESS_LOCK:
+        NODE_TYPES[pid] = {str(k): v.get("class_type", "") for k, v in api.items() if isinstance(v, dict)}
+        PROGRESS[pid] = {"state": "queued", "value": 0, "max": 0, "pct": 0, "node": "", "node_label": "排队中",
+                         "started_at": time.time(), "updated_at": time.time(), "error": None}
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        time.sleep(1.5)
+        entry = {}
+        try:
+            hist = comfy_get("/history/" + urllib.parse.quote(pid), 6)
+            entry = (hist or {}).get(pid) or {}
+        except Exception:
+            entry = {}
+        with PROGRESS_LOCK:
+            pe = dict(PROGRESS.get(pid) or {})
+        if task is not None:
+            with ST_Q_LOCK:
+                task["progress"] = int(pe.get("pct") or 0)
+                lbl = pe.get("node_label") or ""
+                task["message"] = (phase + (lbl or "生成中"))[:80]
+        if not entry and pe.get("state") in ("error", "interrupted"):
+            raise RuntimeError("ComfyUI 执行失败：" + str(pe.get("error") or pe.get("state"))[:400])
+        if entry:
+            st = (entry.get("status") or {})
+            if st.get("status_str") in ("error", "interrupted") or pe.get("state") in ("error", "interrupted"):
+                parts = []
+                for m in (st.get("messages") or []):
+                    if isinstance(m, list) and len(m) >= 2 and m[0] in ("execution_error", "execution_interrupted"):
+                        d = m[1] if isinstance(m[1], dict) else {}
+                        nt = str(d.get("node_type") or d.get("node_id") or "")
+                        ex_msg = str(d.get("exception_message") or d.get("exception_type") or m[0])
+                        parts.append((("节点 " + nt + "：") if nt else "") + ex_msg[:300])
+                raise RuntimeError("ComfyUI 执行失败：" + ("；".join(parts)[:400] if parts
+                                                       else str(pe.get("error") or st.get("message") or st.get("status_str"))[:400]))
+            outs = _st_outputs_from_entry(entry)
+            if outs:
+                return outs
+            if st.get("completed") or st.get("status_str") == "success" or pe.get("state") == "done":
+                raise RuntimeError("ComfyUI 已完成但没有找到输出文件")
+    raise TimeoutError("等待 ComfyUI 生成超时（%d 秒）" % int(timeout))
+
+
+def _st_ref_bytes(ref):
+    """把素材引用（story_asset:/api/view?.../远程文件名）读成 (bytes, 扩展名)。"""
+    v = str(ref or "").strip()
+    if not v:
+        raise RuntimeError("空素材引用")
+    if v.startswith("story_asset:"):
+        fp = st_asset_path(v.split(":", 1)[1])
+        if not fp or not os.path.isfile(fp):
+            raise RuntimeError("素材文件不存在：" + v)
+        return open(fp, "rb").read(), (os.path.splitext(fp)[1] or ".png").lower()
+    ext = ".png"
+    if v.startswith("/api/view?"):
+        q = v.split("?", 1)[1]
+        qs = urllib.parse.parse_qs(q)
+        ext = (os.path.splitext((qs.get("filename") or [""])[0])[1] or ".png").lower()
+    elif v.startswith("/file/output/"):
+        rel = urllib.parse.unquote(v[len("/file/output/"):])
+        q = urllib.parse.urlencode({"filename": os.path.basename(rel), "subfolder": os.path.dirname(rel), "type": "output"})
+        ext = (os.path.splitext(rel)[1] or ".png").lower()
+    elif v.startswith("http://") or v.startswith("https://"):
+        with urllib.request.urlopen(urllib.request.Request(v, headers={"User-Agent": "comfy-panel"}), timeout=60) as r:
+            return r.read(), ".png"
+    else:
+        clean = v.replace(" [output]", "").strip()
+        q = urllib.parse.urlencode({"filename": os.path.basename(clean), "subfolder": os.path.dirname(clean), "type": "output"})
+        ext = (os.path.splitext(clean)[1] or ".png").lower()
+    req = urllib.request.Request(COMFY + "/view?" + q, headers={"User-Agent": "comfy-panel"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        return r.read(), ext
+
+
+def _st_output_bytes(out):
+    url = str((out or {}).get("url") or "")
+    name = str((out or {}).get("name") or "")
+    if url.startswith("/api/view?"):
+        q = url.split("?", 1)[1]
+        qs = urllib.parse.parse_qs(q)
+        fn = (qs.get("filename") or [name])[0]
+        full = COMFY + "/view?" + q
+    elif url.startswith("/file/output/"):
+        rel = urllib.parse.unquote(url[len("/file/output/"):])
+        fn = rel
+        full = COMFY + "/view?" + urllib.parse.urlencode({"filename": os.path.basename(rel), "subfolder": os.path.dirname(rel), "type": "output"})
+    else:
+        clean = name.replace(" [output]", "")
+        fn = clean
+        full = COMFY + "/view?" + urllib.parse.urlencode({"filename": os.path.basename(clean), "subfolder": os.path.dirname(clean), "type": "output"})
+    req = urllib.request.Request(full, headers={"User-Agent": "comfy-panel"})
+    with urllib.request.urlopen(req, timeout=180) as r:
+        data = r.read()
+    ext = (os.path.splitext(fn)[1] or ".png").lower()
+    return data, ext
+
+
+def _st_asset_save_bytes(data, ext=".png"):
+    if not data:
+        raise RuntimeError("生成结果为空（0 字节）")
+    ext = str(ext or "").lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".mp4", ".webm", ".mov"):
+        ext = ".png"
+    os.makedirs(PROJECTS_ASSET_DIR, exist_ok=True)
+    name = "%s_%s%s" % (time.strftime("%Y%m%d_%H%M%S"), uuid.uuid4().hex[:6], ext)
+    with open(os.path.join(PROJECTS_ASSET_DIR, name), "wb") as f:
+        f.write(data)
+    return "story_asset:" + name
+
+
+def _st_upload_ref(ref, prefix="st"):
+    """把一份素材引用上传到当前 ComfyUI 的 input 目录，返回文件名（给 LoadImage 用）。"""
+    data, ext = _st_ref_bytes(ref)
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+        ext = ".png"
+    safe = re.sub(r"[^A-Za-z0-9_\-]", "", str(prefix or "st"))[:48] or "st"
+    fn = "%s_%s%s" % (safe, uuid.uuid4().hex[:6], ext)
+    upload_image_to_remote(fn, data)
+    return fn
+
+
+def _st_desc_en_of(desc_cn, desc_en):
+    en = _st_str(desc_en, 600)
+    if en and not re.search(r"[\u4e00-\u9fff]", en):
+        return en
+    cn = _st_str(desc_cn, 600)
+    if not cn:
+        return en
+    try:
+        tr = translate_text(cn, "en")
+        if tr and not re.search(r"[\u4e00-\u9fff]", tr):
+            return tr
+    except Exception:
+        pass
+    return en or cn
+
+
+def _st_char_ctx(scope, slot, project_id=""):
+    slot = _st_safe_id(slot)
+    lib = next((s for s in st_char_library_load() if s["id"] == slot), None) or {}
+    cast = None
+    if scope == "cast" and project_id:
+        proj = story_load_project(project_id)
+        if proj:
+            cast = next((c for c in (proj.get("cast") or []) if c.get("slot") == slot), None)
+    desc_cn = (cast or {}).get("desc_cn") or lib.get("desc_cn") or ""
+    desc_en = (cast or {}).get("desc_en") or lib.get("desc_en") or ""
+    seed = (cast or {}).get("seed") or lib.get("seed") or 123456789
+    label = (cast or {}).get("name") or lib.get("label") or slot
+    try:
+        seed = int(seed)
+    except Exception:
+        seed = 123456789
+    model = (cast or {}).get("model") or lib.get("model") or "anime"
+    model = "real" if model == "real" else "anime"
+    return {"slot": slot, "desc_cn": desc_cn, "desc_en": desc_en, "seed": seed, "label": label,
+            "model": model, "cast": cast or {}, "lib": lib}
+
+
+def _st_char_store_tv(scope, slot, key, ref, project_id=""):
+    slot = _st_safe_id(slot)
+    if scope == "cast" and project_id:
+        p = story_load_project(project_id)
+        if not p:
+            raise RuntimeError("项目不存在")
+        c = next((x for x in (p.get("cast") or []) if x.get("slot") == slot), None)
+        if not c:
+            raise RuntimeError("项目里没有这个角色槽位：" + slot)
+        c.setdefault("three_view", {})[key] = ref
+        story_save_project(p, replace=True)
+    else:
+        slots = st_char_library_load()
+        s = next((x for x in slots if x["id"] == slot), None)
+        if not s:
+            raise RuntimeError("角色库里没有这个槽位：" + slot)
+        s.setdefault("three_view", {})[key] = ref
+        st_char_library_save(slots, replace=True)
+
+
+def _st_find_shot(p, shot_id, chapter_id=""):
+    chs = (p or {}).get("chapters") or []
+    if chapter_id:
+        for ch in chs:
+            if ch.get("id") == chapter_id:
+                for s in (ch.get("shots") or []):
+                    if s.get("id") == shot_id:
+                        return ch, s
+    for ch in chs:
+        for s in (ch.get("shots") or []):
+            if s.get("id") == shot_id:
+                return ch, s
+    return None, None
+
+
+def _st_char_ref_for_shot(p, shot):
+    slots = shot.get("characters") or []
+    cast = {c.get("slot"): c for c in (p.get("cast") or [])}
+    lib = {s["id"]: s for s in st_char_library_load()}
+
+    def ref_of(slot, key):
+        c = cast.get(slot) or {}
+        l = lib.get(slot) or {}
+        return ((c.get("three_view") or {}).get(key) or (l.get("three_view") or {}).get(key) or "")
+
+    for slot in slots:
+        for key in ("front", "sheet"):
+            r = ref_of(slot, key)
+            if r:
+                return slot, r
+    for slot in cast:
+        for key in ("front", "sheet"):
+            r = ref_of(slot, key)
+            if r:
+                return slot, r
+    return "", ""
+
+
+def _st_q_execute(task):
+    kind = task.get("kind")
+    if kind in ("char_img", "char_sheet"):
+        return _st_q_do_char_img(task)
+    if kind == "frames":
+        return _st_q_do_frames(task)
+    if kind == "video":
+        return _st_q_do_video(task)
+    raise RuntimeError("未知任务类型：" + str(kind))
+
+
+def _st_char_store_front_try(scope, slot, ref, pid=""):
+    """正面全身照「抽卡」：新图追加到候选列表（最多 8 张），不直接覆盖已确认的正面。"""
+    slot = _st_safe_id(slot)
+    if scope == "cast" and pid:
+        p = story_load_project(pid)
+        if not p:
+            raise RuntimeError("项目不存在")
+        c = next((x for x in (p.get("cast") or []) if x.get("slot") == slot), None)
+        if not c:
+            raise RuntimeError("项目里没有这个角色槽位：" + slot)
+        lst = [x for x in (c.get("front_try") or []) if x != ref] + [ref]
+        c["front_try"] = lst[-8:]
+        story_save_project(p, replace=True)
+    else:
+        slots = st_char_library_load()
+        sl = next((x for x in slots if x["id"] == slot), None)
+        if not sl:
+            raise RuntimeError("角色库里没有这个槽位：" + slot)
+        lst = [x for x in (sl.get("front_try") or []) if x != ref] + [ref]
+        sl["front_try"] = lst[-8:]
+        st_char_library_save(slots, replace=True)
+
+
+def _st_char_front_ref(scope, slot, pid=""):
+    """取角色已确认的正面全身照（本项目覆盖优先，其次角色库）"""
+    ctx = _st_char_ctx(scope, slot, pid)
+    for src in (ctx.get("cast") or {}, ctx.get("lib") or {}):
+        r = ((src.get("three_view") or {}).get("front") or "")
+        if r:
+            return r
+    return ""
+
+
+def _st_q_do_char_img(task):
+    """角色单张图：front=正面全身照（文生图抽卡，进候选列表）；sheet/side/back=以已确认正面为参考的 IPAdapter 生成。"""
+    scope = task.get("scope") or "lib"
+    slot = task.get("slot")
+    pid = task.get("project_id") or ""
+    field = str(task.get("field") or "front").lower()
+    if field not in ("front", "sheet", "side", "back"):
+        field = "front"
+    ctx = _st_char_ctx(scope, slot, pid)
+    name = ctx.get("label") or slot
+    style = "real" if (ctx.get("model") or "anime") == "real" else "anime"
+    if task.get("style") in ("anime", "real"):
+        style = task["style"]
+    desc_en = _st_desc_en_of(ctx.get("desc_cn"), ctx.get("desc_en"))
+    if not desc_en:
+        raise RuntimeError("角色「%s」还没有外观描述，请先在角色配置里填写" % name)
+    sp = _ST_TV_STYLE_PROMPT[style]
+    try:
+        seed = int(task.get("seed") or 0)
+    except Exception:
+        seed = 0
+    if seed <= 0:
+        seed = random.randint(1, 2 ** 31 - 7)
+
+    if field == "front":
+        task["message"] = "生成正面全身照（抽卡）…"
+        fields = {"prompt": sp["front"].format(desc=desc_en), "negative": sp["front_neg"], "seed": seed,
+                  "steps": sp["steps"], "cfg": sp["cfg"], "width": sp["front_size"][0], "height": sp["front_size"][1]}
+        r = generate_workflow(sp["recipe"], fields)
+        if r.get("error"):
+            raise RuntimeError("构造正面全身照工作流失败：" + str(r["error"])[:200])
+        outs = _st_submit_and_wait(r["api"], task, timeout=900, phase="正面全身照 ")
+        data, ext = _st_output_bytes(outs[0])
+        ref = _st_asset_save_bytes(data, ext)
+        _st_char_store_front_try(scope, slot, ref, pid)
+        return {"ref": ref, "field": "front", "slot": slot, "scope": scope, "model": style, "seed": seed,
+                "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])}
+
+    # 三视图 / 侧面 / 背面：必须以已确认的正面全身照为参考
+    front_ref = _st_char_front_ref(scope, slot, pid)
+    if not front_ref:
+        raise RuntimeError("角色「%s」还没有确认的正面全身照：请先抽卡正面全身照并点「✔ 确认」" % name)
+    task["message"] = "上传已确认的正面全身照…"
+    up = _st_upload_ref(front_ref, "st_%s_%s_front" % (pid or "lib", slot))
+    size = sp["sheet_size"] if field == "sheet" else sp["view_size"]
+    fields = {"ref_image": up, "prompt": sp[field].format(desc=desc_en), "negative": sp["neg"], "seed": seed,
+              "steps": sp["ref_steps"], "cfg": sp["ref_cfg"], "ip_weight": sp["ref_weight"],
+              "width": size[0], "height": size[1]}
+    r = generate_workflow(sp["ref_recipe"], fields)
+    if r.get("error"):
+        raise RuntimeError("构造角色参考图工作流失败：" + str(r["error"])[:200])
+    outs = _st_submit_and_wait(r["api"], task, timeout=900, phase=("三视图 " if field == "sheet" else (field + " ")))
+    data, ext = _st_output_bytes(outs[0])
+    ref = _st_asset_save_bytes(data, ext)
+    _st_char_store_tv(scope, slot, field, ref, pid)
+    return {"ref": ref, "field": field, "slot": slot, "scope": scope, "model": style, "seed": seed,
+            "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])}
+
+
+def _st_q_do_frames(task):
+    """镜头首尾帧：用角色正面定妆照（没有就用三视图）当原型，图生首尾帧两段式。"""
+    pid = task.get("project_id") or ""
+    shot_id = task.get("shot_id") or ""
+    p = story_load_project(pid)
+    if not p:
+        raise RuntimeError("项目不存在")
+    ch, shot = _st_find_shot(p, shot_id, task.get("chapter_id") or "")
+    if not shot:
+        raise RuntimeError("镜头不存在：" + str(shot_id))
+    no = shot.get("no") or 0
+    slot, ref = _st_char_ref_for_shot(p, shot)
+    if not ref:
+        raise RuntimeError("镜头 #%02d 的角色还没有三视图/正面定妆图，请先在角色配置里生成三视图" % no)
+    style = "real" if p.get("style") == "real" else "anime"
+    recipe = "img_flf_pair_real" if style == "real" else "img_flf_pair"
+    task["message"] = "上传角色参考图…"
+    up = _st_upload_ref(ref, "st_%s_%s" % (pid, slot))
+    action = _st_str(shot.get("action"), 200) or _st_str(shot.get("desc"), 200) or "人物自然地缓缓转头"
+    w, h = (512, 768) if style == "real" else (768, 768)
+    fields = {"recipe": recipe, "prompt": action, "image": up, "seed": shot.get("seed") or 123456789,
+              "width": w, "height": h}
+    task["message"] = "生成首尾帧（首帧→尾帧，约 1 分钟）…"
+    task["progress"] = 0
+    r = img_flf_pair_generate({"recipe": recipe, "fields": fields, "mode": "both"})
+    if not r.get("ok"):
+        raise RuntimeError(str(r.get("error") or "首尾帧生成失败")[:400])
+    sout, eout = r.get("start"), r.get("end")
+    if not sout or not eout:
+        raise RuntimeError("首尾帧没有返回图片")
+    task["message"] = "保存首尾帧…"
+    sdata, sext = _st_output_bytes(sout)
+    sref = _st_asset_save_bytes(sdata, sext)
+    edata, eext = _st_output_bytes(eout)
+    eref = _st_asset_save_bytes(edata, eext)
+    p2 = story_load_project(pid) or p
+    _, shot2 = _st_find_shot(p2, shot_id, task.get("chapter_id") or "")
+    if shot2:
+        shot2["start_image"] = sref
+        shot2["end_image"] = eref
+        shot2["status"] = "video_ready" if shot2.get("video") else "frames_ready"
+        story_save_project(p2, replace=True)
+    return {"start_image": sref, "end_image": eref,
+            "start_url": "/api/story/asset?name=" + urllib.parse.quote(sref.split(":", 1)[1]),
+            "end_url": "/api/story/asset?name=" + urllib.parse.quote(eref.split(":", 1)[1])}
+
+
+def _st_q_do_video(task):
+    """镜头 5s 视频：首尾帧上传到 ComfyUI input → wf_14b_flf（Wan2.2 14B 双专家 4 步）→ 视频存 assets。"""
+    pid = task.get("project_id") or ""
+    shot_id = task.get("shot_id") or ""
+    p = story_load_project(pid)
+    if not p:
+        raise RuntimeError("项目不存在")
+    ch, shot = _st_find_shot(p, shot_id, task.get("chapter_id") or "")
+    if not shot:
+        raise RuntimeError("镜头不存在：" + str(shot_id))
+    no = shot.get("no") or 0
+    sref = _st_str(shot.get("start_image"), 300)
+    eref = _st_str(shot.get("end_image"), 300)
+    if not (sref and eref):
+        raise RuntimeError("镜头 #%02d 还没有首尾帧，请先生成首尾帧" % no)
+    style = "real" if p.get("style") == "real" else "anime"
+    task["message"] = "上传首尾帧…"
+    ups = _st_upload_ref(sref, "st_%s_%s_s" % (pid, shot_id))
+    upe = _st_upload_ref(eref, "st_%s_%s_e" % (pid, shot_id))
+    prompt = _st_str(shot.get("video_prompt"), 600)
+    if not prompt:
+        parts = []
+        desc = _st_str(shot.get("desc"), 300)
+        act = _st_str(shot.get("action"), 200)
+        if desc:
+            parts.append(desc)
+        if act and act != desc:
+            parts.append(act)
+        cam = _st_str(shot.get("camera"), 24)
+        if cam:
+            parts.append("固定镜头" if cam == "固定镜头" else ("镜头" + cam))
+        parts.append("人物动作自然连贯，保持角色面部五官、发型与服装一致")
+        parts.append("二次元动漫风格，电影级光影" if style == "anime" else "写实电影质感，自然光影")
+        prompt = "，".join(parts)
+    ratio = p.get("ratio") or "9:16"
+    if ratio == "16:9":
+        w, h = 832, 480
+    elif ratio == "9:16":
+        w, h = 480, 832
+    else:
+        w, h = 640, 640
+    fields = {"start_image": ups, "end_image": upe, "prompt": prompt,
+              "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+              "seed": 20261228 + no, "steps": 4, "cfg": 1, "width": w, "height": h, "length": 81}
+    task["message"] = "构造视频工作流…"
+    r = generate_workflow("wf_14b_flf", fields)
+    if r.get("error"):
+        raise RuntimeError("构造视频工作流失败：" + str(r["error"])[:200])
+    task["message"] = "提交视频任务…"
+    outs = _st_submit_and_wait(r["api"], task, timeout=3600, phase="视频 ")
+    vout = next((o for o in outs if o.get("kind") == "video"), None) or outs[0]
+    data, ext = _st_output_bytes(vout)
+    if ext not in (".mp4", ".webm", ".mov"):
+        ext = ".mp4"
+    vref = _st_asset_save_bytes(data, ext)
+    p2 = story_load_project(pid) or p
+    _, shot2 = _st_find_shot(p2, shot_id, task.get("chapter_id") or "")
+    if shot2:
+        shot2["video"] = vref
+        shot2["status"] = "video_ready"
+        story_save_project(p2, replace=True)
+    return {"video": vref, "url": "/api/story/asset?name=" + urllib.parse.quote(vref.split(":", 1)[1])}
+
+
+# ---------------------------- 入队接口（前端按钮调用） ---------------------------
+_ST_CHAR_IMG_FIELDS = {"front": "正面全身照", "sheet": "三视图", "side": "侧面", "back": "背面"}
+
+
+def story_enqueue_char_sheet(body):
+    """入队角色单张图：{scope:'lib'|'cast', slot 或 slots:[...], field:'front'|'sheet'|'side'|'back', project_id}"""
+    body = body or {}
+    scope = "cast" if str(body.get("scope") or "").lower() == "cast" else "lib"
+    pid = _st_safe_id(body.get("project_id"))
+    field = str(body.get("field") or "front").lower()
+    if field not in _ST_CHAR_IMG_FIELDS:
+        field = "front"
+    slots = body.get("slots")
+    if isinstance(slots, str):
+        slots = [slots]
+    if not slots and body.get("slot"):
+        slots = [body.get("slot")]
+    slots = [_st_safe_id(x) for x in (slots or []) if _st_safe_id(x)]
+    if not slots:
+        raise ValueError("没有指定角色槽位")
+    if scope == "cast" and not story_load_project(pid):
+        raise ValueError("项目不存在，请先保存项目")
+    style_ov = body.get("style") or body.get("model")
+    style_ov = style_ov if style_ov in ("anime", "real") else ""
+    added = []
+    for s in slots:
+        ctx = _st_char_ctx(scope, s, pid if scope == "cast" else "")
+        if not ctx.get("label") and not ctx.get("lib") and not ctx.get("cast"):
+            continue
+        if scope == "cast":
+            p = story_load_project(pid)
+            if not any(c.get("slot") == s for c in (p.get("cast") or [])):
+                continue
+        if field != "front" and not _st_char_front_ref(scope, s, pid if scope == "cast" else ""):
+            continue
+        lb = ctx.get("label") or s
+        label = _ST_CHAR_IMG_FIELDS[field] + " · " + lb + ("（抽卡）" if field == "front" else "")
+        t = st_q_add("char_img", label, key="charimg:%s:%s:%s:%s" % (scope, pid if scope == "cast" else "", s, field),
+                     scope=scope, slot=s, field=field, project_id=(pid if scope == "cast" else ""),
+                     style=(style_ov or ctx.get("model") or "anime"), seed=random.randint(1, 2 ** 31 - 7))
+        if t:
+            added.append(t["id"])
+    return {"ok": True, "added": len(added), "ids": added, "field": field, "queue": st_q_summary()}
+
+
+def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds):
+    pid = _st_safe_id(pid)
+    p = story_load_project(pid)
+    if not p:
+        raise ValueError("项目不存在，请先保存项目")
+    chs = p.get("chapters") or []
+    if chapter_id:
+        chs = [c for c in chs if c.get("id") == chapter_id] or chs
+    want = set(_st_safe_id(x) for x in (shot_ids or []) if _st_safe_id(x)) if shot_ids else None
+    added = []
+    seen = set()
+    for ch in chs:
+        for s in (ch.get("shots") or []):
+            sid = s.get("id") or ""
+            if want is not None and sid not in want:
+                continue
+            if sid in seen:
+                continue
+            seen.add(sid)
+            no = s.get("no") or 0
+            if "frames" in kinds:
+                label = "镜头 #%02d 首尾帧" % no
+                t = st_q_add("frames", label, key="frames:%s:%s" % (pid, sid), project_id=pid,
+                             chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
+                if t:
+                    added.append(t["id"])
+            if "video" in kinds:
+                label = "镜头 #%02d 5s 视频" % no
+                t = st_q_add("video", label, key="video:%s:%s" % (pid, sid), project_id=pid,
+                             chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
+                if t:
+                    added.append(t["id"])
+    return {"ok": True, "added": len(added), "ids": added, "queue": st_q_summary()}
+
+
+def story_enqueue_shots(body):
+    body = body or {}
+    pid = body.get("project_id")
+    chapter_id = _st_safe_id(body.get("chapter_id"))
+    shot_ids = body.get("shot_ids") or []
+    mode = str(body.get("mode") or "frames").lower()
+    if mode == "all":
+        kinds = ["frames", "video"]
+    elif mode == "videos":
+        kinds = ["video"]
+    elif mode == "frames":
+        kinds = ["frames"]
+    else:
+        raise ValueError("mode 只支持 frames / videos / all")
+    if isinstance(body.get("slot_type"), str) and body.get("slot_type") == "video":
+        kinds = ["video"]
+    return _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[panel] " + (fmt % args) + "\n")
@@ -10034,6 +10825,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not os.path.isfile(fp):
                     self.send_json({"error": "缺少 docs/长视频分镜Skill.md"}, 404); return
                 self.send_raw(open(fp, "rb").read(), "text/markdown; charset=utf-8"); return
+            if path == "/api/story/queue":
+                self.send_json(st_q_summary()); return
             if path == "/api/story/asset":
                 fp = st_asset_path((qs.get("name") or [""])[0])
                 if not fp or not os.path.isfile(fp):
@@ -10273,7 +11066,8 @@ class Handler(BaseHTTPRequestHandler):
                 if self._proxy_remote("POST", path, "", body if isinstance(body, dict) else {}): return
             if path == "/api/project/save":
                 try:
-                    pj = story_save_project(body.get("project") if isinstance(body, dict) else {})
+                    pj = story_save_project(body.get("project") if isinstance(body, dict) else {},
+                                            replace=bool(isinstance(body, dict) and body.get("replace")))
                     self.send_json({"ok": True, "project": pj})
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
@@ -10282,7 +11076,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(story_delete_project(body.get("id") if isinstance(body, dict) else "")); return
             if path == "/api/char_library/save":
                 try:
-                    slots = st_char_library_save(body.get("slots") if isinstance(body, dict) else [])
+                    slots = st_char_library_save(body.get("slots") if isinstance(body, dict) else [],
+                                                 replace=bool(isinstance(body, dict) and body.get("replace")))
                     self.send_json({"ok": True, "slots": slots})
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
@@ -10299,6 +11094,29 @@ class Handler(BaseHTTPRequestHandler):
                     ref = st_asset_save(body.get("filename") if isinstance(body, dict) else "",
                                         body.get("data") if isinstance(body, dict) else "")
                     self.send_json({"ok": True, "ref": ref, "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])})
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/char_sheet":
+                try:
+                    self.send_json(story_enqueue_char_sheet(body))
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/shot_frames" or path == "/api/story/shot_video" or path == "/api/story/run":
+                try:
+                    b2 = dict(body) if isinstance(body, dict) else {}
+                    if path == "/api/story/shot_frames":
+                        b2["mode"] = "frames"
+                    elif path == "/api/story/shot_video":
+                        b2["mode"] = "videos"
+                    self.send_json(story_enqueue_shots(b2))
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/queue/clear":
+                try:
+                    self.send_json(st_q_clear())
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
                 return
@@ -11077,5 +11895,9 @@ if __name__ == "__main__":
     print(f"ComfyUI 地址: {COMFY}")
     if _mig: print(f"已归档 {_mig} 个 API 副本到 wf_api/（从 ComfyUI 工作流列表移出）")
     print("流水线跳转钩子: " + ensure_jump_hook())
+    try:
+        st_q_kick()
+    except Exception:
+        pass
     sys.stdout.flush()
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
