@@ -949,6 +949,7 @@ input[type=file]{display:none}
     <h3 id="cvNodeModalTitle">编辑节点</h3>
     <div id="cvNodeModalBody"></div>
     <div class="mact">
+      <button type="button" class="btn sec" id="cvModalGotoWf" onclick="cvGotoRecipeFromModal()" title="关闭本窗口并跳到「配置与运行」页中这个节点对应的完整工作流（本窗口未保存的修改不会保留）">↗ 打开工作流</button>
       <button type="button" class="btn sec" style="margin-right:auto;color:var(--err)" onclick="cvDelNodeFromModal()">删除节点</button>
       <button type="button" class="btn sec" onclick="cvResetNodeDefaults()" title="把这个节点的参数与模型配置恢复为该工作流的默认值（点「保存参数」后生效）">⟲ 恢复默认</button>
       <button type="button" class="btn sec" onclick="closeCvNodeModal()">取消</button>
@@ -4181,6 +4182,7 @@ function cvNodeHtml(n){
     <div class="cv-node-acts">
       <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">✎ ${isAsset ? '素材设置' : '参数'}</button>
       <button type="button" class="ghost" onclick="cvRunNode('${escJs(n.id)}')" title="${isAsset ? '检查素材是否就绪' : '只运行这一个节点；上游有连线时用上游上次运行输出的图片/视频'}">▶ ${isAsset ? '就绪' : '单跑'}</button>
+      ${(!isAsset && rec.id) ? `<button type="button" class="ghost cv-goto-wf" onclick="cvGotoRecipe('${escJs(n.id)}')" title="跳转到「配置与运行」页并打开这个节点对应的完整工作流（可单独改模型/提示词/参数并运行）">↗ 工作流</button>` : ''}
     </div>
   </div>`;
 }
@@ -4512,6 +4514,26 @@ function cvInitDraft(n, rec){
     extra: (n && Array.isArray(n.extra)) ? n.extra.slice() : [],
     overrides: Object.assign({main:'', vae:'', clip:'', clip_vision:''}, (n && n.overrides) || {}),
   };
+}
+function cvGotoRecipeFromModal(){
+  const id = cvEditingId; if(!id) return;
+  const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
+  if(!n || cvIsAssetNode(n)){ toast('这是画布素材节点，不是工作流'); return; }
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再跳转（进度见右下角）'); return; }
+  closeCvNodeModal();
+  cvGotoRecipe(id);
+}
+function cvGotoRecipe(id){
+  // 从画布节点跳到「配置与运行」页里对应的完整工作流（配方）
+  const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
+  if(!n) return;
+  if(cvIsAssetNode(n)){ toast('这是画布素材节点，不是工作流'); return; }
+  if(cvRunBusy){ toast('画布正在运行中，等运行完成后再跳转（进度见右下角）'); return; }
+  const r = R(n.recipe_id);
+  if(!r){ toast('这个节点对应的工作流（配方）已不存在'); return; }
+  const m = document.getElementById('cvNodeModal'); if(m && m.style.display !== 'none') closeCvNodeModal();
+  jumpTo(r.category, r.group, r.id);
+  toast('已打开工作流：' + (r.name || r.id));
 }
 function cvEditNode(id){
   if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再修改参数'); return; }
@@ -4948,6 +4970,7 @@ function cvRenderNodeModal(){
   const body = document.getElementById('cvNodeModalBody');
   const ttl = document.getElementById('cvNodeModalTitle');
   if(ttl) ttl.textContent = '编辑节点 · ' + (rec.name || n.recipe_id);
+  const gb = document.getElementById('cvModalGotoWf'); if(gb) gb.style.display = cvIsAssetNode(n) ? 'none' : '';
   if(body) body.innerHTML = html;
   cvUpdateRatio();
   for(const k of imgKeys) cvRenderImgPreview(k, d[k] == null ? '' : String(d[k]));
