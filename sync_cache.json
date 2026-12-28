@@ -1,6 +1,6 @@
 {
   "comfy_url": "http://127.0.0.1:8188",
-  "synced_at": "2026-12-27 18:59:36",
+  "synced_at": "2026-12-28 11:15:47",
   "models": {
     "checkpoints": [
       {
@@ -200,7 +200,13 @@
       {
         "name": "4x-UltraSharp.pth",
         "dir": "upscale_models",
-        "size": "63.8 MB",
+        "size": "63.9 MB",
+        "preview": null
+      },
+      {
+        "name": "RealESRGAN_x2plus.pth",
+        "dir": "upscale_models",
+        "size": "64.0 MB",
         "preview": null
       }
     ],
@@ -229,6 +235,7 @@
     "图生图-动漫转真人-ZImage.json",
     "图生图-双向转换合并版-ZImage.json",
     "图生图-真人转动漫-ZImage.json",
+    "图生视频-14B双专家-首尾帧硬锚.json",
     "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
     "图生视频-Wan2.2-5B-GGUF低显存.json",
     "夜明-文生图1.json",
@@ -237,6 +244,7 @@
     "文生图-ZImage创想-古风写实.json",
     "文生图-写实美女-麦橘v2.json",
     "文生图.json",
+    "文生视频-Wan2.2-5B-GGUF低显存.json",
     "视频-FLF2V-动漫渐变真人.json",
     "视频-FLF2V-动漫纯运镜.json",
     "视频-FLF2V-真人运镜.json",
@@ -245,11 +253,13 @@
     "视频加速-5B-4步蒸馏.json",
     "视频加速-首尾帧-14B-4步蒸馏.json",
     "视频后处理-帧插值补帧2倍.json",
+    "视频后处理-逐帧人脸修复FaceDetailer.json",
     "长视频-10秒分段动作-下蹲拔剑.json",
     "长视频-15秒分段动作-下蹲拔剑.json",
     "面板-双向转换ZImage.json",
     "面板-古风写实 · 9：16 竖图.json",
-    "面板-夜明 Yoake 动漫画质.json"
+    "面板-夜明 Yoake 动漫画质.json",
+    "首尾帧锁脸-14B硬锚微动作.json"
   ],
   "workflows_fetched": [
     "出图-国风3-挂参考图.json",
@@ -268,6 +278,7 @@
     "文生图-ZImage创想-古风写实.json",
     "文生图-写实美女-麦橘v2.json",
     "文生图.json",
+    "文生视频-Wan2.2-5B-GGUF低显存.json",
     "视频-FLF2V-动漫渐变真人.json",
     "视频-FLF2V-动漫纯运镜.json",
     "视频-FLF2V-真人运镜.json",
