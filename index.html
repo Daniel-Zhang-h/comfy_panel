@@ -1739,8 +1739,27 @@ function renderRemovedBox(){
     }).join('') + `</div></div>`;
 }
 
+/* ComfyUI 节点原生目录 → 面板下载目录（与后端 DL_FOLDER_ALIASES 一致） */
+const DL_DIR_ALIAS = {
+  unet_gguf: ['unet','diffusion_models'],
+  diffusion_models_gguf: ['diffusion_models','unet'],
+  clip_gguf: ['text_encoders'],
+  text_encoders_gguf: ['text_encoders']
+};
+function dlNormFolder(f){
+  return (DL_DIR_ALIAS[f] && DL_DIR_ALIAS[f][0]) || f;
+}
+
 /* 跳转到「模型下载」页并定位到对应模型（缺失模型则定位到粘贴链接区） */
 async function dlLocateModel(folder, name){
+  folder = dlNormFolder(folder);
+  if(DL && DL.installed){
+    const has = DL.installed.some(g => g.folder === folder && (g.items||[]).some(it => it.name === name));
+    if(!has && DL_DIR_ALIAS[arguments[0]]){
+      const alt = DL_DIR_ALIAS[arguments[0]].find(d => DL.installed.some(g => g.folder === d && (g.items||[]).some(it => it.name === name)));
+      if(alt) folder = alt;
+    }
+  }
   setView('dl');
   await dlLoad(true);
   await new Promise(r=>setTimeout(r, 80));
@@ -5068,6 +5087,7 @@ function applyMissingTarget(r){
   return r;
 }
 async function dlDownloadMissing(folder, name){
+  folder = dlNormFolder(folder);
   dlMissingTarget = {folder, name};
   setView('dl');
   await dlLoad(true);

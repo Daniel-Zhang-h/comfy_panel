@@ -572,7 +572,7 @@
       "wf_rel": "首尾帧锁脸-14B硬锚微动作.json",
       "wf_models": [
         [
-          "unet_gguf",
+          "diffusion_models",
           "首尾帧模型-Wan2.1-14B-Q3.gguf",
           "首尾帧14B主模型"
         ],
@@ -582,7 +582,7 @@
           "4步加速LoRA"
         ],
         [
-          "clip_gguf",
+          "text_encoders",
           "文本编码器-UMT5-XXL-Q4.gguf",
           "文本编码器"
         ],
@@ -684,12 +684,12 @@
       "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
       "wf_models": [
         [
-          "unet_gguf",
+          "unet",
           "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
           "高噪专家（构图/大动作）"
         ],
         [
-          "unet_gguf",
+          "unet",
           "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
           "低噪专家（五官/纹理）"
         ],
@@ -704,7 +704,7 @@
           "低噪 4步蒸馏 LoRA"
         ],
         [
-          "clip_gguf",
+          "text_encoders",
           "文本编码器-UMT5-XXL-Q4.gguf",
           "文本编码器"
         ],
@@ -796,12 +796,12 @@
       "wf_rel": "图生视频-14B双专家-首尾帧硬锚.json",
       "wf_models": [
         [
-          "unet_gguf",
+          "unet",
           "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
           "高噪专家"
         ],
         [
-          "unet_gguf",
+          "unet",
           "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
           "低噪专家"
         ],
@@ -816,7 +816,7 @@
           "低噪4步LoRA"
         ],
         [
-          "clip_gguf",
+          "text_encoders",
           "文本编码器-UMT5-XXL-Q4.gguf",
           "文本编码器"
         ],

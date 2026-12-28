@@ -4686,6 +4686,20 @@ DL_DIRS = [
 ]
 DL_FOLDER_KEYS = [k for k, _ in DL_DIRS]
 DL_FOLDER_LABELS = dict(DL_DIRS)
+# ComfyUI 节点原生目录别名 → 面板下载目录（按优先级排序）
+DL_FOLDER_ALIASES = {
+    "unet_gguf": ("unet", "diffusion_models"),
+    "diffusion_models_gguf": ("diffusion_models", "unet"),
+    "clip_gguf": ("text_encoders",),
+    "text_encoders_gguf": ("text_encoders",),
+}
+
+def dl_norm_folder(folder):
+    """把 ComfyUI 原始目录名归一到面板下载目录，返回候选目录列表"""
+    f = str(folder or "").strip()
+    if f in DL_FOLDER_KEYS:
+        return [f]
+    return list(DL_FOLDER_ALIASES.get(f, []))
 
 # 模型类型识别标签
 DL_TYPE_LABELS = {
@@ -6655,11 +6669,18 @@ def dl_name_map_action(body):
 
 def dl_find_model_link(body):
     """为缺失模型查找可用的下载链接（先按中文名查记录，再按映射反查英文原名）"""
-    folder = str(body.get("folder") or "").strip()
+    raw_folder = str(body.get("folder") or "").strip()
     name = str(body.get("name") or "").strip().replace("\\", "/")
-    if folder not in DL_FOLDER_KEYS or not name:
+    cands = dl_norm_folder(raw_folder)
+    if not cands or not name:
         return {"error": "参数不完整"}
     links = load_model_links()
+    # 优先选已装或已有直链的目录（clip_gguf→text_encoders，unet_gguf→unet/diffusion_models）
+    folder = cands[0]
+    for c in cands:
+        if links.get(c + "/" + name, {}).get("url") or os.path.isfile(os.path.join(dl_models_root(), c, name)):
+            folder = c
+            break
     cand_keys = [folder + "/" + name]
     for k, v in load_name_map().items():
         if v == name and k.startswith(folder + "/"):
@@ -6711,7 +6732,8 @@ def dl_find_model_link(body):
         for f in dl_spec_fallback_items(sp):
             fn = f["path"].split("/")[-1]
             suggestions.append({"filename": fn, "url": f["url"], "type": sp.get("type", ""), "desc": sp.get("desc", "")})
-    return {"ok": True, "folder": folder, "name": name, "url": url, "matched_key": key_hit,
+    return {"ok": True, "folder": folder, "mapped_folder": folder, "raw_folder": raw_folder,
+            "name": name, "url": url, "matched_key": key_hit,
             "mapped_source": cand_keys[1:] if len(cand_keys) > 1 else [],
             "suggestions": suggestions[:8],
             "installed": os.path.isfile(os.path.join(dl_models_root(), folder, name))}
@@ -6758,6 +6780,9 @@ def dl_set_link(body):
     folder = str(body.get("folder") or "").strip()
     filename = str(body.get("filename") or "").replace("\\", "/").strip()
     url = str(body.get("url") or "").strip()
+    cands = dl_norm_folder(folder)
+    if cands:
+        folder = cands[0]
     if folder not in DL_FOLDER_KEYS:
         return {"error": "目录不在允许列表内"}
     if not filename or filename.startswith("/") or ".." in filename.split("/"):
