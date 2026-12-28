@@ -6678,9 +6678,14 @@ def dl_find_model_link(body):
     # 优先选已装或已有直链的目录（clip_gguf→text_encoders，unet_gguf→unet/diffusion_models）
     folder = cands[0]
     for c in cands:
-        if links.get(c + "/" + name, {}).get("url") or os.path.isfile(os.path.join(dl_models_root(), c, name)):
+        if os.path.isfile(os.path.join(dl_models_root(), c, name)):
             folder = c
             break
+    else:
+        for c in cands:
+            if links.get(c + "/" + name, {}).get("url"):
+                folder = c
+                break
     cand_keys = [folder + "/" + name]
     for k, v in load_name_map().items():
         if v == name and k.startswith(folder + "/"):
