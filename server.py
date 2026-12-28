@@ -4,7 +4,7 @@ ComfyUI 配置台 · 本地服务
 只读本机模型目录 + 工作流模板，生成 API 工作流并提交到 127.0.0.1:8188 执行。
 启动：python server.py  （默认端口 8189）
 """
-import os, sys, json, copy, base64, urllib.request, urllib.error, urllib.parse, uuid, time, mimetypes, shutil, random, hashlib
+import os, sys, json, copy, base64, urllib.request, urllib.error, urllib.parse, uuid, time, mimetypes, shutil, random, hashlib, re
 import socket, struct, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -1083,6 +1083,76 @@ def comfy_post(path, payload, timeout=30):
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read())
+
+def _gb(n):
+    try:
+        return round(float(n) / 1073741824.0, 2)
+    except Exception:
+        return 0.0
+
+def _short_gpu(name):
+    s = str(name or "GPU")
+    s = re.sub(r"^(?:cuda|cpu|mps|hip|xpu):\d+\s*", "", s)
+    s = s.split(" : ")[0].strip()
+    return s or "GPU"
+
+def comfy_status(timeout=5):
+    """从 /system_stats 提取完整的 GPU / 显存 / 内存信息，供页面展示与一键复制"""
+    try:
+        stats = comfy_get("/system_stats", timeout)
+        sysinfo = stats.get("system") or {}
+        raw_devs = stats.get("devices") or []
+        devs = []
+        for d in raw_devs:
+            vt = int(d.get("vram_total") or 0)
+            vf = int(d.get("vram_free") or 0)
+            tvt = int(d.get("torch_vram_total") or 0)
+            tvf = int(d.get("torch_vram_free") or 0)
+            devs.append({
+                "name": d.get("name", "GPU"), "short": _short_gpu(d.get("name")),
+                "type": d.get("type", ""), "index": d.get("index", 0),
+                "vram_total": vt, "vram_free": vf, "vram_used": max(0, vt - vf),
+                "vram_total_gb": _gb(vt), "vram_free_gb": _gb(vf), "vram_used_gb": _gb(max(0, vt - vf)),
+                "torch_vram_total": tvt, "torch_vram_free": tvf,
+                "torch_vram_total_gb": _gb(tvt), "torch_vram_free_gb": _gb(tvf),
+            })
+        rt = int(sysinfo.get("ram_total") or 0)
+        rf = int(sysinfo.get("ram_free") or 0)
+        ru = max(0, rt - rf)
+        d0 = devs[0] if devs else {}
+        gpu = d0.get("short", "GPU")
+        lines = [
+            "ComfyUI 地址: " + COMFY,
+            "状态: 已连接",
+            "GPU: " + (d0.get("name") or "未知"),
+            "GPU 数量: %d" % len(devs),
+            "显存(总/空闲/已用): %.2f GB / %.2f GB / %.2f GB" % (d0.get("vram_total_gb", 0), d0.get("vram_free_gb", 0), d0.get("vram_used_gb", 0)),
+            "内存(总/空闲/已用): %.2f GB / %.2f GB / %.2f GB" % (_gb(rt), _gb(rf), _gb(ru)),
+            "ComfyUI 版本: " + str(sysinfo.get("comfyui_version") or ""),
+            "Python: " + str(sysinfo.get("python_version") or ""),
+            "PyTorch: " + str(sysinfo.get("pytorch_version") or ""),
+            "系统: " + str(sysinfo.get("os") or ""),
+        ]
+        for i, d in enumerate(devs[1:], 1):
+            lines.append("GPU #%d: %s | 显存 %.2f/%.2f GB (空闲 %.2f GB)" % (
+                i + 1, d["short"], d["vram_used_gb"], d["vram_total_gb"], d["vram_free_gb"]))
+        return {
+            "online": True, "device": d0.get("name") or "GPU", "gpu": gpu,
+            "comfy_url": COMFY, "gpu_count": len(devs), "devices": devs,
+            "ram_total": rt, "ram_free": rf, "ram_used": ru,
+            "ram_total_gb": _gb(rt), "ram_free_gb": _gb(rf), "ram_used_gb": _gb(ru),
+            "comfyui_version": sysinfo.get("comfyui_version", ""),
+            "python_version": sysinfo.get("python_version", ""),
+            "pytorch_version": sysinfo.get("pytorch_version", ""),
+            "os": sysinfo.get("os", ""),
+            "short": "%s · 显存 %.1f/%.1fG · 内存 %.1f/%.1fG" % (
+                gpu, d0.get("vram_used_gb", 0), d0.get("vram_total_gb", 0), _gb(ru), _gb(rt)),
+            "summary": "\n".join(lines),
+        }
+    except Exception as ex:
+        return {"online": False, "device": None, "gpu": None, "comfy_url": COMFY,
+                "error": str(ex), "devices": [], "short": "ComfyUI 未连接 · " + COMFY,
+                "summary": "ComfyUI 地址: " + COMFY + "\n状态: 未连接\n错误: " + str(ex)}
 
 # ---------------------------------------------------------------------------
 # WebSocket 实时进度监听（纯标准库，监听 ComfyUI /ws 的 progress / executing）
@@ -4094,10 +4164,13 @@ def sync_from_comfy():
     info = {"ok": False, "comfy_url": COMFY}
     system = {}
     try:
-        stats = comfy_get("/system_stats", 8)
-        dev = (stats.get("devices") or [{}])[0]
-        system = {"device": dev.get("name", "GPU"),
-                  "comfyui_version": (stats.get("system") or {}).get("comfyui_version", "")}
+        st = comfy_status(8)
+        system = {"device": st.get("device"), "gpu": st.get("gpu"),
+                  "comfyui_version": st.get("comfyui_version", ""),
+                  "devices": st.get("devices", []),
+                  "ram_total": st.get("ram_total"), "ram_free": st.get("ram_free"),
+                  "ram_total_gb": st.get("ram_total_gb"), "ram_free_gb": st.get("ram_free_gb"),
+                  "summary": st.get("summary"), "short": st.get("short")}
     except Exception as ex:
         info["system_error"] = str(ex)
 
@@ -7454,12 +7527,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 self.send_file(os.path.join(HERE, "index.html")); return
+            if path == "/api/status":
+                self.send_json(comfy_status()); return
             if path == "/api/bootstrap":
-                try:
-                    stats = comfy_get("/system_stats", 3)
-                    status = {"online": True, "device": stats.get("devices", [{}])[0].get("name", "GPU")}
-                except Exception:
-                    status = {"online": False, "device": None}
+                status = comfy_status()
                 cache = load_sync_cache() or {}
                 self.send_json({
                     "status": status, "categories": CATEGORIES, "groups": effective_groups(),
@@ -7953,11 +8024,7 @@ class Handler(BaseHTTPRequestHandler):
                     try: refresh_remote_models(0)
                     except Exception: pass
                 _COMBOS_CACHE["ts"] = 0.0
-                try:
-                    stats = comfy_get("/system_stats", 3)
-                    status = {"online": True, "device": stats.get("devices", [{}])[0].get("name", "GPU")}
-                except Exception:
-                    status = {"online": False, "device": None}
+                status = comfy_status()
                 cache = load_sync_cache() or {}
                 self.send_json({"ok": True, "models": current_models(),
                                 "comfy_models": (None if is_local_comfy() else ((cache.get("models") or {}))),
