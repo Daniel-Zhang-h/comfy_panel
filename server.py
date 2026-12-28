@@ -749,6 +749,74 @@ RECIPES.extend([
 ])
 
 # ---------------------------------------------------------------------------
+# 图生首尾帧：一张原型图 + 一句话动作 → 动作首帧图 + 尾帧图（img2img 两段式，原图打底保角色）
+# 首帧 = 以原型图为底图重绘出起势；尾帧 = 以首帧为底图重绘出收势；两张共用同一种子。
+# 输出口与「一句话出首尾帧(flf_pair)」一致（首帧图 / 尾帧图），可直接连到视频工作流的首帧/尾帧。
+# ---------------------------------------------------------------------------
+_IMG_FLF_FIELDS = {
+    "prompt": ["wf", "0", "text"], "start_pose": ["wf", "0", "text"], "end_pose": ["wf", "0", "text"],
+    "identity": ["wf", "0", "text"], "negative": ["wf", "0", "text"],
+    "seed": ["wf", "7", "seed"], "steps": ["wf", "7", "steps"], "cfg": ["wf", "7", "cfg"],
+    "denoise_start": ["wf", "7", "denoise"], "denoise_end": ["wf", "7", "denoise"],
+    "width": ["wf", "8", "width"], "height": ["wf", "8", "height"],
+    "image": ["wf", "4", "image"],
+}
+GROUPS.extend([
+    {
+        "id": "grp_img_flf_anime", "category": "i2i", "name": "图生首尾帧 · 夜明动漫（图片原型 → 动作首尾帧）",
+        "tag": "img2img 两段 · 首帧→尾帧", "accent": "purple",
+        "desc": "输入一张原型图（动漫/插画角色）+ 一句话动作：首帧以原型图为底图 img2img 重绘出起势（denoise_start 默认 0.55，保留脸/服装/画风），尾帧以首帧为底图重绘出收势（denoise_end 默认 0.75，动作幅度更大；实测抬手挥手可从托腮变为抬手）。首帧/尾帧输出口直接连视频工作流的「首帧图 / 尾帧图」即可出 5 秒视频。想换底模在节点「参数 → 模型配置」里覆盖主干；真人照片请用「图生首尾帧 · 真人写实」组。",
+        "models": [
+            ("checkpoints", "夜明Yoake-Illustrious_V4.safetensors", "主干（夜明 SDXL 动漫）", "已装"),
+        ],
+        "optional": [], "recipes": ["img_flf_pair"], "categories": ["i2i"],
+    },
+    {
+        "id": "grp_img_flf_real", "category": "i2i", "name": "图生首尾帧 · 真人写实（麦橘 SD1.5）",
+        "tag": "img2img 两段 · 首帧→尾帧", "accent": "coral",
+        "desc": "输入一张真人原型图 + 一句话动作：首帧以原型图为底图 img2img 重绘出起势（denoise_start 默认 0.5），尾帧以首帧为底图重绘出收势（denoise_end 默认 0.62）。512×768 较快；输出口与动漫版相同，连视频工作流的「首帧图 / 尾帧图」。",
+        "models": [
+            ("checkpoints", "麦橘写实v2-威力加强典藏版-SD1.5.safetensors", "主干（麦橘写实 SD1.5）", "已装"),
+        ],
+        "optional": [], "recipes": ["img_flf_pair_real"], "categories": ["i2i"],
+    },
+])
+RECIPES.extend([
+    {
+        "id": "img_flf_pair", "group": "grp_img_flf_anime", "category": "i2i",
+        "name": "图生首尾帧双图 · 夜明动漫（原型图 + 一句话动作 → 首尾帧）",
+        "workflow": "图生首尾帧-夜明动漫.json",
+        "speed": "约 30~70 秒 / 两张",
+        "note": "与「一句话出首尾帧」同款双输出（首帧图 / 尾帧图），区别是不再纯文生图，而是以你给的原型图为底图 img2img：首帧保留原图角色/服装/画风只改起势，尾帧以首帧为底图改收势。一句话动作写「女生从凳子上站起来」这类即可，预设动作（坐起来/站起来/下蹲/拔剑/转身/回头/抬手/走路…）会自动拆起势/收势；其他动作会把整句话写进起势与收势描述。denoise_start 0.45~0.6 保原图，denoise_end 0.68~0.8 动作变化更大（默认 0.75，实测抬手动作生效）。",
+        "defaults": {
+            "image": "", "prompt": "女生从凳子上缓缓站起来",
+            "start_pose": "", "end_pose": "", "identity": "", "negative": "",
+            "seed": 123456789, "steps": 28, "cfg": 6.0,
+            "denoise_start": 0.55, "denoise_end": 0.75, "width": 1024, "height": 1024,
+            "style": "anime", "ckpt": "夜明Yoake-Illustrious_V4.safetensors",
+        },
+        "fields": dict(_IMG_FLF_FIELDS),
+        "size_presets": [[1024, 1024, "1:1 方图（推荐给视频）"], [832, 1216, "2:3 竖图"], [1216, 832, "3:2 横图"]],
+    },
+    {
+        "id": "img_flf_pair_real", "group": "grp_img_flf_real", "category": "i2i",
+        "name": "图生首尾帧双图 · 真人写实（原型图 + 一句话动作 → 首尾帧）",
+        "workflow": "图生首尾帧-真人.json",
+        "speed": "约 15~30 秒 / 两张",
+        "note": "麦橘写实 v2（SD1.5）版图生首尾帧：原型图为真人/写实照片时用。首帧原图打底 denoise_start 0.5，尾帧首帧打底 denoise_end 0.62，512×768、25 步。输出口同样为首帧图 / 尾帧图，直接连 5 秒视频工作流。",
+        "defaults": {
+            "image": "", "prompt": "女生从凳子上缓缓站起来",
+            "start_pose": "", "end_pose": "", "identity": "", "negative": "",
+            "seed": 123456789, "steps": 25, "cfg": 6.5,
+            "denoise_start": 0.5, "denoise_end": 0.62, "width": 512, "height": 768,
+            "style": "real", "ckpt": "麦橘写实v2-威力加强典藏版-SD1.5.safetensors",
+        },
+        "fields": dict(_IMG_FLF_FIELDS),
+        "size_presets": [[512, 768, "2:3 竖图 · 推荐"], [768, 512, "3:2 横图"], [512, 512, "1:1 方图"]],
+    },
+])
+
+# ---------------------------------------------------------------------------
 # 真实出图效果样例（不是文字规格卡）：(来源, 相对路径, 说明, 是否该配方精确产出)
 # 来源：output=ComfyUI/output, workspace=工作区, input=ComfyUI/input
 # ---------------------------------------------------------------------------
@@ -4402,6 +4470,20 @@ def generate_long_video_14b(fields):
 def generate_workflow(recipe_id, fields, disabled=None, extra=None, overrides=None):
     if recipe_id == "flf_pair":
         return flf_pair_stage_api("start", fields)
+    if recipe_id in ("img_flf_pair", "img_flf_pair_real"):
+        _f = dict(fields or {})
+        _ov = overrides or {}
+        _d = next((r.get("defaults") or {} for r in RECIPES if r.get("id") == recipe_id), {})
+        _style = str(_f.get("style") or _d.get("style") or ("real" if recipe_id.endswith("_real") else "anime")).lower()
+        _style, _ckpt = _img_flf_ckpt_of(_ov, "real" if _style == "real" else "anime", _d)
+        _f["style"] = _style
+        _p = img_flf_pair_prompts(_f, "en")
+        _stage_params = {"recipe": recipe_id, "style": _style, "ckpt": _ckpt,
+                         "image": _f.get("image") or "", "prompt": _p["start"], "negative": _p["negative"],
+                         "seed": _f.get("seed"), "steps": _f.get("steps"), "cfg": _f.get("cfg"),
+                         "denoise": _f.get("denoise_start"), "width": _f.get("width"), "height": _f.get("height"),
+                         "prefix": "图生首尾帧/首帧", "overrides": _ov}
+        return img_flf_pair_stage_api("start", _stage_params, recipe_id, disabled, extra, _ov)
     if recipe_id == "long_video_action":
         return generate_long_video_workflow(fields)
     if recipe_id == "long_video_14b_action":
@@ -4518,7 +4600,7 @@ FLF_PAIR_ACTIONS_EN = (
     (("draw sword", "draws sword", "draw the sword", "drawing sword", "unsheathe", "unsheathes"),
      "right hand resting on the sword hilt, sword still in its sheath, body slightly turned",
      "right hand drawing the sword out of the sheath, blade pointing diagonally forward"),
-    (("turn around", "turns around", "turn round", "turning around"),
+    (("turn around", "turns around", "turned around", "turn round", "turning around", "turned round", "turning round"),
      "facing the camera, relaxed natural stance",
      "turned sideways, looking back at the camera over the shoulder, clothes fluttering"),
     (("look back", "looks back", "looking back"),
@@ -4979,6 +5061,262 @@ def flf_pair_generate(body):
         end_out = _flf_pair_t2i(p["end"], seeds["end"], base, "首尾帧对/尾帧", p.get("negative"))
         out["end"] = end_out[0]
         out["end_all"] = end_out
+    out["elapsed"] = round(time.time() - t0, 1)
+    return out
+
+# ---------------------------------------------------------------------------
+# 图生首尾帧双图：一张原型图 + 一句话动作 → 首帧图（起势）+ 尾帧图（收势）
+# 两段 img2img：首帧=原型图打底，尾帧=首帧打底；与 flf_pair 输出结构一致（start / end 两个 slot）
+# ---------------------------------------------------------------------------
+_IMG_FLF_TEMPLATES = {"anime": "图生首尾帧-夜明动漫.json", "real": "图生首尾帧-真人.json"}
+_IMG_FLF_CKPTS = {"anime": "夜明Yoake-Illustrious_V4.safetensors", "real": "麦橘写实v2-威力加强典藏版-SD1.5.safetensors"}
+
+# 图生首尾帧：中文预设动作 → 英文起势/收势（直接写英文描述，避免机翻成 "Hang your arms" 这种怪句）
+_IMG_FLF_POSES_EN = {
+    "坐起来": ("sitting on a stool, hands resting on the stool edge, about to stand up, facing the viewer",
+               "standing upright in front of the stool, facing the viewer, both feet on the floor, arms relaxed at sides"),
+    "站起来": ("sitting on a stool, leaning slightly forward, about to stand up, facing the viewer",
+               "standing upright in front of the stool, facing the viewer, both feet on the floor, arms relaxed at sides"),
+    "起身": ("sitting on a stool, leaning slightly forward, about to stand up, facing the viewer",
+             "standing upright in front of the stool, facing the viewer, both feet on the floor, arms relaxed at sides"),
+    "下蹲": ("standing upright, arms relaxed at sides, looking straight ahead",
+             "squatting down slowly, knees bent, center of gravity lowered, hands in front of chest"),
+    "蹲下": ("standing upright, arms relaxed at sides, looking straight ahead",
+             "squatting down slowly, knees bent, center of gravity lowered, hands in front of chest"),
+    "拔剑": ("right hand resting on the sword hilt, sword still in its sheath, body slightly turned",
+             "right hand drawing the sword out of the sheath, blade pointing diagonally forward, dynamic pose"),
+    "转身": ("facing the camera, relaxed natural stance",
+             "turned sideways, looking back at the camera over the shoulder, clothes and hair fluttering"),
+    "回头": ("back view, back to the camera, shoulders relaxed",
+             "looking back over the shoulder at the camera, hair gently swinging"),
+    "抬手": ("arms relaxed at sides, standing naturally",
+             "one hand raised up, waving, relaxed graceful pose"),
+    "举手": ("arms relaxed at sides, standing naturally",
+             "one hand raised up, waving, relaxed graceful pose"),
+    "走路": ("standing still, feet together, stable posture",
+             "walking forward, natural stride, clothes gently moving"),
+    "向前走": ("standing still, feet together, stable posture",
+               "walking forward, natural stride, clothes gently moving"),
+}
+
+def img_flf_pair_prompts(fields, lang="en"):
+    """把「一句话动作」整理成起势/收势两段英文提示词（供 SDXL / SD1.5 img2img 用）。
+    预设动作（FLF_PAIR_ACTIONS / _EN）命中时用预设的起势/收势姿态；未命中时把整句动作写进起势与收势描述。"""
+    f = fields or {}
+    raw = str(f.get("prompt") or "").strip()
+    text = raw
+    if lang == "en" and re.search(r"[\u4e00-\u9fff]", text):
+        try:
+            _tr = translate_text(text, "en")
+            if _tr and _tr != text and not re.search(r"[\u4e00-\u9fff]", _tr):
+                text = _tr
+        except Exception:
+            pass
+
+    def _tr_en(v):
+        v = str(v or "").strip()
+        if v and re.search(r"[\u4e00-\u9fff]", v):
+            try:
+                t = translate_text(v, "en")
+                if t and not re.search(r"[\u4e00-\u9fff]", t):
+                    v = t
+            except Exception:
+                pass
+        return v
+
+    # 预设动作优先按「原句」匹配（中文关键词 & 英文关键词都认），命中就直接用预设的英文起势/收势描述
+    s_pose = e_pose = ""
+    for kw, sp0, ep0 in FLF_PAIR_ACTIONS:
+        if kw in raw:
+            s_pose, e_pose = _IMG_FLF_POSES_EN.get(kw) or (_tr_en(sp0), _tr_en(ep0))
+            break
+    if not s_pose:
+        low = raw.lower()
+        for kws, sp0, ep0 in FLF_PAIR_ACTIONS_EN:
+            if any(k in low for k in kws):
+                s_pose, e_pose = sp0, ep0
+                break
+    if not s_pose:
+        # 预设没命中：把整句动作写进起势/收势描述，避免首尾两张几乎一样
+        act = text.strip(" ,.;，。")
+        s_pose = "beginning of the action (%s), natural starting pose, calm, standing still" % act
+        e_pose = "end of the action (%s), action completed, final pose, dynamic" % act
+
+    sp = _tr_en(f.get("start_pose"))
+    ep = _tr_en(f.get("end_pose"))
+    ident = _tr_en(f.get("identity"))
+    style = str(f.get("style") or "").lower()
+    if style == "real":
+        head = "masterpiece, best quality, photorealistic, raw photo, natural lighting, detailed skin texture, 85mm lens"
+        default_neg = ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, cropped, worst quality, low quality, "
+                       "jpeg artifacts, watermark, blurry, deformed face, multiple views, text, signature")
+    else:
+        head = "masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration"
+        default_neg = ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, cropped, worst quality, low quality, "
+                       "normal quality, jpeg artifacts, signature, watermark, username, blurry, multiple views, deformed face")
+    anchor = ident or "same character as the reference image, same face, same hairstyle, same outfit, same color palette"
+
+    def _join(pose):
+        return ", ".join([x for x in (head, pose, anchor) if x])
+
+    neg = str(f.get("negative") or "").strip() or default_neg
+    if re.search(r"[\u4e00-\u9fff]", neg):
+        neg = _tr_en(neg) or default_neg
+    return {"start": _join(sp or s_pose), "end": _join(ep or e_pose), "negative": neg, "lang": lang,
+            "pose_start": sp or s_pose, "pose_end": ep or e_pose}
+
+def img_flf_pair_stage_api(stage, params, recipe_id="img_flf_pair", disabled=None, extra=None, overrides=None):
+    """单阶段 img2img API（首帧或尾帧）：读 wf_templates/图生首尾帧-*.json 模板再按参数覆盖。"""
+    params = params or {}
+    style = "real" if str(params.get("style") or "").lower() == "real" else "anime"
+    wf_name = _IMG_FLF_TEMPLATES[style]
+    wf_path = wf_template_path(wf_name)
+    if not wf_path:
+        raise RuntimeError("找不到图生首尾帧模板：" + wf_name)
+    wf = json.load(open(wf_path, encoding="utf-8"))
+    api, _keys, warnings = build_api(wf)
+
+    def one(ct):
+        return next((e for e in api.values() if e.get("class_type") == ct), None)
+
+    def num(v, integer=False):
+        try:
+            return int(float(str(v).strip())) if integer else float(str(v).strip())
+        except Exception:
+            return v
+
+    ck, li, sc, ks, si = (one("CheckpointLoaderSimple"), one("LoadImage"), one("ImageScale"),
+                          one("KSampler"), one("SaveImage"))
+    if not (ck and li and sc and ks and si):
+        raise RuntimeError("图生首尾帧模板节点不完整")
+    if params.get("ckpt"):
+        ck["inputs"]["ckpt_name"] = str(params["ckpt"])
+    li["inputs"]["image"] = str(params.get("image") or "")
+    pos_ref, neg_ref = ks["inputs"].get("positive"), ks["inputs"].get("negative")
+    if isinstance(pos_ref, (list, tuple)) and str(pos_ref[0]) in api and params.get("prompt"):
+        api[str(pos_ref[0])]["inputs"]["text"] = params["prompt"]
+    if isinstance(neg_ref, (list, tuple)) and str(neg_ref[0]) in api and params.get("negative"):
+        api[str(neg_ref[0])]["inputs"]["text"] = params["negative"]
+    for k in ("width", "height"):
+        if k in params and params[k] not in (None, ""):
+            sc["inputs"][k] = num(params[k], True)
+    for k in ("seed", "steps"):
+        if k in params and params[k] not in (None, ""):
+            ks["inputs"][k] = num(params[k], True)
+    for k in ("cfg", "denoise"):
+        if k in params and params[k] not in (None, ""):
+            ks["inputs"][k] = num(params[k])
+    si["inputs"]["filename_prefix"] = params.get("prefix") or ("图生首尾帧/首帧" if stage == "start" else "图生首尾帧/尾帧")
+    ov = overrides if overrides is not None else (params.get("overrides") or {})
+    return apply_model_selection({"api": api, "warnings": warnings, "applied": dict(params),
+                                  "recipe": recipe_id, "workflow": wf_name},
+                                 recipe_id, disabled, extra, ov)
+
+def _img_flf_ckpt_of(overrides, style, defaults):
+    """主干模型覆盖（overrides.main）优先；按模型名自动判断走 SDXL 动漫还是 SD1.5 写实。"""
+    main = str((overrides or {}).get("main") or "").strip().replace("\\", "/")
+    ckpt = ""
+    if main.startswith("checkpoints/"):
+        ckpt = main[len("checkpoints/"):]
+    elif main and "/" not in main:
+        ckpt = main
+    if not ckpt:
+        ckpt = str((defaults or {}).get("ckpt") or _IMG_FLF_CKPTS.get(style) or "")
+    low = ckpt.lower()
+    if any(k in low for k in ("sd1.5", "sd15", "majic", "麦橘", "国风", "guofeng")):
+        style = "real"
+    elif any(k in low for k in ("yoake", "illustrious", "夜明", "sdxl")):
+        style = "anime"
+    return style, ckpt
+
+def img_flf_pair_generate(body):
+    """mode: both=重生成两张（首帧从原型图出、尾帧从首帧出）；start=只重生成首帧；end=只重生成尾帧（用已有首帧）。"""
+    body = body or {}
+    if isinstance(body.get("fields"), dict):
+        f = dict(body.get("fields"))
+        for k in ("mode", "start_image", "end_image", "recipe"):
+            if k in body and k not in f:
+                f[k] = body.get(k)
+    else:
+        f = dict(body)
+    mode = str(body.get("mode") or f.get("mode") or "both").lower()
+    if mode not in ("both", "start", "end"):
+        raise ValueError("mode 只支持 both / start / end")
+    overrides = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
+    if not overrides and isinstance(f.get("overrides"), dict):
+        overrides = f.get("overrides") or {}
+    recipe_id = str(body.get("recipe") or f.get("recipe") or "img_flf_pair")
+    if recipe_id not in ("img_flf_pair", "img_flf_pair_real"):
+        recipe_id = "img_flf_pair"
+    rec = next((r for r in RECIPES if r.get("id") == recipe_id), None) or {}
+    d = rec.get("defaults") or {}
+    style = str(f.get("style") or d.get("style") or ("real" if recipe_id.endswith("_real") else "anime")).lower()
+    style = "real" if style == "real" else "anime"
+    style, ckpt = _img_flf_ckpt_of(overrides, style, d)
+    f["style"] = style
+    p = img_flf_pair_prompts(f, "en")
+
+    def _num(v, default, cast=float):
+        try:
+            return cast(float(str(v).strip()))
+        except Exception:
+            return default
+
+    d_steps = 25 if style == "real" else 28
+    d_cfg = 6.5 if style == "real" else 6.0
+    d_ds = 0.5 if style == "real" else 0.55
+    d_de = 0.62 if style == "real" else 0.75
+    steps = int(_num(f.get("steps"), d_steps, int))
+    cfg = float(_num(f.get("cfg"), d_cfg))
+    ds = float(_num(f.get("denoise_start"), d_ds))
+    de = float(_num(f.get("denoise_end"), d_de))
+    width = int(_num(f.get("width"), int(d.get("width") or (512 if style == "real" else 1024)), int))
+    height = int(_num(f.get("height"), int(d.get("height") or (768 if style == "real" else 1024)), int))
+    try:
+        fixed_seed = int(float(str(f.get("seed")).strip()))
+        if fixed_seed < 0:
+            fixed_seed = None
+    except Exception:
+        fixed_seed = None
+    if fixed_seed is not None:
+        seeds = {"start": fixed_seed, "end": fixed_seed}
+    else:
+        _s = random.randint(0, 2**32 - 2)
+        seeds = {"start": _s, "end": _s}
+    out = {"ok": True, "mode": mode, "prompts": p, "seed": seeds["start"], "seeds": seeds,
+           "backend": style, "ckpt": ckpt, "recipe": recipe_id,
+           "params": {"steps": steps, "cfg": cfg, "denoise_start": ds, "denoise_end": de,
+                      "width": width, "height": height}}
+
+    def _stage(sname, image, prompt, denoise, seed, prefix):
+        res = img_flf_pair_stage_api(sname, {"recipe": recipe_id, "style": style, "ckpt": ckpt, "image": image,
+                                             "prompt": prompt, "negative": p["negative"], "seed": seed,
+                                             "steps": steps, "cfg": cfg, "denoise": denoise,
+                                             "width": width, "height": height, "prefix": prefix,
+                                             "overrides": overrides}, recipe_id, None, None, overrides)
+        if res.get("error"):
+            raise RuntimeError(str(res["error"]))
+        outs = flf_pair_run_api(res["api"])
+        if not outs:
+            raise RuntimeError("ComfyUI 没有返回图片")
+        return outs[0]
+
+    t0 = time.time()
+    start_ref = str(f.get("start_image") or "").strip()
+    if mode in ("both", "start"):
+        proto = str(f.get("image") or "").strip()
+        if not proto:
+            raise ValueError("还没有原型图片：请先选择/上传一张原型图，或把上游图片节点连到「输入图片」")
+        s = _stage("start", proto, p["start"], ds, seeds["start"], "图生首尾帧/首帧")
+        out["start"] = s
+        out["start_all"] = [s]
+        start_ref = flf_pair_ref(s)
+    if mode in ("both", "end"):
+        if not start_ref:
+            raise ValueError("缺少首帧图：只重生成尾帧时需要先有首帧（或先「重新生成两张」）")
+        e = _stage("end", start_ref, p["end"], de, seeds["end"], "图生首尾帧/尾帧")
+        out["end"] = e
+        out["end_all"] = [e]
     out["elapsed"] = round(time.time() - t0, 1)
     return out
 
@@ -9230,6 +9568,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/flf_pair":
                 try:
                     self.send_json(flf_pair_generate(body))
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:800]}, 400)
+                return
+            if path == "/api/img_flf_pair":
+                try:
+                    self.send_json(img_flf_pair_generate(body))
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:800]}, 400)
                 return

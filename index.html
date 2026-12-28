@@ -3452,6 +3452,16 @@ function cvIncomingEdge(id, field){ return cvEdgeForInput(id, field); }
 function cvNodeEl(id){ return [...document.querySelectorAll('#cvNodes .cv-node')].find(x => x.dataset.id === id) || null; }
 const CV_ASSET_RECIPE = '__asset__';
 const CV_PAIR_RECIPE = 'flf_pair';
+/* 双输出「首尾帧双图」类配方：一句话出首尾帧(flf_pair) / 图生首尾帧(img_flf_pair: 一张原型图+一句话动作) */
+const CV_PAIR_RECIPES = {
+  flf_pair: {api:'/api/flf_pair', needsImage:false, boxTitle:'首尾帧双图 · 主体一致', boxSub:'同外形锚定 + 同种子',
+    tip:'从右侧「输出首帧图 / 输出尾帧图」分别拖线到视频工作流的「首帧图 / 尾帧图」入参口'},
+  img_flf_pair: {api:'/api/img_flf_pair', needsImage:true, boxTitle:'图生首尾帧双图 · 以图片为原型（夜明动漫）', boxSub:'原型图打底 img2img + 首帧→尾帧两段',
+    tip:'首帧=以原型图为底图重绘出起势；尾帧=以首帧为底图重绘出收势；从「输出首帧图 / 输出尾帧图」拖线到视频工作流的「首帧图 / 尾帧图」'},
+  img_flf_pair_real: {api:'/api/img_flf_pair', needsImage:true, boxTitle:'图生首尾帧双图 · 以图片为原型（真人写实）', boxSub:'原型图打底 img2img + 首帧→尾帧两段',
+    tip:'首帧=以原型图为底图重绘出起势；尾帧=以首帧为底图重绘出收势；从「输出首帧图 / 输出尾帧图」拖线到视频工作流的「首帧图 / 尾帧图」'}
+};
+function cvIsPairRecipe(rid){ return !!CV_PAIR_RECIPES[rid]; }
 function cvIsAssetNode(n){ return !!(n && n.recipe_id === CV_ASSET_RECIPE); }
 
 /* 配方节点的输入/输出端口：每个图片/视频字段都是一个独立入参口（首尾帧=首帧图+尾帧图两个口） */
@@ -3470,7 +3480,7 @@ function cvOutputKindOf(rec, n){
 }
 /* 输出口：首尾帧双图节点有「首帧图」「尾帧图」两个独立输出口，可分别连到视频工作流的首帧/尾帧入参 */
 function cvOutputPortsOf(rec, n){
-  if(rec && rec.id === CV_PAIR_RECIPE) return [
+  if(rec && CV_PAIR_RECIPES[rec.id]) return [
     {key: 'start', kind: 'image', label: '输出首帧图'},
     {key: 'end', kind: 'image', label: '输出尾帧图'}
   ];
@@ -4148,7 +4158,8 @@ function cvNodeHtml(n){
     return `<div class="cv-out-port" data-node="${esc(n.id)}" data-field="${esc(op.key)}" data-kind="${op.kind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}','${escJs(op.key)}')" title="输出口（${esc(op.label)}）：按住拖到下一个节点左侧对应输入口${linked ? '（已连线）' : ''}">${esc(op.label)}${linked ? ' ✓' : ''} ●</div>`;
   }).join('')}</div>`;
   let pairHtml = '';
-  if(rec && rec.id === CV_PAIR_RECIPE){
+  if(rec && CV_PAIR_RECIPES[rec.id]){
+    const pcfg = CV_PAIR_RECIPES[rec.id];
     const sOut = outs.find(o => o.slot === 'start' && mediaKindOf(o) === 'image');
     const eOut = outs.find(o => o.slot === 'end' && mediaKindOf(o) === 'image');
     const slotCell = (lb, o) => {
@@ -4156,14 +4167,14 @@ function cvNodeHtml(n){
       return `<div class="cv-pair-slot">${u ? `<img src="${esc(u)}" alt="${esc(lb)}" data-src="${esc(u)}" data-kind="image" data-title="${esc(lb + ' · ' + (o.name || ''))}" data-meta="首尾帧双图 · ${esc(lb)}" onerror="this.style.visibility='hidden'">` : '<div class="cv-pair-empty">未生成</div>'}<span class="lb">${esc(lb)}${o ? ' · ' + esc(String(o.name || '').split('/').pop().slice(0, 14)) : ''}</span></div>`;
     };
     pairHtml = `<div class="cv-pair-box">
-      <div class="cv-pair-hd"><span>首尾帧双图 · 主体一致</span><span style="font-weight:400;color:var(--tx3)">同外形锚定 + 同种子</span></div>
+      <div class="cv-pair-hd"><span>${esc(pcfg.boxTitle)}</span><span style="font-weight:400;color:var(--tx3)">${esc(pcfg.boxSub)}</span></div>
       <div class="cv-pair-imgs">${slotCell('首帧', sOut)}${slotCell('尾帧', eOut)}</div>
       <div class="cv-pair-acts">
-        <button type="button" class="btn sec" onclick="cvRegenPair('${escJs(n.id)}','both')" title="按当前一句话描述换一个新种子重新生成首帧和尾帧两张图，两张仍是同一个主体">⟳ 重新生成两张</button>
-        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','start')" title="外形描述不变、换一个新种子只重生成首帧，主体造型与尾帧一致">⟳ 重生成首帧</button>
-        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','end')" title="外形描述不变、换一个新种子只重生成尾帧，主体造型与首帧一致">⟳ 重生成尾帧</button>
+        <button type="button" class="btn sec" onclick="cvRegenPair('${escJs(n.id)}','both')" title="按当前一句话描述重新生成首帧和尾帧两张图">⟳ 重新生成两张</button>
+        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','start')" title="只重生成首帧（造型与尾帧一致）">⟳ 重生成首帧</button>
+        <button type="button" class="ghost" onclick="cvRegenPair('${escJs(n.id)}','end')" title="只重生成尾帧（以首帧为参考）">⟳ 重生成尾帧</button>
       </div>
-      <div style="font-size:10px;color:var(--tx3);margin-top:5px">从右侧「输出首帧图 / 输出尾帧图」分别拖线到视频工作流的「首帧图 / 尾帧图」入参口</div>
+      <div style="font-size:10px;color:var(--tx3);margin-top:5px">${esc(pcfg.tip)}</div>
     </div>`;
   }
   return `<div class="cv-node ${st.cls || ''} ${isAsset ? 'asset' : ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
@@ -4440,7 +4451,7 @@ async function cvSave(manual){
 
 /* ---- 编辑节点参数弹窗（与「配置与运行」同一套配置能力） ---- */
 let cvDraft = null, cvTranslating = false;
-const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）', start_pose:'首帧/起势姿态描述（留空自动拆分）', end_pose:'尾帧/收势姿态描述（留空自动拆分）', identity:'主体 / 外形·画风描述（首尾帧共用；中英文均可，写清发型服装、画风、场景或风格关键词）'};
+const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）', start_pose:'首帧/起势姿态描述（留空自动拆分）', end_pose:'尾帧/收势姿态描述（留空自动拆分）', denoise_start:'首帧重绘幅度 denoise_start（越高改动越大）', denoise_end:'尾帧重绘幅度 denoise_end（以首帧为底图）', identity:'主体 / 外形·画风描述（首尾帧共用；中英文均可，写清发型服装、画风、场景或风格关键词）'};
 const CV_INT_KEYS = ['seed','steps','width','height','length'];
 const CV_FLOAT_KEYS = ['cfg','denoise','lora','ip_weight'];
 
@@ -5104,14 +5115,36 @@ function cvVideoUrlFor(val){
   const parts = raw.split('/'); const fn = parts.pop() || raw; const sub = parts.join('/');
   return '/api/view?' + new URLSearchParams({filename: fn, subfolder: sub, type: s.endsWith(' [output]') ? 'output' : 'input'}).toString();
 }
-/* 首尾帧双图生成：一句话 → 首帧+尾帧，主体一致；支持只重生成其中一张 */
+/* 首尾帧双图生成（一句话出首尾帧 flf_pair / 图生首尾帧 img_flf_pair*）：输出首帧+尾帧两个 slot；支持只重生成其中一张 */
 async function cvFlfPairCall(id, mode){
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
   if(!n) throw new Error('节点不存在');
-  const f = n.fields || {}, title = n.title || '首尾帧双图生成';
-  const body = Object.assign({}, f, {mode, overrides: n.overrides || {}, disabled: n.disabled || [], extra: n.extra || []});
+  const rec = R(n.recipe_id) || {};
+  const pcfg = CV_PAIR_RECIPES[n.recipe_id] || CV_PAIR_RECIPES.flf_pair;
+  const f = Object.assign({}, n.fields || {}), title = n.title || rec.name || '首尾帧双图生成';
+  // 连线进来的入参口（img_flf_pair 的「输入图片」等）取上游输出；上游是素材节点时直接用其素材值
+  for(const port of cvInputPortsOf(rec)){
+    const inc = cvIncomingEdge(id, port.key);
+    if(!inc) continue;
+    let outs = cvRunResults[inc.from];
+    if((!outs || !outs.length) && inc.from){
+      const un = (cvCur.nodes || []).find(x => x.id === inc.from);
+      if(un && cvIsAssetNode(un) && un.fields && String(un.fields.value || '')){
+        const v = String(un.fields.value), ukind = un.fields.kind === 'video' ? 'video' : 'image';
+        outs = [{kind: ukind, name: cvImgShortName(v).split('/').pop(), url: ukind === 'video' ? cvVideoUrlFor(v) : cvImgUrlFor(v)}];
+      }
+    }
+    if(!outs || !outs.length) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」上游节点还没有运行结果：请先运行上游节点或点「▶ 运行画布」');
+    const fromField = String(inc.from_field || '');
+    const media = (fromField && outs.find(o => mediaKindOf(o) === port.kind && String(o.slot || '') === fromField)) || outs.find(o => mediaKindOf(o) === port.kind);
+    if(!media) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」需要输入' + cvKindLabel(port.kind) + '，但上游输出里没有' + cvKindLabel(port.kind));
+    f[port.key] = cvOutToRef(media);
+  }
+  const body = Object.assign({}, f, {mode, recipe: n.recipe_id, overrides: n.overrides || {}, disabled: n.disabled || [], extra: n.extra || []});
   if(!String(body.prompt || '').trim())
     throw new Error('「' + title + '」还没有填一句话描述，点「✎ 参数」填写，例如「一个女生 从凳子上坐起来」');
+  if(pcfg.needsImage && !String(body.image || '').trim())
+    throw new Error('「' + title + '」还没有原型图片：把图片素材节点连到「输入图片」口，或点「✎ 参数」选择/上传一张图');
   const prev = cvRunResults[id] || [];
   const sOut = prev.find(o => o.slot === 'start');
   const eOut = prev.find(o => o.slot === 'end');
@@ -5121,7 +5154,7 @@ async function cvFlfPairCall(id, mode){
   cvSetNodeSt(id, 'running', '正在' + modeName + '…');
   let r;
   try{
-    r = await (await fetch('/api/flf_pair', {method:'POST', headers:{'Content-Type':'application/json'},
+    r = await (await fetch(pcfg.api, {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify(body)})).json();
   }catch(e){ throw new Error('调用双图生成失败：' + (e && e.message || e)); }
   if(!r || !r.ok) throw new Error(String((r && r.error) || '首尾帧双图生成失败').slice(0, 600));
@@ -5141,7 +5174,7 @@ async function cvFlfPairCall(id, mode){
   cvRenderStage(); cvMarkDirty();
   try{
     addHistory({time: new Date().toLocaleString(), cat: 'canvas', group: '工作流画布',
-      title: (cvCur.name || '画布') + ' · ' + title + '（' + modeName + '）', recipe: CV_PAIR_RECIPE,
+      title: (cvCur.name || '画布') + ' · ' + title + '（' + modeName + '）', recipe: n.recipe_id || CV_PAIR_RECIPE,
       fields: body, outputs: merged, prompt_id: ''});
   }catch(e){}
   return merged;
@@ -5189,7 +5222,7 @@ async function cvRunOne(id){
   }
   const rec = R(n.recipe_id); if(!rec) throw new Error('节点对应的工作流/配方已不存在：' + n.recipe_id);
   const title = n.title || rec.name || n.recipe_id;
-  if(rec.id === CV_PAIR_RECIPE){
+  if(CV_PAIR_RECIPES[rec.id]){
     return await cvFlfPairCall(id, 'both');
   }
   const mm = cvMissingModels(n.recipe_id, n);
