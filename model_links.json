@@ -113,6 +113,56 @@
       "url": "https://huggingface.co/Comfy-Org/frame_interpolation/resolve/main/frame_interpolation/rife_v4.26.safetensors",
       "source": "manual",
       "at": "2026-12-26 14:10:00"
+    },
+    "controlnet/control_v11p_sd15_openpose_fp16.safetensors": {
+      "url": "https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_openpose_fp16.safetensors",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "controlnet/control_v11f1p_sd15_depth_fp16.safetensors": {
+      "url": "https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11f1p_sd15_depth_fp16.safetensors",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "controlnet/control_v11p_sd15_canny_fp16.safetensors": {
+      "url": "https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_canny_fp16.safetensors",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "controlnet/control_v11p_sd15_lineart_fp16.safetensors": {
+      "url": "https://huggingface.co/comfyanonymous/ControlNet-v1-1_fp16_safetensors/resolve/main/control_v11p_sd15_lineart_fp16.safetensors",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "controlnet/control_v11p_sd15_openpose.pth": {
+      "url": "https://huggingface.co/lllyasviel/ControlNet-v1-1/resolve/main/control_v11p_sd15_openpose.pth",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "controlnet/control_v11f1p_sd15_depth.pth": {
+      "url": "https://huggingface.co/lllyasviel/ControlNet-v1-1/resolve/main/control_v11f1p_sd15_depth.pth",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "unet/Wan2.2-T2V-A14B-HighNoise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-T2V-A14B-HighNoise-Q3_K_M.gguf",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "unet/Wan2.2-T2V-A14B-LowNoise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-T2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-T2V-A14B-LowNoise-Q3_K_M.gguf",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "unet/Wan2.2-VACE-Fun-A14B-high-noise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main/HighNoise/Wan2.2-VACE-Fun-A14B-high-noise-Q3_K_M.gguf",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
+    },
+    "unet/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main/LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf",
+      "source": "recorded",
+      "at": "2026-12-28 09:05:44"
     }
   }
 }

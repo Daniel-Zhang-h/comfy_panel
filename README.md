@@ -140,6 +140,18 @@ comfy_panel/
 
 下载器 `dl_open()` 默认**绕过环境变量 HTTP_PROXY/HTTPS_PROXY 直连**，避免失效代理导致 `<urlopen error Tunnel connection failed: 502 Bad Gateway>`；直连失败才回退走代理，证书异常自动不校验重试；`dl_open_for_download()` 在 `hf-mirror.com` 与 `huggingface.co` 之间自动切换镜像并把实际可用的 URL 回写到任务记录。
 
+### 文生视频 / 视频生成视频 / 控图扩展（直链下载）
+
+| 分组 | 模型（点「⬇ 下载」自动命中直链） | 来源 / 体积 |
+| --- | --- | --- |
+| 文生视频 · Wan2.2-5B（免首帧图） | 主模型 `unet/图生视频主模型-Wan2.2-5B-Q4.gguf`（已装，与图生视频共用）；可选 `Wan2.2-T2V-A14B-HighNoise/LowNoise-Q3_K_M.gguf` | `QuantStack/Wan2.2-TI2V-5B-GGUF`（Q4_K_M ≈3.4GB）；`QuantStack/Wan2.2-T2V-A14B-GGUF`（HighNoise + LowNoise 成对，各 ≈7.2GB） |
+| 视频生成视频 · Wan2.2-VACE（待补模型） | `Wan2.2-VACE-Fun-A14B-high-noise/low-noise-Q3_K_M.gguf` + `VAE-Wan2.1视频.safetensors` | `QuantStack/Wan2.2-VACE-Fun-A14B-GGUF`（双专家成对，各 ≈8.6GB） |
+| 控图扩展 · ControlNet SD1.5（姿态 + 深度） | `control_v11p_sd15_openpose_fp16.safetensors`、`control_v11f1p_sd15_depth_fp16.safetensors`；下载页同组另含 canny / lineart | `comfyanonymous/ControlNet-v1-1_fp16_safetensors`（各 ≈722MB，SD1.5 底模用） |
+
+- **文生视频**：Wan2.2 的 5B 模型（TI2V-5B）本身是「文生视频 + 图生视频」二合一，`Wan22ImageToVideoLatent` 不接 `start_image` 就是纯文生视频，所以不需要再下单独的 5B T2V 模型（原来的 `wan2.2_t2v_5B_Q4_K_M.gguf` 是不存在的文件名，已移除）。配方「Wan2.2-5B 文生视频 · 文字直接出片」对应 `wf_templates/文生视频-Wan2.2-5B-GGUF低显存.json`。T2V-A14B 是进阶可选：专用 14B 双专家，体量大、4GB 显存很慢，需 HighNoise + LowNoise 成对 + Wan2.1 VAE。
+- **控图扩展**：ControlNet v1.1 SD1.5 fp16 是 ComfyUI 官方整理版（比原版 .pth 小一半）；原版 `lllyasviel/ControlNet-v1-1` 的 .pth 直链也登记在 `DL_KNOWN_LINKS`（`control_v11p_sd15_openpose.pth` / `control_v11f1p_sd15_depth.pth`）。本机 ComfyUI 已装 `ControlNetLoader` / `ControlNetApplyAdvanced` / `OpenposePreprocessor` / `DepthAnythingV2Preprocessor`，下载后即可搭 ControlNet 工作流。
+- **视频生成视频**：`Wan2.2-VACE-Fun-A14B` 同样是 14B MoE 双专家（HighNoise + LowNoise 成对，Q3_K_M 各 ≈8.6GB，合计 ≈17.3GB），配 UMT5 编码器 + Wan2.1 VAE；4GB 显存很慢、8GB 显存可跑但偏慢。
+
 ### 常见问题速查
 
 | 现象 | 原因 / 处理 |
