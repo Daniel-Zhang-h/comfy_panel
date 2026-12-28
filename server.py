@@ -2410,7 +2410,7 @@ def missing_components_for_nodes(node_types, oi=None):
         url = repo or ("https://github.com/search?q=" + urllib.parse.quote(t + " comfyui") + "&type=repositories")
         dl = _github_zip_url(repo) if repo else ""
         out.append({"type": t, "pack": pack, "repo": repo, "url": url, "download": dl or url,
-                    "hint": "点「⬇ 下载安装」会跳到模型下载页：由服务器下载组件 ZIP 并自动解压到 ComfyUI/custom_nodes，重启 ComfyUI 后生效（也可在 ComfyUI-Manager 搜索安装）"})
+                    "hint": "点「⬇ 下载安装」会在「模型下载 → 下载任务」里新增一条：由服务器下载组件并解压到 ComfyUI/custom_nodes，重启 ComfyUI 后生效（也可在 ComfyUI-Manager 搜索安装）"})
     return out
 
 def recipe_node_types(recipe):
