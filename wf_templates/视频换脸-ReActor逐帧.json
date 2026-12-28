@@ -1,0 +1,544 @@
+{
+ "id": "wf-face",
+ "revision": 0,
+ "last_node_id": 6,
+ "last_link_id": 6,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadVideo",
+   "pos": [
+    40,
+    40
+   ],
+   "size": [
+    320,
+    120
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": [
+      1
+     ],
+     "slot_index": 0,
+     "links": [
+      [
+       "VIDEO",
+       [
+        1
+       ]
+      ]
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadVideo"
+   },
+   "title": "输入视频",
+   "widgets_values": [
+    ""
+   ]
+  },
+  {
+   "id": 2,
+   "type": "GetVideoComponents",
+   "pos": [
+    40,
+    200
+   ],
+   "size": [
+    260,
+    120
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 1
+    }
+   ],
+   "outputs": [
+    {
+     "name": "images",
+     "type": [
+      2
+     ],
+     "slot_index": 0,
+     "links": [
+      [
+       "images",
+       [
+        2
+       ]
+      ],
+      [
+       "audio",
+       [
+        4
+       ]
+      ],
+      [
+       "fps",
+       []
+      ],
+      [
+       "bit_depth",
+       []
+      ],
+      [
+       "color_space",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "audio",
+     "type": [
+      4
+     ],
+     "slot_index": 1,
+     "links": [
+      [
+       "images",
+       [
+        2
+       ]
+      ],
+      [
+       "audio",
+       [
+        4
+       ]
+      ],
+      [
+       "fps",
+       []
+      ],
+      [
+       "bit_depth",
+       []
+      ],
+      [
+       "color_space",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "fps",
+     "type": [],
+     "slot_index": 2,
+     "links": [
+      [
+       "images",
+       [
+        2
+       ]
+      ],
+      [
+       "audio",
+       [
+        4
+       ]
+      ],
+      [
+       "fps",
+       []
+      ],
+      [
+       "bit_depth",
+       []
+      ],
+      [
+       "color_space",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "bit_depth",
+     "type": [],
+     "slot_index": 3,
+     "links": [
+      [
+       "images",
+       [
+        2
+       ]
+      ],
+      [
+       "audio",
+       [
+        4
+       ]
+      ],
+      [
+       "fps",
+       []
+      ],
+      [
+       "bit_depth",
+       []
+      ],
+      [
+       "color_space",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "color_space",
+     "type": [],
+     "slot_index": 4,
+     "links": [
+      [
+       "images",
+       [
+        2
+       ]
+      ],
+      [
+       "audio",
+       [
+        4
+       ]
+      ],
+      [
+       "fps",
+       []
+      ],
+      [
+       "bit_depth",
+       []
+      ],
+      [
+       "color_space",
+       []
+      ]
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "GetVideoComponents"
+   },
+   "title": "拆成逐帧图像 + 原音频 + fps",
+   "widgets_values": []
+  },
+  {
+   "id": 3,
+   "type": "LoadImage",
+   "pos": [
+    40,
+    380
+   ],
+   "size": [
+    320,
+    320
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": [
+      3
+     ],
+     "slot_index": 0,
+     "links": [
+      [
+       "IMAGE",
+       [
+        3
+       ]
+      ],
+      [
+       "MASK",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "MASK",
+     "type": [],
+     "slot_index": 1,
+     "links": [
+      [
+       "IMAGE",
+       [
+        3
+       ]
+      ],
+      [
+       "MASK",
+       []
+      ]
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "title": "人脸参考图（这张脸换到视频里）",
+   "widgets_values": [
+    "",
+    "image"
+   ]
+  },
+  {
+   "id": 4,
+   "type": "ReActorFaceSwap",
+   "pos": [
+    420,
+    160
+   ],
+   "size": [
+    340,
+    300
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "input_image",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "name": "source_image",
+     "type": "IMAGE",
+     "link": 3
+    }
+   ],
+   "outputs": [
+    {
+     "name": "SWAPPED_IMAGE",
+     "type": [
+      5
+     ],
+     "slot_index": 0,
+     "links": [
+      [
+       "SWAPPED_IMAGE",
+       [
+        5
+       ]
+      ],
+      [
+       "FACE_MODEL",
+       []
+      ],
+      [
+       "ORIGINAL_IMAGE",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "FACE_MODEL",
+     "type": [],
+     "slot_index": 1,
+     "links": [
+      [
+       "SWAPPED_IMAGE",
+       [
+        5
+       ]
+      ],
+      [
+       "FACE_MODEL",
+       []
+      ],
+      [
+       "ORIGINAL_IMAGE",
+       []
+      ]
+     ]
+    },
+    {
+     "name": "ORIGINAL_IMAGE",
+     "type": [],
+     "slot_index": 2,
+     "links": [
+      [
+       "SWAPPED_IMAGE",
+       [
+        5
+       ]
+      ],
+      [
+       "FACE_MODEL",
+       []
+      ],
+      [
+       "ORIGINAL_IMAGE",
+       []
+      ]
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "ReActorFaceSwap"
+   },
+   "title": "ReActor 逐帧换脸（需要安装 comfyui-reactor 节点）",
+   "widgets_values": [
+    true,
+    "inswapper_128.onnx",
+    "retinaface_resnet50",
+    "none",
+    1.0,
+    0.5,
+    "no",
+    "no",
+    "0",
+    "0",
+    1
+   ]
+  },
+  {
+   "id": 5,
+   "type": "CreateVideo",
+   "pos": [
+    820,
+    40
+   ],
+   "size": [
+    280,
+    80
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "name": "VIDEO",
+     "type": [
+      6
+     ],
+     "slot_index": 0,
+     "links": [
+      [
+       "VIDEO",
+       [
+        6
+       ]
+      ]
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "CreateVideo"
+   },
+   "widgets_values": [
+    16
+   ]
+  },
+  {
+   "id": 6,
+   "type": "SaveVideo",
+   "pos": [
+    820,
+    180
+   ],
+   "size": [
+    340,
+    80
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "video",
+     "type": "VIDEO",
+     "link": 6
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "SaveVideo"
+   },
+   "widgets_values": [
+    "视频换脸/换脸视频",
+    "auto",
+    "auto"
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "VIDEO"
+  ],
+  [
+   2,
+   2,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   3,
+   0,
+   4,
+   1,
+   "IMAGE"
+  ],
+  [
+   4,
+   2,
+   1,
+   5,
+   1,
+   "AUDIO"
+  ],
+  [
+   5,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   5,
+   0,
+   6,
+   0,
+   "VIDEO"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

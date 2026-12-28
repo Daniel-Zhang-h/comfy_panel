@@ -80,6 +80,14 @@ WIDGET_MAP = {
                                  "inpaint_model", "noise_mask_feather", "tiled_encode", "tiled_decode"],
     "ComfySwitchNode":          ["switch"],
     "CLIPVisionEncode":         ["crop"],
+    # 人脸参考 / 视频换脸（ReActor）节点
+    "LoadVideo":                ["file"],
+    "GetVideoComponents":       [],
+    "ImageBatch":               [],
+    "ReActorFaceSwap":          ["enabled", "swap_model", "facedetection", "face_restore_model",
+                                 "face_restore_visibility", "codeformer_weight", "detect_gender_input",
+                                 "detect_gender_source", "input_faces_index", "source_faces_index",
+                                 "console_log_level"],
     # 放大 / 超分
     "UpscaleModelLoader":       ["model_name"],
     "ImageUpscaleWithModel":    [],
@@ -632,6 +640,113 @@ for _g in GROUPS:
         _g["categories"] = [_g["category"]]
     if "i2i" not in _g["categories"]:
         _g["categories"].append("i2i")
+
+# ---------------------------------------------------------------------------
+# 人脸参考出图 / 真人转动漫 / 视频换脸（ReActor）模型组与配方
+# ---------------------------------------------------------------------------
+_FACE_REF_FIELDS = {
+    "prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+    "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"], "cfg": ["KSampler#0", "cfg"],
+    "width": ["EmptyLatentImage#0", "width"], "height": ["EmptyLatentImage#0", "height"],
+    "ip_weight": ["IPAdapterAdvanced#0", "weight"], "ref_image": ["LoadImage#0", "image"],
+}
+GROUPS.extend([
+    {
+        "id": "grp_face_anime", "category": "t2i", "name": "脸部参考 · 夜明动漫（定脸出图）",
+        "tag": "IPAdapter Plus Face · SDXL", "accent": "purple",
+        "desc": "输入一张人脸参考图，之后出的图都参考这张脸的长相（IPAdapter Plus Face 人脸参考，SDXL 版 ip-adapter-plus-face_sdxl_vit-h + CLIP-ViT-H）。默认夜明 Yoake 动漫底模；想写实可把主干覆盖成写实模型（需对应的 SD1.5 版 face 模型，建议直接用「脸部参考 · 真人写实」组）。改提示词可换服装/场景/动作，脸部参考权重 ip_weight 默认 0.9（越高越像参考脸，1.0~1.1 更紧但容易僵硬）。",
+        "models": [
+            ("checkpoints", "夜明Yoake-Illustrious_V4.safetensors", "主干（夜明 SDXL 动漫）", "已装"),
+            ("ipadapter", "ip-adapter-plus-face_sdxl_vit-h.safetensors", "人脸参考 IPAdapter（SDXL）", "未装时点「⬇ 下载」直下 h94/IP-Adapter sdxl_models（约 808MB）"),
+            ("clip_vision", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors", "IPAdapter 视觉编码器", "已装"),
+        ],
+        "optional": [], "recipes": ["face_ref_anime"], "categories": ["t2i"],
+    },
+    {
+        "id": "grp_face_real", "category": "t2i", "name": "脸部参考 · 真人写实（定脸出图）",
+        "tag": "IPAdapter Plus Face · SD1.5", "accent": "coral",
+        "desc": "输入一张人脸参考图，用麦橘写实 v2（SD1.5）生成同一张脸的写实人像（IPAdapter Plus Face，ip-adapter-plus-face_sd15 + CLIP-ViT-H）。512×768 约 10 秒一张。ip_weight 默认 0.9，越高越像参考脸。",
+        "models": [
+            ("checkpoints", "麦橘写实v2-威力加强典藏版-SD1.5.safetensors", "主干（麦橘写实 SD1.5）", "已装"),
+            ("ipadapter", "ip-adapter-plus-face_sd15.safetensors", "人脸参考 IPAdapter（SD1.5）", "未装时点「⬇ 下载」直下 h94/IP-Adapter models（约 94MB）"),
+            ("clip_vision", "CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors", "IPAdapter 视觉编码器", "已装"),
+        ],
+        "optional": [], "recipes": ["face_ref_real"], "categories": ["t2i"],
+    },
+    {
+        "id": "grp_real2anime", "category": "i2i", "name": "真人转动漫 · 夜明 SDXL",
+        "tag": "img2img 保留五官/服装/姿势", "accent": "purple",
+        "desc": "输入真人照片，用夜明 Yoake（SDXL Illustrious）图生图转成动漫角色：denoise 0.55 左右保留原照片的发型、服装、姿势与脸型，只把画风换成二次元。denoise 越大越动漫化（0.5 偏保守，0.65 改动更大，0.8 以上会基本重画）。",
+        "models": [
+            ("checkpoints", "夜明Yoake-Illustrious_V4.safetensors", "主干（夜明 SDXL 动漫）", "已装"),
+        ],
+        "optional": [], "recipes": ["real2anime_sdxl"], "categories": ["i2i"],
+    },
+    {
+        "id": "grp_video_faceswap", "category": "v2v", "name": "视频换脸 · ReActor 逐帧（人脸图 + 视频）",
+        "tag": "需安装 comfyui-reactor 节点", "accent": "teal",
+        "desc": "输入一段视频 + 一张人脸图，逐帧把视频里的脸换成这张脸，保留原视频声音（LoadVideo → GetVideoComponents → ReActorFaceSwap 逐帧换脸 → CreateVideo 带原音频 → SaveVideo）。需要远端 ComfyUI 安装 comfyui-reactor 自定义节点（首次运行会自动下载 inswapper 模型），未安装时节点会提示缺少组件 ReActorFaceSwap。",
+        "models": [], "optional": [], "recipes": ["video_faceswap"], "categories": ["v2v"],
+    },
+])
+RECIPES.extend([
+    {
+        "id": "face_ref_anime", "group": "grp_face_anime", "category": "t2i",
+        "name": "脸部参考出图 · 夜明动漫（一张脸参考）",
+        "workflow": "人脸参考出图-夜明.json",
+        "speed": "约 30 秒 / 张", "note": "输入一张人脸参考图 + 提示词，用夜明 SDXL 生成参考脸长相的动漫人物。脸部由 IPAdapter Plus Face 注入（不是换脸，是生成时就参考这张脸），ip_weight 默认 0.85（0.9~1.0 更像但偶发构图扭曲）；改提示词可换衣服/场景。若抽到畸形可换种子重跑。",
+        "defaults": {
+            "ref_image": "",
+            "prompt": "masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, 1girl, solo, upper body, portrait, looking at viewer, gentle smile, soft lighting, pink background",
+            "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, multiple girls",
+            "seed": 123456789, "steps": 28, "cfg": 6, "width": 1024, "height": 1024, "ip_weight": 0.85,
+        },
+        "fields": dict(_FACE_REF_FIELDS),
+        "size_presets": [[1024, 1024, "1:1 方图"], [832, 1216, "2:3 竖图"], [1216, 832, "3:2 横图"]],
+    },
+    {
+        "id": "face_ref_real", "group": "grp_face_real", "category": "t2i",
+        "name": "脸部参考出图 · 真人写实（一张脸参考）",
+        "workflow": "人脸参考出图-真人.json",
+        "speed": "约 10 秒 / 张", "note": "输入一张人脸参考图 + 提示词，用麦橘写实 v2（SD1.5）生成参考脸长相的写实人像。IPAdapter Plus Face 权重 ip_weight 默认 0.9（1.0 更像参考脸）。512×768 最快，发丝/皮肤细节可加提示词。",
+        "defaults": {
+            "ref_image": "",
+            "prompt": "masterpiece, best quality, photorealistic, raw photo, 1girl, solo, portrait, looking at viewer, gentle smile, soft natural lighting, detailed skin texture, 85mm lens",
+            "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, multiple girls, deformed face",
+            "seed": 123456789, "steps": 25, "cfg": 6.5, "width": 512, "height": 768, "ip_weight": 0.9,
+        },
+        "fields": dict(_FACE_REF_FIELDS),
+        "size_presets": [[512, 768, "2:3 竖图 · 推荐"], [768, 512, "3:2 横图"], [512, 512, "1:1 方图"]],
+    },
+    {
+        "id": "real2anime_sdxl", "group": "grp_real2anime", "category": "i2i",
+        "name": "真人转动漫 · 夜明 SDXL（保留五官/服装/姿势）",
+        "workflow": "真人转动漫-夜明SDXL.json",
+        "speed": "约 30 秒 / 张", "note": "输入真人照片，夜明 SDXL 图生图转动漫：denoise 0.72 默认 + 强二次元标签（anime style / 2d anime illustration / cel shading / clean lineart），横幅/竖幅都会出赛璐璐线稿风动漫。想更贴近原照片质感可把 denoise 降到 0.55~0.6（偏半写实），想更自由发挥调到 0.8。提示词里可写要保留的特征（发色、衣服、表情）。",
+        "defaults": {
+            "image": "",
+            "prompt": "masterpiece, best quality, newest, absurdres, very aesthetic, anime style, 2d anime illustration, cel shading, clean lineart, detailed anime eyes, 1girl, solo, looking at viewer, detailed face, soft shading, clean composition",
+            "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, photorealistic, realistic, 3d render, photo, deformed face",
+            "seed": 123456789, "steps": 28, "cfg": 6, "denoise": 0.72, "width": 832, "height": 1216,
+        },
+        "fields": {
+            "prompt": ["CLIPTextEncode#0", "text"], "negative": ["CLIPTextEncode#1", "text"],
+            "seed": ["KSampler#0", "seed"], "steps": ["KSampler#0", "steps"], "cfg": ["KSampler#0", "cfg"],
+            "denoise": ["KSampler#0", "denoise"], "width": ["ImageScale#0", "width"],
+            "height": ["ImageScale#0", "height"], "image": ["LoadImage#0", "image"],
+        },
+        "size_presets": [[832, 1216, "2:3 竖图"], [1216, 832, "3:2 横图"], [1024, 1024, "1:1 方图"]],
+    },
+    {
+        "id": "video_faceswap", "group": "grp_video_faceswap", "category": "v2v",
+        "name": "视频换脸 · ReActor 逐帧（人脸图 + 视频）",
+        "workflow": "视频换脸-ReActor逐帧.json",
+        "speed": "按视频长度 · 逐帧换脸", "note": "输入视频 + 人脸参考图，ReActor 逐帧把视频里的脸换成参考脸并保留原音频。需要远端 ComfyUI 安装 comfyui-reactor 节点（ComfyUI Manager 搜 ReActor 安装后重启）；首次运行会自动下载换脸模型。",
+        "defaults": {"video": "", "image": ""},
+        "fields": {"video": ["LoadVideo#0", "file"], "image": ["LoadImage#0", "image"]},
+        "size_presets": [],
+    },
+])
 
 # ---------------------------------------------------------------------------
 # 真实出图效果样例（不是文字规格卡）：(来源, 相对路径, 说明, 是否该配方精确产出)
