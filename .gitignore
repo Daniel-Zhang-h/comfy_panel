@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 *.pyo
+
+# 用户项目数据（长视频项目分镜/角色）与运行日志
+projects/
+*.log

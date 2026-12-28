@@ -16,11 +16,14 @@
 body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.topbar{height:56px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:16px;position:sticky;top:0;z-index:20}
+.topbar{height:56px;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;gap:12px;position:sticky;top:0;z-index:20;white-space:nowrap}
+.topbar .ghost{flex:none}
+.logo{flex:none;white-space:nowrap}
 .logo{font-size:16px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:9px}
 .logo i{width:9px;height:9px;border-radius:3px;background:var(--pri);display:inline-block}
 .tabs{display:flex;gap:4px;margin-left:18px}
-.tabs button{border:0;background:none;padding:7px 14px;border-radius:7px;color:var(--tx2);font-weight:500}
+.tabs button{border:0;background:none;padding:7px 11px;border-radius:7px;color:var(--tx2);font-weight:500;white-space:nowrap}
+.tabs{flex:none}
 .tabs button.on{background:var(--pri-bg);color:var(--pri)}
 .spacer{flex:1}
 .status{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx2);background:var(--soft);padding:6px 12px;border-radius:20px}
@@ -634,6 +637,64 @@ input[type=file]{display:none}
 .cv-log .l-warn{color:#ffd27a}
 .cv-log .l-sys{color:#8fb3ff}
 @media (max-width:1000px){.cv-layout{flex-direction:column}.cv-side{width:100%;position:static}}
+
+/* ---------- 长视频项目 ---------- */
+.st-grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:1100px){.st-grid{grid-template-columns:1fr}}
+.st-left textarea{min-height:230px;font-size:12.5px}
+.st-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.st-tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 13px;font-size:12.5px;color:var(--tx2);font-weight:500}
+.st-tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.st-tabs button .cnt{opacity:.75;margin-left:5px;font-size:11px}
+.pill.idle{background:var(--soft);color:var(--tx2)}
+.st-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.st-toolbar .sp{flex:1}
+.st-toolbar .tip{font-size:11.5px;color:var(--tx3)}
+.st-scroll{overflow-x:auto}
+.st-sh{min-width:930px}
+.st-sh-row{display:grid;grid-template-columns:32px 92px 84px 96px minmax(190px,1.5fr) minmax(120px,1fr) 42px 82px 86px;gap:8px;align-items:center;padding:8px 8px;border-bottom:1px solid var(--line);font-size:12px}
+.st-sh-row.head{font-size:11px;color:var(--tx3);font-weight:600;background:var(--soft);border-radius:7px;border-bottom:0;padding:6px 8px}
+.st-sh-row:not(.head){cursor:pointer}
+.st-sh-row:not(.head):hover{background:#fafbff}
+.st-sh-no{font-weight:700;color:var(--pri);font-variant-numeric:tabular-nums}
+.st-sh-act{font-weight:600;line-height:1.4;word-break:break-all}
+.st-sh-desc{font-size:11px;color:var(--tx3);line-height:1.4;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.st-sh-dl{font-size:11.5px;line-height:1.45;color:var(--tx2)}
+.st-sh-dl b{color:var(--pri);font-weight:600}
+.st-sh-dl .none{color:var(--tx3)}
+.st-sh-ops{display:flex;gap:3px;justify-content:flex-end}
+.st-sh-ops button{flex:none}
+.st-mini{border:1px solid var(--line);background:var(--card);border-radius:6px;font-size:11px;padding:3px 6px;line-height:1.2;color:var(--tx2)}
+.st-mini:hover{border-color:var(--pri);color:var(--pri)}
+.st-mini.del:hover{border-color:var(--err);color:var(--err)}
+.st-chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.st-char{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fbfcfe;display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-char-hd{display:flex;align-items:center;gap:6px}
+.st-char-hd b{font-size:14px}
+.st-3v{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.st-3v-box{border:1px dashed var(--line);border-radius:7px;background:var(--card);aspect-ratio:2/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--tx3);overflow:hidden;position:relative}
+.st-3v-box.gen{border-style:solid;background:var(--pri-bg);color:var(--pri)}
+.st-3v-box img{width:100%;height:100%;object-fit:cover;display:block}
+.st-char-sheet{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.st-char-sheet img{width:100%;display:block}
+.st-char-desc{font-size:12px;color:var(--tx2);line-height:1.5;min-height:20px;word-break:break-all}
+.st-char-en{font-size:11px;color:var(--tx3);line-height:1.45;word-break:break-all}
+.st-char-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.st-soon{border:1px dashed #b9c6e6;background:#f7f9ff;color:#5b6f9e;border-radius:7px;font-size:11.5px;padding:5px 10px}
+.st-soon:hover{border-color:var(--pri);color:var(--pri)}
+.st-pipe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.st-pipe{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fbfcfe;display:flex;flex-direction:column;gap:8px;min-width:0}
+.st-pipe-hd{display:flex;align-items:center;gap:6px;font-size:12px}
+.st-frames{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:6px}
+.st-frame{border:1px dashed var(--line);border-radius:7px;background:var(--card);aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--tx3);gap:2px;overflow:hidden;position:relative}
+.st-frame img,.st-frame video{width:100%;height:100%;object-fit:cover;display:block}
+.st-frame .cap,.st-3v-box .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(15,20,32,.55);color:#fff;font-size:10px;text-align:center;padding:1px 0}
+.st-pipe-desc{font-size:12px;color:var(--tx2);line-height:1.5}
+.st-pipe-acts{display:flex;gap:6px;flex-wrap:wrap}
+.st-empty{border:1px dashed var(--line);border-radius:9px;padding:26px 16px;text-align:center;color:var(--tx3);font-size:12px;line-height:1.8}
+.st-dlg-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.stf-chars{display:flex;gap:6px;flex-wrap:wrap}
+.stf-chars label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:20px;padding:4px 10px;font-size:12px;background:var(--card);cursor:pointer}
 </style>
 </head>
 <body>
@@ -645,6 +706,7 @@ input[type=file]{display:none}
     <button id="tab-my" onclick="setView('my')">我的工作流</button>
     <button id="tab-canvas" onclick="setView('canvas')">工作流画布</button>
     <button id="tab-asset" onclick="setView('asset')">资产展示</button>
+    <button id="tab-story" onclick="setView('story')">长视频项目</button>
     <button id="tab-dl" onclick="setView('dl')">⤓ 模型下载</button>
   </div>
   <div class="spacer"></div>
@@ -669,6 +731,7 @@ input[type=file]{display:none}
     <div class="nav">
       <button id="navMyBtn" onclick="setView('my')"><span class="ico">⧉</span>我的工作流</button>
       <button id="navCanvasBtn" onclick="setView('canvas')"><span class="ico">⇆</span>工作流画布</button>
+      <button id="navStoryBtn" onclick="setView('story')"><span class="ico">▤</span>长视频项目</button>
       <button data-tab="samples" onclick="setView('asset','samples')"><span class="ico">▣</span>效果样例库</button>
       <button data-tab="prompts" onclick="setView('asset','prompts')"><span class="ico">✎</span>提示词库</button>
       <button data-tab="models" onclick="setView('asset','models')"><span class="ico">▦</span>模型清单</button>
@@ -818,6 +881,67 @@ input[type=file]{display:none}
           <div class="card" id="cvResultCard" style="display:none">
             <h3>画布运行结果 <small id="cvResultMeta"></small></h3>
             <div id="cvResult"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-story" style="display:none">
+      <div class="hd"><h2>长视频项目</h2><p>小说 / 剧本 → 分镜表 → 角色三视图 → 首尾帧 → 5 秒视频 → 成片。先把「剧本 → 分镜 → 角色」整理好；连上 ComfyUI 后再逐镜生成。</p></div>
+
+      <div class="card st-bar">
+        <div class="row" style="align-items:flex-end">
+          <div class="fld" style="width:236px;flex:none"><label>当前项目</label><select id="stProjSel" onchange="stOpenProject(this.value)"></select></div>
+          <div class="fld grow"><label>项目标题</label><input id="stTitle" type="text" placeholder="给这一集起个名字" oninput="stOnTitle(this.value)"></div>
+          <div class="fld" style="flex:none"><label>画风</label>
+            <select id="stStyle" onchange="stOnMeta()">
+              <option value="anime">夜明动漫（Illustrious SDXL）</option>
+              <option value="real">麦橘写实（SD1.5）</option>
+            </select>
+          </div>
+          <div class="fld" style="flex:none"><label>画幅</label>
+            <select id="stRatio" onchange="stOnMeta()">
+              <option value="9:16">9:16 竖屏</option>
+              <option value="16:9">16:9 横屏</option>
+              <option value="1:1">1:1 方形</option>
+            </select>
+          </div>
+          <button type="button" class="btn pri" style="padding:8px 14px;font-size:12.5px" onclick="stSave(true)">💾 保存</button>
+          <button type="button" class="btn sec" style="padding:8px 12px;font-size:12.5px" onclick="stNewProject()">＋ 新建</button>
+          <button type="button" class="ghost" onclick="stDeleteProject()" title="删除当前项目（只删这一个项目的分镜 / 角色 / 设置，已生成的图片视频不删）">删除</button>
+        </div>
+        <div id="stBarNote" class="combo-tip" style="margin-top:9px"></div>
+      </div>
+
+      <div class="st-grid">
+        <div class="card st-left">
+          <h3>① 剧本 → 分镜 <small>粘贴小说 / 剧本 / 大纲</small></h3>
+          <textarea id="stText" rows="11" placeholder="例：雨夜的天台，林夏独自站在栏杆边，风吹起她黑色长发……&#10;（直接粘贴一段小说或几场戏的剧本，点下面「✨ 拆解分镜」）"></textarea>
+          <div class="row" style="margin-top:10px;gap:10px">
+            <div class="fld" style="width:106px"><label>目标镜头数</label><input id="stCount" type="number" min="1" max="40" value="8"></div>
+            <div class="fld" style="width:100px"><label>每镜时长</label>
+              <select id="stDur"><option value="5">5 秒</option><option value="3">3 秒</option><option value="4">4 秒</option><option value="8">8 秒</option><option value="10">10 秒</option></select>
+            </div>
+          </div>
+          <button type="button" class="btn pri" id="stBreakBtn" style="margin-top:10px;width:100%" onclick="stBreakdown()">✨ 拆解分镜</button>
+          <div id="stBreakInfo" class="combo-tip"></div>
+          <div class="note" style="margin-top:10px">拆解会生成 <b>角色表 + 场景表 + 分镜表</b>（画面描述 / 一句话动作 / 台词 / 时长）。配置了大模型时用大模型细拆；没配时用本地规则粗拆，够你先看结构，也可在右侧逐项修改。</div>
+        </div>
+
+        <div class="st-right">
+          <div class="st-tabs" id="stTabs"></div>
+          <div class="card" id="stPanel" style="margin-bottom:0"><div class="combo-tip">加载中…</div></div>
+        </div>
+      </div>
+
+      <div id="stModal" class="modal" onclick="if(event.target===this) stCloseModal()">
+        <div class="mbox" style="width:min(94vw,620px);max-height:90vh;overflow:auto">
+          <h3 id="stModalTtl"></h3>
+          <div id="stModalBody"></div>
+          <div class="mact">
+            <button type="button" class="btn sec" style="margin-right:auto;color:var(--err)" id="stModalDel" onclick="stModalDelete()">删除</button>
+            <button type="button" class="btn sec" onclick="stCloseModal()">取消</button>
+            <button type="button" class="btn pri" id="stModalOk" onclick="stModalSave()">保存</button>
           </div>
         </div>
       </div>
@@ -1129,6 +1253,9 @@ function syncQuickNav(){
   const cb = document.getElementById('navCanvasBtn');
   const vc = document.getElementById('view-canvas');
   if(cb) cb.classList.toggle('on', !!(vc && vc.style.display !== 'none'));
+  const sb = document.getElementById('navStoryBtn');
+  const vs = document.getElementById('view-story');
+  if(sb) sb.classList.toggle('on', !!(vs && vs.style.display !== 'none'));
 }
 let _modelsRefreshBusy = false, _modelsRefreshAt = 0;
 async function refreshModelsLight(){
@@ -1156,20 +1283,25 @@ function setView(v, tab){
   if(v === 'my' && !vm) v = 'work';
   const vc = document.getElementById('view-canvas');
   if(v === 'canvas' && !vc) v = 'work';
+  const vst = document.getElementById('view-story');
+  if(v === 'story' && !vst) v = 'work';
   if(v !== 'canvas' && cvDirty && cvCur) cvSave(false);   // 离开画布页时先落盘未保存的修改
   document.getElementById('view-work').style.display = v==='work'?'':'none';
   if(vm) vm.style.display = v==='my'?'':'none';
   if(vc) vc.style.display = v==='canvas'?'':'none';
+  if(vst) vst.style.display = v==='story'?'':'none';
   document.getElementById('view-asset').style.display = v==='asset'?'':'none';
   if(vd) vd.style.display = v==='dl'?'':'none';
   document.getElementById('tab-work').classList.toggle('on',v==='work');
   const tm = document.getElementById('tab-my'); if(tm) tm.classList.toggle('on',v==='my');
   const tc = document.getElementById('tab-canvas'); if(tc) tc.classList.toggle('on',v==='canvas');
+  const tst = document.getElementById('tab-story'); if(tst) tst.classList.toggle('on',v==='story');
   document.getElementById('tab-asset').classList.toggle('on',v==='asset');
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
   if(v==='work'){ renderGroupInfo(); refreshModelsLight(); if(typeof checkRecipeDeps === 'function' && recipeId) checkRecipeDeps(); }
   if(v==='my'){ if(mywfStale){ mywfStale = false; mywfLoad(true); } else { mywfLoad(false); } }
   if(v==='canvas'){ if(cvCur){ cvRenderList(); cvRenderAll(); cvAttachSession(); cvRenderRunPanel(); cvRenderDock(); } else { cvLoad(); } }
+  if(v==='story'){ if(typeof stEnter === 'function') stEnter(); }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
@@ -6413,7 +6545,8 @@ function renderDLInstalled(){
 function savePageState(){
   try{
     localStorage.setItem('comfy_panel_page', JSON.stringify({
-      view: (document.getElementById('view-dl') && document.getElementById('view-dl').style.display !== 'none') ? 'dl'
+      view: (document.getElementById('view-story') && document.getElementById('view-story').style.display !== 'none') ? 'story'
+        : (document.getElementById('view-dl') && document.getElementById('view-dl').style.display !== 'none') ? 'dl'
         : (document.getElementById('view-my') && document.getElementById('view-my').style.display !== 'none') ? 'my'
         : (document.getElementById('view-canvas') && document.getElementById('view-canvas').style.display !== 'none') ? 'canvas'
         : (document.getElementById('view-asset').style.display === 'none' ? 'work' : 'asset'),
@@ -6427,7 +6560,7 @@ function restorePageState(){
   let s = {};
   try{ s = JSON.parse(localStorage.getItem('comfy_panel_page')||'{}'); }catch(e){}
   // URL 深链：?view=work|asset|dl（也方便直接打开模型下载页）
-  try{ const q = new URLSearchParams(location.search); const qv = q.get('view'); if(qv === 'work' || qv === 'asset' || qv === 'dl' || qv === 'my' || qv === 'canvas') s.view = qv; }catch(e){}
+  try{ const q = new URLSearchParams(location.search); const qv = q.get('view'); if(qv === 'work' || qv === 'asset' || qv === 'dl' || qv === 'my' || qv === 'canvas' || qv === 'story') s.view = qv; }catch(e){}
   if((D.categories||[]).some(c=>c.id===s.cat)) cat = s.cat;
   if(['samples','prompts','models','combos','history'].includes(s.assetTab)) assetTab = s.assetTab;
   const cobj = D.categories.find(x=>x.id===cat);
@@ -6438,7 +6571,7 @@ function restorePageState(){
   disabledKeys = new Set(Array.isArray(s.disabled) ? s.disabled : []);
   removedKeys = new Set(Array.isArray(s.removed) ? s.removed : []);
   extraNames = Array.isArray(s.extra) ? s.extra : [];
-  setView(s.view==='asset' ? 'asset' : (s.view==='dl' ? 'dl' : (s.view==='my' ? 'my' : (s.view==='canvas' ? 'canvas' : 'work'))), assetTab);
+  setView(s.view==='story' ? 'story' : (s.view==='asset' ? 'asset' : (s.view==='dl' ? 'dl' : (s.view==='my' ? 'my' : (s.view==='canvas' ? 'canvas' : 'work')))), assetTab);
   onGroupChange();
   if(wantRecipe && G(groupId)?.recipes.includes(wantRecipe)){
     const sel = document.getElementById('recipeSel');
@@ -7102,6 +7235,509 @@ function toggleSide(force){
 }
 try{ toggleSide(localStorage.getItem('comfy_panel_sideoff') === '1'); }catch(e){}
 document.addEventListener('click', e=>{ if(!e.target || !e.target.closest || !e.target.closest('#statusDD')) closeUrlDD(); });
+
+/* ===================== 长视频项目（小说/剧本 → 分镜表 → 角色三视图 → 首尾帧 → 视频） ===================== */
+let ST = null, ST_LIST = [], ST_TAB = 'shots', ST_LOADED = false, ST_DIRTY = false, ST_SAVE_TIMER = null, ST_EDIT = null;
+const ST_STATUS = {
+  pending: ['待生成', 'idle'], frames_ready: ['首尾帧就绪', 'info'], video_ready: ['视频就绪', 'warn'],
+  approved: ['已定稿', 'ok'], failed: ['失败', 'miss']
+};
+async function stGet(u){
+  const r = await fetch(u, {cache:'no-store'});
+  const t = await r.text();
+  try{ return JSON.parse(t); }catch(e){ throw new Error('返回不是 JSON：' + t.slice(0, 80)); }
+}
+async function stPost(u, body){
+  const r = await fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})});
+  const t = await r.text();
+  try{ return JSON.parse(t); }catch(e){ throw new Error('返回不是 JSON：' + t.slice(0, 80)); }
+}
+function stComfyOnline(){ return !!(D && D.status && D.status.online); }
+function stGenHint(what){
+  toast(stComfyOnline()
+    ? ('「' + what + '」生成接口下一步接入（先把分镜与角色整理好）')
+    : ('「' + what + '」需要 ComfyUI 连上后再生成，当前先把分镜与角色整理好'));
+}
+function stImgUrl(ref){
+  const v = String(ref || '').trim(); if(!v) return '';
+  if(/^(https?:)?\/\//.test(v) || v.startsWith('/api/')) return v;
+  const clean = v.replace(/\s*\[output\]\s*$/, '');
+  const i = clean.lastIndexOf('/');
+  const sub = i >= 0 ? clean.slice(0, i) : '';
+  const name = i >= 0 ? clean.slice(i + 1) : clean;
+  return '/api/view?filename=' + encodeURIComponent(name) + (sub ? '&subfolder=' + encodeURIComponent(sub) : '') + '&type=output';
+}
+function stVideoUrl(ref){ return stImgUrl(ref); }
+
+/* ---------- 列表 / 打开 / 新建 / 保存 / 删除 ---------- */
+async function stLoadList(){
+  try{ const r = await stGet('/api/projects'); ST_LIST = (r && r.items) || []; }
+  catch(e){ ST_LIST = []; }
+  return ST_LIST;
+}
+function stSelectSyncVal(sel, v){ if(!sel) return; if([...sel.options].some(o => o.value === v)) sel.value = v; }
+function stRenderBar(){
+  if(!ST) return;
+  const sel = document.getElementById('stProjSel');
+  if(sel){
+    const items = (ST_LIST || []).slice();
+    let html = (!ST.id ? '<option value="">（新项目 · 未保存）</option>' : '') +
+      items.map(x => `<option value="${esc(x.id)}">${esc(x.title)} · ${x.n_shots}镜</option>`).join('');
+    if(ST.id && !items.some(x => x.id === ST.id)) html += `<option value="${esc(ST.id)}">${esc(ST.title)}（${(ST.shots || []).length} 镜）</option>`;
+    sel.innerHTML = html;
+    sel.value = ST.id || '';
+  }
+  const ti = document.getElementById('stTitle'); if(ti && document.activeElement !== ti) ti.value = ST.title || '';
+  const sy = document.getElementById('stStyle'); if(sy && document.activeElement !== sy) sy.value = ST.style || 'anime';
+  const rt = document.getElementById('stRatio'); if(rt && document.activeElement !== rt) rt.value = ST.ratio || '9:16';
+  const note = document.getElementById('stBarNote');
+  if(note){
+    const on = stComfyOnline();
+    const shots = ST.shots || [];
+    const secs = shots.reduce((a, s) => a + (Number(s.duration) || 5), 0);
+    note.innerHTML = `共 <b>${shots.length}</b> 镜 · 约 <b>${secs}</b> 秒 · 角色 <b>${(ST.characters || []).length}</b> · 场景 <b>${(ST.scenes || []).length}</b>` +
+      ` · ComfyUI <b style="color:${on ? 'var(--ok)' : 'var(--err)'}">${on ? '已连接' : '未连接'}</b>` +
+      (ST_DIRTY ? ' · <span style="color:var(--warn)">保存中…</span>' : ' · 已保存') +
+      (on ? '' : '（分镜 / 角色可先编辑，三视图、首尾帧、视频生成等连上后接入）');
+  }
+}
+function stOnTitle(v){ if(!ST) return; ST.title = v; stTouch(); }
+function stOnMeta(){
+  if(!ST) return;
+  ST.style = (document.getElementById('stStyle') || {}).value || ST.style;
+  ST.ratio = (document.getElementById('stRatio') || {}).value || ST.ratio;
+  stTouch();
+}
+function stTouch(){
+  ST_DIRTY = true; stRenderBar();
+  clearTimeout(ST_SAVE_TIMER);
+  ST_SAVE_TIMER = setTimeout(() => { if(ST_DIRTY && ST) stSave(false); }, 1200);
+}
+async function stSave(showToast){
+  if(!ST) return null;
+  clearTimeout(ST_SAVE_TIMER);
+  const ti = document.getElementById('stTitle'); if(ti) ST.title = (ti.value || '').trim() || ST.title || '未命名项目';
+  const sy = document.getElementById('stStyle'); if(sy && sy.value) ST.style = sy.value;
+  const rt = document.getElementById('stRatio'); if(rt && rt.value) ST.ratio = rt.value;
+  try{
+    const r = await stPost('/api/project/save', {project: ST});
+    if(!r.ok) throw new Error(r.error || '保存失败');
+    const wasNew = !ST.id;
+    ST = r.project; ST_LOADED = true; ST_DIRTY = false;
+    try{ localStorage.setItem('comfy_panel_story_id', ST.id); }catch(e){}
+    const it = (ST_LIST || []).find(x => x.id === ST.id);
+    if(wasNew || !it){ await stLoadList(); }
+    else{
+      it.title = ST.title; it.updated = ST.updated; it.style = ST.style; it.ratio = ST.ratio;
+      it.n_shots = (ST.shots || []).length; it.n_chars = (ST.characters || []).length;
+      it.n_videos = (ST.shots || []).filter(s => s.video).length;
+      it.n_approved = (ST.shots || []).filter(s => s.status === 'approved').length;
+    }
+    stRenderBar();
+    if(showToast) toast('已保存：' + ST.title);
+    return ST;
+  }catch(e){
+    ST_DIRTY = true; stRenderBar();
+    if(showToast) toast('保存失败：' + e.message);
+    return null;
+  }
+}
+async function stEnter(){
+  if(ST_LOADED && ST){ stRenderBar(); stRenderTabs(); return; }
+  try{ const t = new URLSearchParams(location.search).get('sttab'); if(['shots', 'chars', 'pipe'].indexOf(t) >= 0) ST_TAB = t; }catch(e){}
+  await stLoadList();
+  let saved = ''; try{ saved = localStorage.getItem('comfy_panel_story_id') || ''; }catch(e){}
+  const pick = (ST_LIST || []).find(x => x.id === saved) || (ST_LIST || [])[0];
+  if(pick) await stOpenProject(pick.id, true);
+  else await stNewProject(true);
+}
+async function stOpenProject(id, silent){
+  if(!id) return;
+  if(ST_DIRTY && ST && ST.id && ST.id !== id) await stSave(false);
+  try{
+    const r = await stGet('/api/project?id=' + encodeURIComponent(id));
+    if(!r.ok) throw new Error(r.error || '打开失败');
+    ST = r.project; ST_LOADED = true; ST_DIRTY = false;
+    try{ localStorage.setItem('comfy_panel_story_id', ST.id); }catch(e){}
+    const ta = document.getElementById('stText'); if(ta) ta.value = ST.synopsis || '';
+    const bi = document.getElementById('stBreakInfo'); if(bi) bi.textContent = '';
+    stRenderBar(); stRenderTabs(); stRenderPanel();
+  }catch(e){ if(!silent) toast('打开项目失败：' + e.message); }
+}
+async function stNewProject(silent){
+  if(ST_DIRTY && ST && ST.id) await stSave(false);
+  ST = {id: '', title: '未命名项目', style: 'anime', ratio: '9:16', fps: 16, synopsis: '', characters: [], scenes: [], shots: [], created: '', updated: ''};
+  ST_LOADED = true; ST_DIRTY = false; ST_TAB = 'shots';
+  const ta = document.getElementById('stText'); if(ta) ta.value = '';
+  const bi = document.getElementById('stBreakInfo'); if(bi) bi.textContent = '';
+  stRenderBar(); stRenderTabs(); stRenderPanel();
+  if(!silent) toast('已新建空白项目：左侧粘贴剧本、点「拆解分镜」，或手动添加角色和镜头');
+}
+async function stDeleteProject(){
+  if(!ST) return;
+  if(!ST.id){ await stNewProject(true); toast('当前是未保存的新项目，已清空'); return; }
+  if(!confirm('确定删除项目「' + (ST.title || '') + '」？只删除这一个项目的分镜/角色/设置，已生成的图片视频不受影响。')) return;
+  try{
+    const r = await stPost('/api/project/delete', {id: ST.id});
+    if(!r.ok) throw new Error(r.error || '删除失败');
+    ST = null; ST_LOADED = false; ST_DIRTY = false;
+    try{ localStorage.removeItem('comfy_panel_story_id'); }catch(e){}
+    await stLoadList();
+    if((ST_LIST || []).length) await stOpenProject(ST_LIST[0].id, true); else await stNewProject(true);
+    toast('项目已删除');
+  }catch(e){ toast('删除失败：' + e.message); }
+}
+
+/* ---------- 渲染：标签页 / 面板 ---------- */
+function stRenderTabs(){
+  const box = document.getElementById('stTabs'); if(!box || !ST) return;
+  const n = (ST.shots || []).length, m = (ST.characters || []).length;
+  const tab = (k, label, count) => `<button type="button" class="${ST_TAB === k ? 'on' : ''}" onclick="stSetTab('${k}')">${label}<span class="cnt">${count}</span></button>`;
+  box.innerHTML = tab('shots', '② 分镜表', n) + tab('chars', '③ 角色 · 三视图', m) + tab('pipe', '④ 镜头流水线', n);
+}
+function stSetTab(k){ ST_TAB = k; stRenderTabs(); stRenderPanel(); }
+function stRenderPanel(){
+  const el = document.getElementById('stPanel'); if(!el || !ST) return;
+  if(ST_TAB === 'chars') el.innerHTML = stCharsHtml();
+  else if(ST_TAB === 'pipe') el.innerHTML = stPipeHtml();
+  else el.innerHTML = stShotsHtml();
+}
+
+/* ---------- ② 分镜表 ---------- */
+function stShotRowHtml(s, i){
+  const sc = (ST.scenes || []).find(x => x.id === s.scene_id);
+  const names = (s.characters || []).map(id => { const c = (ST.characters || []).find(x => x.id === id); return c ? c.name : ''; }).filter(Boolean);
+  const dl = (s.dialogue || []).map(d => {
+    const c = d.who ? (ST.characters || []).find(x => x.id === d.who) : null;
+    return `<div><b>${esc(c ? c.name : '—')}</b>：${esc(d.text)}</div>`;
+  }).join('');
+  const stt = ST_STATUS[s.status] || ST_STATUS.pending;
+  return `<div class="st-sh-row" onclick="stEditShot('${escJs(s.id)}')" title="点击编辑这个镜头">
+    <span class="st-sh-no">${String(i + 1).padStart(2, '0')}</span>
+    <span>${sc ? esc(sc.name) : '<span style="color:var(--tx3)">—</span>'}</span>
+    <span style="font-size:11.5px">${names.length ? esc(names.join('、')) : '<span style="color:var(--tx3)">—</span>'}</span>
+    <span style="font-size:11.5px;line-height:1.4">${esc(s.shot_size || '')}<br><span style="color:var(--tx3)">${esc(s.camera || '')}</span></span>
+    <span><div class="st-sh-act">${esc(s.action || '（未写动作）')}</div><div class="st-sh-desc">${esc(s.desc || '')}</div></span>
+    <span class="st-sh-dl">${dl || '<span class="none">—</span>'}</span>
+    <span style="font-variant-numeric:tabular-nums">${Number(s.duration) || 5}s</span>
+    <span><span class="pill ${stt[1]}">${stt[0]}</span></span>
+    <span class="st-sh-ops">
+      <button type="button" class="st-mini" onclick="event.stopPropagation();stMoveShot(${i},-1)" title="上移">↑</button>
+      <button type="button" class="st-mini" onclick="event.stopPropagation();stMoveShot(${i},1)" title="下移">↓</button>
+      <button type="button" class="st-mini del" onclick="event.stopPropagation();stDelShot('${escJs(s.id)}')" title="删除这个镜头">✕</button>
+    </span>
+  </div>`;
+}
+function stShotsHtml(){
+  const shots = ST.shots || [], scenes = ST.scenes || [];
+  const sceneChips = scenes.map(sc => `<span class="chip" title="${esc(sc.desc_cn || '')}"><b>${esc(sc.name)}</b></span>`).join('') || '<span style="color:var(--tx3);font-size:11.5px">还没有场景</span>';
+  let h = `<div class="st-toolbar">
+    <b style="font-size:13px">分镜表</b><span class="tip">共 ${shots.length} 镜 · 点击任意一行编辑（画面描述 / 动作 / 台词 / 时长）</span>
+    <span class="sp"></span>
+    <button type="button" class="ghost" onclick="stAddScene()" title="新增一个场景">＋ 场景</button>
+    <button type="button" class="btn pri" style="padding:5px 11px;font-size:12px" onclick="stAddShot()">＋ 添加镜头</button>
+  </div>
+  <div class="st-toolbar" style="margin-bottom:10px"><span class="tip">场景：</span>${sceneChips}</div>`;
+  if(!shots.length){
+    h += `<div class="st-empty"><b>还没有分镜</b><br>左侧粘贴小说/剧本后点「✨ 拆解分镜」，或点右上角「＋ 添加镜头」手动加一个。</div>`;
+  } else {
+    h += `<div class="st-scroll"><div class="st-sh">
+      <div class="st-sh-row head"><span>#</span><span>场景</span><span>角色</span><span>景别·运镜</span><span>动作（首尾帧一句话） / 画面描述</span><span>台词</span><span>时长</span><span>状态</span><span style="text-align:right">操作</span></div>
+      ${shots.map((s, i) => stShotRowHtml(s, i)).join('')}
+    </div></div>`;
+  }
+  return h;
+}
+
+/* ---------- ③ 角色 · 三视图 ---------- */
+function stCharsHtml(){
+  const chars = ST.characters || [];
+  let h = `<div class="st-toolbar"><b style="font-size:13px">角色库 · 三视图</b><span class="tip">每个角色一张卡：三视图（正 / 侧 / 背）给后续所有镜头做身份锚</span><span class="sp"></span>
+    <button type="button" class="btn pri" style="padding:5px 11px;font-size:12px" onclick="stAddChar()">＋ 添加角色</button></div>`;
+  if(!chars.length) return h + `<div class="st-empty"><b>还没有角色</b><br>点右上角「＋ 添加角色」，或先在左侧「✨ 拆解分镜」自动抽出来。</div>`;
+  h += '<div class="st-chars">' + chars.map(c => {
+    const tv = c.three_view || {};
+    const sheetUrl = stImgUrl(tv.sheet);
+    const box = (key, label) => {
+      const u = stImgUrl(tv[key]);
+      if(u) return `<div class="st-3v-box gen"><img src="${esc(u)}" alt="${esc(c.name + ' ' + label)}" data-src="${esc(u)}" data-kind="image" data-title="${esc(c.name + ' · ' + label)}"><span class="cap">${label}</span></div>`;
+      return `<div class="st-3v-box"><b style="font-size:14px;color:var(--tx3);font-weight:600">${label}</b><span>${sheetUrl ? '已含在设定图' : '待生成'}</span></div>`;
+    };
+    return `<div class="st-char">
+      <div class="st-char-hd"><b>${esc(c.name)}</b>${c.voice ? `<span class="pill idle">${esc(c.voice)}</span>` : ''}<span style="flex:1"></span>
+        <button type="button" class="st-mini" onclick="stEditChar('${escJs(c.id)}')" title="编辑名字 / 外观描述 / 种子 / 音色">✎ 编辑</button>
+        <button type="button" class="st-mini del" onclick="stDelChar('${escJs(c.id)}')" title="删除这个角色">✕</button>
+      </div>
+      ${sheetUrl ? `<div class="st-char-sheet"><img src="${esc(sheetUrl)}" alt="${esc(c.name)} 三视图" data-src="${esc(sheetUrl)}" data-kind="image" data-title="${esc(c.name + ' · 三视图设定图')}"></div>`
+        : `<div class="st-3v">${box('front', '正面')}${box('side', '侧面')}${box('back', '背面')}</div>`}
+      <div class="st-char-desc">${c.desc_cn ? esc(c.desc_cn) : '<span style="color:var(--tx3)">（还没写外观描述，点右上角「✎ 编辑」补上：发型 / 服装 / 配饰 / 年龄身份）</span>'}</div>
+      ${c.desc_en ? `<div class="st-char-en">EN: ${esc(c.desc_en)}</div>` : ''}
+      <div class="st-char-acts">
+        <button type="button" class="st-soon" onclick="stGenHint('角色三视图')" title="连上 ComfyUI 后接入：按外观描述 + 参考脸出正 / 侧 / 背三视图">🎨 生成三视图</button>
+        <button type="button" class="st-soon" onclick="stGenHint('脸部参考图')" title="连上 ComfyUI 后接入：给已有脸部照片做参考锚点">🙂 脸部参考</button>
+      </div>
+    </div>`;
+  }).join('') + '</div>';
+  return h;
+}
+
+/* ---------- ④ 镜头流水线 ---------- */
+function stPipeHtml(){
+  const shots = ST.shots || [];
+  let h = `<div class="st-toolbar"><b style="font-size:13px">镜头流水线</b><span class="tip">每一镜：角色三视图 → 首帧 / 尾帧 → 5 秒视频（远端 ComfyUI 连上后接入生成）</span></div>`;
+  if(!shots.length) return h + `<div class="st-empty"><b>还没有镜头</b><br>先在「② 分镜表」里拆解或添加镜头。</div>`;
+  h += '<div class="st-pipe-grid">' + shots.map((s, i) => {
+    const stt = ST_STATUS[s.status] || ST_STATUS.pending;
+    const cell = (kind, ref, label) => {
+      if(kind === 'video' && ref){
+        const vu = stVideoUrl(ref);
+        return `<div class="st-frame"><video src="${esc(vu)}" muted preload="metadata" data-src="${esc(vu)}" data-kind="video" data-title="${esc('镜头 ' + (i + 1) + ' · ' + label)}"></video><span class="cap">${label}</span></div>`;
+      }
+      const u = stImgUrl(ref);
+      if(u) return `<div class="st-frame"><img src="${esc(u)}" alt="${label}" data-src="${esc(u)}" data-kind="image" data-title="${esc('镜头 ' + (i + 1) + ' · ' + label)}"><span class="cap">${label}</span></div>`;
+      return `<div class="st-frame"><span>${label}</span><span style="color:var(--tx3)">待生成</span></div>`;
+    };
+    return `<div class="st-pipe">
+      <div class="st-pipe-hd"><b class="st-sh-no">#${String(i + 1).padStart(2, '0')}</b><span style="color:var(--tx3);font-size:11.5px">${esc(s.shot_size || '')} · ${esc(s.camera || '')} · ${Number(s.duration) || 5}s</span><span style="flex:1"></span><span class="pill ${stt[1]}">${stt[0]}</span></div>
+      <div class="st-frames">${cell('img', s.start_image, '首帧')}${cell('img', s.end_image, '尾帧')}${cell('video', s.video, '5 秒视频')}</div>
+      <div class="st-pipe-desc">${esc(s.action || s.desc || '（未写动作）')}</div>
+      <div class="st-pipe-acts">
+        <button type="button" class="st-soon" onclick="stGenHint('生成首尾帧')">🖼 生成首尾帧</button>
+        <button type="button" class="st-soon" onclick="stGenHint('生成 5 秒视频')">🎬 生成 5s 视频</button>
+        <button type="button" class="st-soon" onclick="stGenHint('在画布中打开')">↗ 在画布中打开</button>
+      </div>
+    </div>`;
+  }).join('') + '</div>';
+  return h;
+}
+
+/* ---------- 弹窗：编辑镜头 ---------- */
+function stCloseModal(){ const m = document.getElementById('stModal'); if(m) m.style.display = 'none'; ST_EDIT = null; }
+function stSelOpts(list, cur){ return list.map(v => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join(''); }
+function stDlgRowHtml(d, idx){
+  const opts = ['<option value="">（未指定）</option>'].concat((ST.characters || []).map(c => `<option value="${esc(c.id)}" ${d.who === c.id ? 'selected' : ''}>${esc(c.name)}</option>`)).join('');
+  return `<div class="st-dlg-row" data-i="${idx}">
+    <select class="dlg-who" style="width:96px;flex:none">${opts}</select>
+    <input class="dlg-text" type="text" placeholder="台词，如：你终于来了。" value="${esc(d.text || '')}" style="flex:1;min-width:110px">
+    <input class="dlg-emo" type="text" placeholder="情绪" value="${esc(d.emotion || '')}" style="width:64px;flex:none">
+    <button type="button" class="ghost" style="flex:none;padding:5px 8px" onclick="stDlgDel(this)" title="删除这句台词">✕</button>
+  </div>`;
+}
+function stDlgAdd(){
+  const box = document.getElementById('stDlgBox'); if(!box) return;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = stDlgRowHtml({who: '', text: '', emotion: ''}, box.children.length);
+  box.appendChild(tmp.firstElementChild);
+  const inp = tmp.querySelector('.dlg-text'); if(inp) inp.focus();
+}
+function stDlgDel(btn){ const row = btn && btn.closest('.st-dlg-row'); if(row) row.remove(); }
+function stEditShot(id){
+  if(!ST) return;
+  const s = (ST.shots || []).find(x => x.id === id);
+  if(!s) return;
+  ST_EDIT = {type: 'shot', id: s.id, isNew: false, draft: JSON.parse(JSON.stringify(s))};
+  stRenderShotModal();
+  document.getElementById('stModal').style.display = 'flex';
+}
+function stAddShot(){
+  if(!ST) return;
+  const s = {id: '', no: (ST.shots || []).length + 1, scene_id: (ST.scenes || [])[0] ? ST.scenes[0].id : '', characters: [],
+    shot_size: '中景', camera: '固定镜头', duration: 5, desc: '', action: '', dialogue: [], sfx: '', bgm: '',
+    start_prompt: '', end_prompt: '', video_prompt: '', seed: 123456789, start_image: '', end_image: '', video: '', status: 'pending'};
+  ST_EDIT = {type: 'shot', id: '', isNew: true, draft: s};
+  stRenderShotModal();
+  document.getElementById('stModal').style.display = 'flex';
+}
+function stRenderShotModal(){
+  const d = ST_EDIT.draft;
+  const ttl = document.getElementById('stModalTtl'); if(ttl) ttl.textContent = ST_EDIT.isNew ? '添加镜头' : ('编辑镜头 #' + String(d.no || '').padStart(2, '0'));
+  const del = document.getElementById('stModalDel'); if(del) del.style.display = ST_EDIT.isNew ? 'none' : '';
+  const scenes = ST.scenes || [], chars = ST.characters || [];
+  const sizes = ['特写', '近景', '中景', '全景', '远景'];
+  if(d.shot_size && !sizes.includes(d.shot_size)) sizes.push(d.shot_size);
+  const cams = ['固定镜头', '缓慢推近', '缓慢拉远', '轻微横移', '缓慢横移', '跟随镜头'];
+  if(d.camera && !cams.includes(d.camera)) cams.push(d.camera);
+  const charChecks = chars.length ? chars.map(c => `<label><input type="checkbox" class="stf-char" value="${esc(c.id)}" ${(d.characters || []).includes(c.id) ? 'checked' : ''}>${esc(c.name)}</label>`).join('')
+    : '<span style="color:var(--tx3);font-size:11.5px">还没有角色（先在「③ 角色」里添加）</span>';
+  const html = `
+    <div class="row" style="align-items:flex-start">
+      <div class="fld" style="flex:1;min-width:140px"><label>场景</label><select id="stf_scene"><option value="">（不指定）</option>${scenes.map(sc => `<option value="${esc(sc.id)}" ${sc.id === d.scene_id ? 'selected' : ''}>${esc(sc.name)}</option>`).join('')}</select></div>
+      <div class="fld" style="width:96px;flex:none"><label>景别</label><select id="stf_size">${stSelOpts(sizes, d.shot_size || '中景')}</select></div>
+      <div class="fld" style="width:118px;flex:none"><label>运镜</label><select id="stf_cam">${stSelOpts(cams, d.camera || '固定镜头')}</select></div>
+      <div class="fld" style="width:76px;flex:none"><label>时长(秒)</label><input id="stf_dur" type="number" min="3" max="10" value="${esc(d.duration || 5)}"></div>
+    </div>
+    <div class="fld" style="margin-top:10px"><label>出场角色</label><div class="stf-chars" id="stf_chars">${charChecks}</div></div>
+    <div class="fld" style="margin-top:10px"><label>画面描述（这一镜看到什么：人物、场景、氛围）</label><textarea id="stf_desc" rows="2" placeholder="例：雨夜天台，林夏独自站在栏杆边，风吹动长发">${esc(d.desc || '')}</textarea></div>
+    <div class="fld" style="margin-top:10px"><label>一句话动作（首尾帧用：首帧起势 → 尾帧收势）</label><input id="stf_action" type="text" placeholder="例：林夏缓缓回头，长发随风飘动" value="${esc(d.action || '')}"></div>
+    <div class="fld" style="margin-top:10px"><label>台词 <small style="font-weight:400;color:var(--tx3)">单镜台词建议 ≤ 12 字</small></label>
+      <div id="stDlgBox">${(d.dialogue || []).map((x, i) => stDlgRowHtml(x, i)).join('')}</div>
+      <div><button type="button" class="ghost" style="font-size:11.5px;padding:4px 9px" onclick="stDlgAdd()">＋ 添加台词</button></div></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:var(--tx2)">高级：自定义提示词（留空则自动由动作 / 描述生成）</summary>
+      <div class="fld" style="margin-top:8px"><label>首帧提示词</label><textarea id="stf_sp" rows="2">${esc(d.start_prompt || '')}</textarea></div>
+      <div class="fld" style="margin-top:8px"><label>尾帧提示词</label><textarea id="stf_ep" rows="2">${esc(d.end_prompt || '')}</textarea></div>
+      <div class="fld" style="margin-top:8px"><label>视频提示词</label><textarea id="stf_vp" rows="2">${esc(d.video_prompt || '')}</textarea></div>
+    </details>`;
+  const body = document.getElementById('stModalBody'); if(body) body.innerHTML = html;
+}
+
+/* ---------- 弹窗：编辑角色 ---------- */
+function stAddChar(){
+  if(!ST) return;
+  ST_EDIT = {type: 'char', id: '', isNew: true, draft: {name: '', desc_cn: '', desc_en: '', seed: 123456789, voice: '',
+    three_view: {sheet: '', front: '', side: '', back: ''}, face_ref: ''}};
+  stRenderCharModal();
+  document.getElementById('stModal').style.display = 'flex';
+}
+function stEditChar(id){
+  if(!ST) return;
+  const c = (ST.characters || []).find(x => x.id === id); if(!c) return;
+  ST_EDIT = {type: 'char', id: c.id, isNew: false, draft: JSON.parse(JSON.stringify(c))};
+  stRenderCharModal();
+  document.getElementById('stModal').style.display = 'flex';
+}
+function stRenderCharModal(){
+  const d = ST_EDIT.draft;
+  const ttl = document.getElementById('stModalTtl'); if(ttl) ttl.textContent = ST_EDIT.isNew ? '添加角色' : ('编辑角色 · ' + (d.name || ''));
+  const del = document.getElementById('stModalDel'); if(del) del.style.display = ST_EDIT.isNew ? 'none' : '';
+  const html = `
+    <div class="row" style="align-items:flex-start">
+      <div class="fld" style="flex:1;min-width:140px"><label>名字</label><input id="stf_cname" type="text" placeholder="例：林夏" value="${esc(d.name || '')}"></div>
+      <div class="fld" style="width:130px;flex:none"><label>固定种子</label><input id="stf_cseed" type="number" value="${esc(d.seed || 123456789)}"></div>
+    </div>
+    <div class="fld" style="margin-top:10px"><label>外观描述（中文：发型 / 服装 / 配饰 / 年龄身份 —— 三视图和所有镜头都会用）</label><textarea id="stf_cdesc" rows="3" placeholder="例：黑色长直发，白衬衫，银色耳坠，神情清冷的年轻女生">${esc(d.desc_cn || '')}</textarea></div>
+    <div class="fld" style="margin-top:10px"><label>外观描述（英文 tags，可选；留空生成时自动翻译）</label><textarea id="stf_cen" rows="2" placeholder="young woman, long straight black hair, white blouse, silver earrings">${esc(d.desc_en || '')}</textarea></div>
+    <div class="fld" style="margin-top:10px"><label>音色（可选，配音用）</label><input id="stf_cvoice" type="text" placeholder="例：清冷女声 / zh-CN-XiaoxiaoNeural" value="${esc(d.voice || '')}"></div>
+    <div class="combo-tip">三视图（正 / 侧 / 背）用上面的描述 + 固定种子生成；改了描述记得重新生成。</div>`;
+  const body = document.getElementById('stModalBody'); if(body) body.innerHTML = html;
+}
+
+/* ---------- 弹窗：保存 / 删除 ---------- */
+function stModalSave(){
+  if(!ST_EDIT || !ST) return;
+  const g = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  if(ST_EDIT.type === 'shot'){
+    const d = ST_EDIT.draft;
+    d.scene_id = g('stf_scene');
+    d.shot_size = g('stf_size') || '中景';
+    d.camera = g('stf_cam') || '固定镜头';
+    d.duration = Math.max(3, Math.min(10, parseInt(g('stf_dur'), 10) || 5));
+    d.desc = g('stf_desc').trim();
+    d.action = g('stf_action').trim();
+    d.start_prompt = g('stf_sp').trim();
+    d.end_prompt = g('stf_ep').trim();
+    d.video_prompt = g('stf_vp').trim();
+    d.characters = [...document.querySelectorAll('#stf_chars .stf-char:checked')].map(x => x.value);
+    d.dialogue = [...document.querySelectorAll('#stDlgBox .st-dlg-row')].map(r => ({
+      who: (r.querySelector('.dlg-who') || {}).value || '',
+      text: ((r.querySelector('.dlg-text') || {}).value || '').trim(),
+      emotion: ((r.querySelector('.dlg-emo') || {}).value || '').trim()
+    })).filter(x => x.text);
+    if(!d.action && d.desc) d.action = d.desc.slice(0, 40);
+    if(ST_EDIT.isNew){
+      d.id = 'sh' + Date.now().toString(36) + Math.floor(Math.random() * 90 + 10);
+      ST.shots = ST.shots || []; ST.shots.push(d);
+    } else {
+      const i = (ST.shots || []).findIndex(x => x.id === ST_EDIT.id);
+      if(i >= 0) ST.shots[i] = d;
+    }
+    (ST.shots || []).forEach((s, i) => { s.no = i + 1; });
+  } else if(ST_EDIT.type === 'char'){
+    const d = ST_EDIT.draft;
+    d.name = g('stf_cname').trim() || '未命名角色';
+    d.desc_cn = g('stf_cdesc').trim();
+    d.desc_en = g('stf_cen').trim();
+    d.seed = parseInt(g('stf_cseed'), 10) || 123456789;
+    d.voice = g('stf_cvoice').trim();
+    if(ST_EDIT.isNew){
+      d.id = 'c' + Date.now().toString(36);
+      if(!d.three_view) d.three_view = {sheet: '', front: '', side: '', back: ''};
+      ST.characters = ST.characters || []; ST.characters.push(d);
+    } else {
+      const i = (ST.characters || []).findIndex(x => x.id === ST_EDIT.id);
+      if(i >= 0) ST.characters[i] = d;
+    }
+  }
+  stCloseModal(); stRenderTabs(); stRenderPanel(); stTouch();
+}
+function stModalDelete(){
+  if(!ST_EDIT) return;
+  const t = ST_EDIT.type, id = ST_EDIT.id;
+  stCloseModal();
+  if(t === 'shot' && id) stDelShot(id);
+  if(t === 'char' && id) stDelChar(id);
+}
+function stDelShot(id){
+  const s = (ST.shots || []).find(x => x.id === id); if(!s) return;
+  if(!confirm('删除镜头 #' + String(s.no || '').padStart(2, '0') + '？')) return;
+  ST.shots = (ST.shots || []).filter(x => x.id !== id);
+  (ST.shots || []).forEach((x, i) => { x.no = i + 1; });
+  stRenderTabs(); stRenderPanel(); stTouch();
+}
+function stMoveShot(i, dir){
+  const a = ST.shots || []; const j = i + dir;
+  if(j < 0 || j >= a.length) return;
+  const t = a[i]; a[i] = a[j]; a[j] = t;
+  a.forEach((x, k) => { x.no = k + 1; });
+  stRenderTabs(); stRenderPanel(); stTouch();
+}
+function stDelChar(id){
+  const c = (ST.characters || []).find(x => x.id === id); if(!c) return;
+  if(!confirm('删除角色「' + c.name + '」？分镜里引用它的地方会一起清掉（已生成的图片文件不删）。')) return;
+  ST.characters = (ST.characters || []).filter(x => x.id !== id);
+  (ST.shots || []).forEach(s => {
+    s.characters = (s.characters || []).filter(x => x !== id);
+    (s.dialogue || []).forEach(d => { if(d.who === id) d.who = ''; });
+  });
+  stRenderTabs(); stRenderPanel(); stTouch();
+}
+function stAddScene(){
+  if(!ST) return;
+  const name = (prompt('新场景名称（例：天台 · 雨夜）') || '').trim();
+  if(!name) return;
+  ST.scenes = ST.scenes || [];
+  let n = ST.scenes.length + 1;
+  while(ST.scenes.some(x => x.id === 's' + n)) n++;
+  ST.scenes.push({id: 's' + n, name: name.slice(0, 40), desc_cn: '', desc_en: '', refs: []});
+  stRenderPanel(); stTouch();
+}
+
+/* ---------- 剧本 → 分镜拆解 ---------- */
+async function stBreakdown(){
+  if(!ST) return;
+  const ta = document.getElementById('stText');
+  const text = ta ? ta.value.trim() : '';
+  if(text.length < 8){ toast('请先在左侧粘贴至少一两句话的小说/剧本内容'); return; }
+  if((ST.shots || []).length && !confirm('当前项目已有 ' + ST.shots.length + ' 个镜头。拆解会用新结果替换现有的角色 / 场景 / 分镜，确定继续？')) return;
+  const btn = document.getElementById('stBreakBtn');
+  const info = document.getElementById('stBreakInfo');
+  const count = parseInt((document.getElementById('stCount') || {}).value, 10) || 8;
+  const duration = parseInt((document.getElementById('stDur') || {}).value, 10) || 5;
+  if(btn){ btn.disabled = true; btn.textContent = '拆解中…'; }
+  if(info) info.textContent = '正在拆解分镜…';
+  try{
+    const r = await stPost('/api/story/breakdown', {text, style: ST.style || 'anime', count, duration});
+    if(!r.ok) throw new Error(r.error || '拆解失败');
+    ST.characters = r.characters || [];
+    ST.scenes = r.scenes || [];
+    ST.shots = r.shots || [];
+    ST.synopsis = text.slice(0, 6000);
+    if(!ST.title || ST.title === '未命名项目'){
+      const first = text.split(/\n/)[0].replace(/^#+\s*/, '').trim().slice(0, 18);
+      if(first){ ST.title = first; const ti = document.getElementById('stTitle'); if(ti) ti.value = first; }
+    }
+    ST_TAB = 'shots';
+    await stLoadList(); await stSave(false);
+    stRenderTabs(); stRenderPanel();
+    const how = r.engine === 'llm' ? '大模型拆解' : '本地规则粗拆';
+    if(info) info.textContent = `已拆出 ${ST.characters.length} 个角色 · ${ST.scenes.length} 个场景 · ${ST.shots.length} 个镜头（${how}）` + (r.warn ? ' · ' + r.warn : '');
+    toast(`拆解完成：${ST.shots.length} 个镜头（${how}）`);
+  }catch(e){
+    if(info) info.textContent = '拆解失败：' + e.message;
+    toast('拆解失败：' + e.message);
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '✨ 拆解分镜'; }
+  }
+}
 
 loadBootstrap();
 </script>
