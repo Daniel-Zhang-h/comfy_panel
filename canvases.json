@@ -655,7 +655,7 @@
     {
       "id": "cv_video_faceswap",
       "name": "视频换脸 · 人脸图 + 视频（ReActor）",
-      "desc": "左边导入「人脸参考图」（要换成的脸）和「要换脸的视频」，右侧 ReActor 逐帧换脸节点把视频里每一帧的脸都换成参考脸，并保留原视频的音频。需要远端 ComfyUI 已安装 comfyui-reactor 自定义节点（远端 ComfyUI 的 Manager → Custom Nodes Manager → 搜 ReActor → 安装 → 重启）；首次运行会自动下载 inswapper 换脸模型。未安装时点运行会提示缺少组件 ReActorFaceSwap。",
+      "desc": "左边导入「人脸参考图」（要换成的脸）和「要换脸的视频」，右侧 ReActor 逐帧换脸节点把视频里每一帧的脸都换成参考脸，并保留原视频的音频。需要远端 ComfyUI 已安装 comfyui-reactor 自定义节点（远端 ComfyUI 的 Manager → Custom Nodes Manager → 搜 ReActor → 安装 → 重启）；首次运行会自动下载 inswapper 换脸模",
       "nodes": [
         {
           "id": "n_facepic",
@@ -665,7 +665,7 @@
           "title": "① 人脸参考图（换成这张脸）",
           "fields": {
             "kind": "image",
-            "value": ""
+            "value": "ComfyUI_00152_.png"
           },
           "disabled": [],
           "extra": [],
@@ -680,7 +680,7 @@
           "title": "② 要换脸的视频（导入/选择）",
           "fields": {
             "kind": "video",
-            "value": ""
+            "value": "视频/14B双专家首尾帧_00006_.mp4 [output]"
           },
           "disabled": [],
           "extra": [],
@@ -709,18 +709,11 @@
           "from": "n_facepic",
           "to": "n_swap",
           "from_field": "",
-          "to_field": "image"
-        },
-        {
-          "id": "e_vid_swap",
-          "from": "n_vidsrc",
-          "to": "n_swap",
-          "from_field": "",
-          "to_field": "video"
+          "to_field": ""
         }
       ],
       "created_at": "2026-12-28 16:40:48",
-      "updated_at": "2026-12-28 16:40:48"
+      "updated_at": "2026-12-28 16:51:35"
     }
   ]
 }

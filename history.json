@@ -1,6 +1,676 @@
 {
   "items": [
     {
+      "time": "2026/12/28 16:25:24",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 14B双专家 · 首尾帧生成视频",
+      "recipe": "wf_14b_flf",
+      "fields": {
+        "start_image": "首尾帧对/首帧_00019_.png [output]",
+        "end_image": "首尾帧对/尾帧_00016_.png [output]",
+        "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+        "seed": "20261228",
+        "steps": "4",
+        "cfg": "1",
+        "width": "640",
+        "height": "640",
+        "length": "81",
+        "workflow": "14B双专家 · 首尾帧生成视频"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "14B双专家首尾帧_00006_.mp4",
+          "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00006_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "112f037a-de5c-43bd-85c6-24b404687a3c",
+      "id": "h_my70i8tk_enlri"
+    },
+    {
+      "time": "2026/12/28 16:15:52",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool，",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "1girl, cat ears, long brown hair, light blue dress with intricate lace detailing, floating donuts, pencils and cups of coffee, fluffy kittens, vibrant flowers, detailed anime illustration, rich shading, glossy coloring, cinematic lighting",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00019_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00019_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00016_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00016_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my705zoy_2pwws"
+    },
+    {
+      "time": "2026/12/28 16:11:26",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 14B双专家 · 首尾帧生成视频",
+      "recipe": "wf_14b_flf",
+      "fields": {
+        "start_image": "首尾帧对/首帧_00017_.png [output]",
+        "end_image": "首尾帧对/尾帧_00014_.png [output]",
+        "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+        "seed": "20261228",
+        "steps": "4",
+        "cfg": "1",
+        "width": "640",
+        "height": "640",
+        "length": "81",
+        "workflow": "14B双专家 · 首尾帧生成视频"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "14B双专家首尾帧_00005_.mp4",
+          "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00005_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "dcdbf509-6b0c-4267-9a29-dc9da5846278",
+      "id": "h_my700are_5rvpy"
+    },
+    {
+      "time": "2026/12/28 16:01:56",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool，",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官，A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00017_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00017_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00014_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00014_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6zo2yf_mz96y"
+    },
+    {
+      "time": "2026/12/28 15:49:09",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重生成首帧）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool，",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官，A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "start",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": [],
+        "end_image": "首尾帧对/尾帧_00012_.png [output]"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00015_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00015_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00012_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00012_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6z7mr9_5764c"
+    },
+    {
+      "time": "2026/12/28 15:46:32",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重生成首帧）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool，",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官，A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "start",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": [],
+        "end_image": "首尾帧对/尾帧_00012_.png [output]"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00014_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00014_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00012_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00012_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6z49yg_e9n0j"
+    },
+    {
+      "time": "2026/12/28 15:42:26",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 14B双专家 · 首尾帧生成视频",
+      "recipe": "wf_14b_flf",
+      "fields": {
+        "start_image": "首尾帧对/首帧_00013_.png [output]",
+        "end_image": "首尾帧对/尾帧_00012_.png [output]",
+        "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+        "seed": "20261228",
+        "steps": "4",
+        "cfg": "1",
+        "width": "640",
+        "height": "640",
+        "length": "81",
+        "workflow": "14B双专家 · 首尾帧生成视频"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "14B双专家首尾帧_00004_.mp4",
+          "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00004_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "bf949642-009d-438b-b9fa-623c5a68993f",
+      "id": "h_my6yz00l_zn7u2"
+    },
+    {
+      "time": "2026/12/28 15:34:33",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool，A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00013_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00013_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00012_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00012_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6yov5a_s2ulc"
+    },
+    {
+      "time": "2026/12/28 15:26:57",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 14B双专家 · 首尾帧生成视频",
+      "recipe": "wf_14b_flf",
+      "fields": {
+        "start_image": "首尾帧对/首帧_00012_.png [output]",
+        "end_image": "首尾帧对/尾帧_00011_.png [output]",
+        "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+        "seed": "20261228",
+        "steps": "4",
+        "cfg": "1",
+        "width": "640",
+        "height": "640",
+        "length": "81",
+        "workflow": "14B双专家 · 首尾帧生成视频"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "14B双专家首尾帧_00003_.mp4",
+          "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00003_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "70f66ee0-dba8-444c-8b91-5cfab3198830",
+      "id": "h_my6yf2v9_mxpga"
+    },
+    {
+      "time": "2026/12/28 15:19:02",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00012_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00012_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00011_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00011_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6y4wcx_gy1hx"
+    },
+    {
+      "time": "2026/12/28 15:03:52",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 14B双专家 · 首尾帧生成视频",
+      "recipe": "wf_14b_flf",
+      "fields": {
+        "start_image": "首尾帧对/首帧_00011_.png [output]",
+        "end_image": "首尾帧对/首帧_00011_.png [output]",
+        "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+        "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+        "seed": "20261228",
+        "steps": "4",
+        "cfg": "1",
+        "width": "640",
+        "height": "640",
+        "length": "81",
+        "workflow": "14B双专家 · 首尾帧生成视频"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "14B双专家首尾帧_00002_.mp4",
+          "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00002_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+        }
+      ],
+      "prompt_id": "c94a4c31-00e7-4c4c-b801-132c8b501b88",
+      "id": "h_my6xlebr_4jk88"
+    },
+    {
+      "time": "2026/12/28 14:46:22",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00011_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00011_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00010_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00010_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6wyw1g_ay8ak"
+    },
+    {
+      "time": "2026/12/28 14:43:25",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both",
+        "overrides": {
+          "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+        },
+        "disabled": [],
+        "extra": []
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00010_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00010_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00009_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00009_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6wv3r3_9fz2p"
+    },
+    {
+      "time": "2026/12/28 14:33:15",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00007_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00007_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00006_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00006_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6wi0yq_vll29"
+    },
+    {
+      "time": "2026/12/28 14:31:19",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "一个女生 从凳子上坐起来",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "换脸，人物不一致，衣服变化，畸形，多余手指，模糊，低质量，水印，字幕",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00006_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00006_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00005_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00005_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6wfje3_gnsny"
+    },
+    {
+      "time": "2026/12/28 14:25:07",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 一句话出首尾帧（主体一致）（重生成尾帧）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "一个女生 从凳子上坐起来",
+        "start_pose": "",
+        "end_pose": "",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "换脸，人物不一致，衣服变化，畸形，多余手指，模糊，低质量，水印，字幕",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "720",
+        "height": "1280",
+        "mode": "end",
+        "start_image": "首尾帧对/首帧_00001_.png [output]"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00001_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00001_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00003_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00003_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6w7kdl_jpi7e"
+    },
+    {
+      "time": "2026/12/28 14:24:05",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 主体一致（重生成尾帧）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "坐在凳子上",
+        "end_pose": "站在凳子旁",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "换脸，人物不一致，衣服变化，畸形，多余手指，模糊，低质量，水印，字幕",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "end",
+        "start_image": "首尾帧对/首帧_00001_.png [output]"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00001_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00001_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00002_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00002_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6w68l2_ccc5r"
+    },
+    {
+      "time": "2026/12/28 14:23:30",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "首尾帧图片生成 · 一句话出双图 · 首尾帧双图生成 · 主体一致（重新生成两张）",
+      "recipe": "flf_pair",
+      "fields": {
+        "prompt": "A girl sat up from the stool",
+        "start_pose": "坐在凳子上",
+        "end_pose": "站在凳子旁",
+        "identity": "同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",
+        "negative": "换脸，人物不一致，衣服变化，畸形，多余手指，模糊，低质量，水印，字幕",
+        "seed": "-1",
+        "steps": "8",
+        "cfg": "1",
+        "denoise": "0.55",
+        "width": "1024",
+        "height": "1024",
+        "mode": "both"
+      },
+      "outputs": [
+        {
+          "slot": "start",
+          "kind": "image",
+          "name": "首帧_00001_.png",
+          "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00001_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        },
+        {
+          "slot": "end",
+          "kind": "image",
+          "name": "尾帧_00001_.png",
+          "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00001_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output"
+        }
+      ],
+      "prompt_id": "",
+      "id": "h_my6w5hq4_wsutf"
+    },
+    {
       "time": "2026/12/28 13:46:41",
       "cat": "canvas",
       "group": "工作流画布",

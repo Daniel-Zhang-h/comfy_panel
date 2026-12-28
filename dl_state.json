@@ -1,6 +1,30 @@
 {
   "tasks": [
     {
+      "id": "dl_3cc29d439b",
+      "kind": "remote_image",
+      "url": "http://100.99.220.50:8188/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00005_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output",
+      "filename": "14B双专家首尾帧_00005_.mp4",
+      "folder": "远程图片",
+      "rel": "images/14B双专家首尾帧_00005_.mp4",
+      "dest": "C:\\Users\\daniel\\WorkBuddy\\2026-11-16-16-24-31\\downloads\\remote\\images\\14B双专家首尾帧_00005_.mp4",
+      "size": 1913815,
+      "downloaded": 1913815,
+      "status": "done",
+      "speed": 0,
+      "error": "",
+      "source": "remote_comfy",
+      "type": "远程输出",
+      "why": "",
+      "overwrite": false,
+      "created_at": 1798445797.4774947,
+      "updated_at": 1798445798.612051,
+      "finished_at": 1798445798.612038,
+      "size_text": "1.83 MB",
+      "downloaded_text": "1.83 MB",
+      "pct": 100
+    },
+    {
       "id": "dl_b46050ac0a",
       "url": "https://huggingface.co/Kijai/WanVideo_comfy/resolve/main/FastWan/Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
       "filename": "Wan2_2_5B_FastWanFullAttn_lora_rank_128_bf16.safetensors",
