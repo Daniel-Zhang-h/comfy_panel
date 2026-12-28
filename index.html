@@ -503,6 +503,8 @@ input[type=file]{display:none}
 .cv-in-port:hover{background:var(--pri-bg);border-color:var(--pri)}
 .cv-in-port.none{opacity:.38;border-style:dotted}
 .cv-in-port.hot{background:var(--pri);color:#fff;border-color:var(--pri)}
+.cv-in-port.linked{border-style:solid;background:#e8f7ef;border-color:#9fd3b3;color:#168a5a}
+.cv-in-ports{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .cv-out-port{font-size:10.5px;padding:3px 9px;border-radius:12px;background:#e8f7ef;border:1px solid #9fd3b3;color:#168a5a;cursor:crosshair;white-space:nowrap;touch-action:none;margin-left:auto}
 .cv-out-port:hover{background:#d6f2e2}
 .cv-node-sum{font-size:11px;color:var(--tx2);background:var(--soft);border-radius:6px;padding:4px 7px;line-height:1.45;word-break:break-all}
@@ -518,6 +520,10 @@ input[type=file]{display:none}
 .cv-node-acts .ghost{font-size:11px;padding:2px 8px}
 .cv-node-inthumb{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:10.5px;color:var(--tx3)}
 .cv-node-inthumb img{width:44px;height:34px;object-fit:cover;border-radius:4px;border:1px solid var(--line);display:block}
+.cv-node-inthumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.cv-node-inthumbs .cv-node-inthumb{margin-top:0}
+.cv-asset-acts{display:flex;gap:5px;margin-top:5px}
+.cv-asset-acts .btn{font-size:11px;padding:4px 9px}
 .cv-node-miss{font-size:10.5px;color:var(--err);margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.45}
 .cv-node-miss .ghost{font-size:10.5px;padding:1px 6px}
 .cv-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -785,7 +791,7 @@ input[type=file]{display:none}
               <svg id="cvEdges" class="cv-edges"></svg>
               <div id="cvNodes"></div>
             </div>
-            <div class="combo-tip">用法：拖动卡片标题栏移动节点；按住节点右侧「输出」圆点拖到下一个节点左侧的「输入图片」圆点即可连线（输出和输入类型必须一致：图片→图片、视频→视频；点击连线可删除）。点节点「✎ 参数」打开完整配置：提示词库 / 台词翻译 / 尺寸预设 / 图片选择（可直接选 input、output、本机 output 目录的图，也可上传）/ 模型配置（移除旁路 LoRA、追加 LoRA、覆盖主干 VAE 编码器）。没接上游连线时直接用参数里选的图运行；接了上游连线则运行时自动用上游输出。</div>
+            <div class="combo-tip">用法：顶部「添加工作流」下拉里可以选「🖼 导入图片 / 🎬 导入视频」素材节点（非工作流，直接选图/选视频/上传，从输出口拖线给下游），也可以选任意工作流节点；首尾帧类工作流左侧有「◀ 首帧图」「◀ 尾帧图」两个独立输入口，可分别连不同素材或上游输出。拖动标题栏移动节点；按住右侧「输出」拖到左侧对应输入口连线（图片→图片、视频→视频，点击连线可删除）。点「✎ 参数」可配置提示词库 / 尺寸预设 / 图库选图（input、output、本机 output，可上传）/ 模型配置。没接上游时直接用节点里选的素材运行；接了上游则运行时自动用上游输出。</div>
           </div>
           <div class="card" id="cvRunPanel" style="display:none">
             <div class="cv-run-hd">
@@ -3415,17 +3421,32 @@ const _cvDepsCache = {};
 function cvCatName(id){ return ((D && D.categories) || []).find(c => c.id === id)?.name || id || ''; }
 function cvUid(p){ return (p || 'n') + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
 function cvSleep(ms){ return new Promise(r => setTimeout(r, ms)); }
-function cvIncomingEdge(id){ return cvCur ? ((cvCur.edges || []).find(e => e.to === id) || null) : null; }
-function cvNodeEl(id){ return [...document.querySelectorAll('#cvNodes .cv-node')].find(x => x.dataset.id === id) || null; }
-
-/* 配方节点的输入/输出端口：入参是图片还是视频（由配方 fields 里的图片/视频字段决定）；出口类型由分类决定（视频类工作流输出视频） */
-function cvInputPortOf(rec){
-  const f = (rec && rec.fields) || {};
-  for(const k of CV_IMG_KEYS) if(f[k]) return {key: k, kind: 'image', label: '输入图片'};
-  for(const k of CV_VID_KEYS) if(f[k]) return {key: k, kind: 'video', label: '输入视频'};
-  return null;
+function cvIncomingEdge(id, field){
+  if(!cvCur) return null;
+  const es = cvCur.edges || [];
+  if(field){
+    const ports = cvInputPortsOf(R((cvCur.nodes.find(n => n.id === id) || {}).recipe_id));
+    const firstKey = ports.length ? ports[0].key : '';
+    // 兼容旧版没有 to_field 的连线：视为接在第一个（唯一）输入口上
+    return es.find(e => e.to === id && (String(e.to_field || '') === field || (!e.to_field && field === firstKey))) || null;
+  }
+  return es.find(e => e.to === id) || null;
 }
-function cvOutputKindOf(rec){
+function cvNodeEl(id){ return [...document.querySelectorAll('#cvNodes .cv-node')].find(x => x.dataset.id === id) || null; }
+const CV_ASSET_RECIPE = '__asset__';
+function cvIsAssetNode(n){ return !!(n && n.recipe_id === CV_ASSET_RECIPE); }
+
+/* 配方节点的输入/输出端口：每个图片/视频字段都是一个独立入参口（首尾帧=首帧图+尾帧图两个口） */
+function cvInputPortsOf(rec){
+  if(!rec || rec.id === CV_ASSET_RECIPE) return [];
+  const f = rec.fields || {}, out = [];
+  for(const k of CV_IMG_KEYS) if(f[k]) out.push({key: k, kind: 'image', label: CV_FIELD_LABELS[k] || '输入图片'});
+  for(const k of CV_VID_KEYS) if(f[k]) out.push({key: k, kind: 'video', label: CV_FIELD_LABELS[k] || '输入视频'});
+  return out;
+}
+function cvInputPortOf(rec){ return cvInputPortsOf(rec)[0] || null; }
+function cvOutputKindOf(rec, n){
+  if(cvIsAssetNode(n) || (rec && rec.id === CV_ASSET_RECIPE)) return ((n && n.fields && n.fields.kind) || (rec && rec.fields && rec.fields.kind) || 'image') === 'video' ? 'video' : 'image';
   const c = String((rec && rec.category) || '');
   return ['i2v', 'flf2v', 't2v', 'v2v'].includes(c) ? 'video' : 'image';
 }
@@ -3439,7 +3460,9 @@ function cvOutToRef(o){
       const q = new URLSearchParams(url.split('?')[1] || '');
       const fn = q.get('filename') || name.split('/').pop();
       const sub = (q.get('subfolder') || '').replace(/^\/+|\/+$/g, '');
-      return (sub ? sub + '/' : '') + fn + ' [output]';
+      const typ = q.get('type') || 'output';
+      const rel = (sub ? sub + '/' : '') + fn;
+      return typ === 'input' ? rel : rel + ' [output]';
     }
     if(url.indexOf('/file/output/') === 0){
       const rel = url.slice('/file/output/'.length).split('/').map(decodeURIComponent).join('/');
@@ -3488,9 +3511,12 @@ function cvRenderAll(){
     const groups = ((D && D.categories) || []).map(cat => {
       const rs = ((D && D.recipes) || []).filter(r => r.category === cat.id || (r.categories || []).includes(cat.id));
       if(!rs.length) return '';
-      return `<optgroup label="${esc(cat.name)}">${rs.map(r => { const p = cvInputPortOf(r), ok = cvOutputKindOf(r); return `<option value="${esc(r.id)}">${esc(r.name)} · 入:${p ? cvKindLabel(p.kind) : '无'} 出:${cvKindLabel(ok)}</option>`; }).join('')}</optgroup>`;
+      return `<optgroup label="${esc(cat.name)}">${rs.map(r => { const ps = cvInputPortsOf(r), ok = cvOutputKindOf(r); return `<option value="${esc(r.id)}">${esc(r.name)} · 入:${ps.length ? ps.map(p => CV_FIELD_LABELS[p.key] || cvKindLabel(p.kind)).join('+') : '无'} 出:${cvKindLabel(ok)}</option>`; }).join('')}</optgroup>`;
     }).join('');
-    sel.innerHTML = '<option value="">＋ 选择要加入画布的工作流…</option>' + groups;
+    sel.innerHTML = '<option value="">＋ 选择要加入画布的节点 / 素材…</option>'
+      + `<optgroup label="画布素材入参（非工作流，直接选图 / 选视频）">`
+      + `<option value="${CV_ASSET_RECIPE}:image">🖼 导入图片（素材节点 · 输出图片）</option>`
+      + `<option value="${CV_ASSET_RECIPE}:video">🎬 导入视频（素材节点 · 输出视频）</option></optgroup>` + groups;
   }
   cvRenderStage();
   cvSetStatus(cvCur ? (cvDirty ? '未保存…' : '已保存') : '未保存', cvDirty ? 'warn' : 'info');
@@ -3518,22 +3544,36 @@ function cvRenderStage(){
   cvRenderEdges();
 }
 /* ---- 画布图片选择图库（从左侧滑出的抽屉：缩略图网格 / 搜索 / 分组 / 悬停放大预览） ---- */
-let cvPickerKey = null, cvPickTab = 'all';
+let cvPickerKey = null, cvPickTab = 'all', cvPickerVideo = false;
 function cvPickerCurVal(){ const k = cvPickerKey; const hid = k && document.getElementById('cvf_' + k); return hid ? hid.value : ''; }
 function cvOpenPicker(k){
   if(!cvDraft) return;
   cvDraftCollect();
-  cvPickerKey = k; cvPickTab = 'all';
+  cvPickerKey = k; cvPickTab = 'all'; cvPickerVideo = false;
   const t = document.getElementById('cvPickerTitle'); if(t) t.textContent = '选择图片 · ' + (CV_FIELD_LABELS[k] || k);
   const sr = document.getElementById('cvPickerSearch'); if(sr) sr.value = '';
   const m = document.getElementById('cvPickerMask'); if(m) m.classList.add('open');
   const p = document.getElementById('cvPicker'); if(p) p.classList.add('open');
   cvRenderPicker();
 }
+async function cvOpenVideoPicker(k){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvPickerKey = k; cvPickTab = 'all'; cvPickerVideo = true;
+  const t = document.getElementById('cvPickerTitle'); if(t) t.textContent = '选择视频 · ' + (CV_FIELD_LABELS[k] || k);
+  const sr = document.getElementById('cvPickerSearch'); if(sr) sr.value = '';
+  const m = document.getElementById('cvPickerMask'); if(m) m.classList.add('open');
+  const p = document.getElementById('cvPicker'); if(p) p.classList.add('open');
+  cvRenderPicker();
+  try{
+    const r = await (await fetch('/api/video_inputs')).json();
+    if(r && Array.isArray(r.inputs)){ D.videoInputs = r.inputs; cvRenderPicker(); }
+  }catch(e){}
+}
 function cvClosePicker(){
   const m = document.getElementById('cvPickerMask'); if(m) m.classList.remove('open');
   const p = document.getElementById('cvPicker'); if(p) p.classList.remove('open');
-  cvPickerKey = null;
+  cvPickerKey = null; cvPickerVideo = false;
 }
 function cvPickTabSet(tab){
   cvPickTab = tab;
@@ -3544,7 +3584,7 @@ function cvRenderPicker(){
   const grid = document.getElementById('cvPickerGrid'); if(!grid) return;
   const q = String((document.getElementById('cvPickerSearch') || {}).value || '').trim().toLowerCase();
   const cur = cvPickerCurVal();
-  const all = cvInputItems();
+  const all = cvPickerVideo ? ((D && D.videoInputs) || []) : cvInputItems();
   const cnt = d => all.filter(x => (x.dir || 'input') === d).length;
   document.querySelectorAll('#cvPickerTabs button').forEach(b => {
     const t = b.dataset.tab;
@@ -3556,9 +3596,10 @@ function cvRenderPicker(){
   if(cvPickTab !== 'all') items = items.filter(x => (x.dir || 'input') === cvPickTab);
   if(q) items = items.filter(x => String(x.name || '').toLowerCase().includes(q));
   const info = document.getElementById('cvPickerInfo');
-  if(info) info.textContent = items.length ? ('共 ' + items.length + ' 张 · 点击选中') : '';
+  const unit = cvPickerVideo ? '个视频' : '张';
+  if(info) info.textContent = items.length ? ('共 ' + items.length + ' ' + unit + ' · 点击选中') : '';
   if(!items.length){
-    grid.innerHTML = '<div class="cv-pick-empty">' + (q ? '没有匹配「' + esc(q) + '」的图片' : '这个目录里没有图片') + '<br>可以点下方「⬆ 上传新图」，或「✎ output 文件名」手动填写</div>';
+    grid.innerHTML = '<div class="cv-pick-empty">' + (q ? ('没有匹配「' + esc(q) + '」的' + cvKindLabel(cvPickerVideo ? 'video' : 'image')) : ('这个目录里没有' + cvKindLabel(cvPickerVideo ? 'video' : 'image'))) + '<br>可以点下方「⬆ 上传」，或「✎ output 文件名」手动填写</div>';
     return;
   }
   const maxShow = 300;
@@ -3566,10 +3607,13 @@ function cvRenderPicker(){
   grid.innerHTML = shown.map(x => {
     const v = cvImgValOf(x), url = x.url || cvImgUrlFor(v), nm = x.name || v;
     const dirTag = x.dir === 'output' ? 'output' : x.dir === 'local_output' ? '本机' : 'input';
+    const thumb = cvPickerVideo
+      ? `<span style="font-size:28px">🎬</span><span style="font-size:10px;padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(String(nm).split('/').pop())}</span>`
+      : `<img class="preview-img" src="${esc(url)}" loading="lazy" data-src="${esc(url)}" data-kind="image" data-title="${esc(nm)}" data-meta="${esc(cvImgLabel(x))}" alt="" onerror="this.style.visibility='hidden'">`;
     return `<div class="cv-pick-tile ${v === cur ? 'on' : ''}" data-val="${escAttr(v)}" onclick="cvPickImgFromGallery(this.dataset.val)" title="${esc(cvImgLabel(x))}">
-      <div class="th"><img class="preview-img" src="${esc(url)}" loading="lazy" data-src="${esc(url)}" data-kind="image" data-title="${esc(nm)}" data-meta="${esc(cvImgLabel(x))}" alt="" onerror="this.style.visibility='hidden'"></div>
+      <div class="th" style="${cvPickerVideo ? 'display:flex;flex-direction:column;align-items:center;justify-content:center' : ''}">${thumb}</div>
       <div class="nm">${esc(nm)}</div><span class="dr">${dirTag}</span>${v === cur ? '<span class="ck2">✓</span>' : ''}</div>`;
-  }).join('') + (items.length > maxShow ? `<div class="cv-pick-empty">只显示前 ${maxShow} 张，请用上方搜索缩小范围</div>` : '');
+  }).join('') + (items.length > maxShow ? `<div class="cv-pick-empty">只显示前 ${maxShow} 个，请用上方搜索缩小范围</div>` : '');
 }
 function cvPickImgFromGallery(v){
   const k = cvPickerKey; if(!k || !cvDraft) return;
@@ -3594,6 +3638,7 @@ async function cvPickerUpload(inp){
     const r = await (await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({filename: file.name, data: b64})})).json();
     if(r && r.ok){
       try{ const j = await (await fetch('/api/inputs')).json(); if(j && j.inputs) D.inputs = j.inputs; }catch(e){}
+      if(cvIsVidField(k)){ try{ const j = await (await fetch('/api/video_inputs')).json(); if(j && j.inputs) D.videoInputs = j.inputs; }catch(e){} }
       if(cvDraft) cvDraft.fields[k] = r.name;
       cvClosePicker();
       cvRerenderNodeModal();
@@ -4002,47 +4047,60 @@ async function cvResumeRun(){
 }
 
 function cvNodeHtml(n){
-  const rec = R(n.recipe_id) || {};
-  const title = n.title || rec.name || n.recipe_id;
-  const cat = cvCatName(rec.category);
-  const port = cvInputPortOf(rec);
-  const outKind = cvOutputKindOf(rec);
+  const isAsset = cvIsAssetNode(n);
+  const rec = isAsset ? null : (R(n.recipe_id) || {});
+  const title = n.title || (isAsset ? '导入素材' : (rec.name || n.recipe_id));
+  const cat = isAsset ? '画布素材入参（非工作流）' : cvCatName(rec.category);
+  const ports = isAsset ? [] : cvInputPortsOf(rec);
+  const outKind = cvOutputKindOf(rec, n);
   const st = cvStatusMap[n.id] || {};
   const outs = cvRunResults[n.id] || [];
   const f = n.fields || {};
-  const inc = cvIncomingEdge(n.id);
   const dis = cvNodeDisabledNames(n);
   const extraL = Array.isArray(n.extra) ? n.extra : [];
   const ov = n.overrides || {};
   const ovCount = Object.keys(ov).filter(k => ov[k]).length;
-  const miss = rec.id ? cvMissingModels(n.recipe_id, n) : [];
+  const miss = (!isAsset && rec.id) ? cvMissingModels(n.recipe_id, n) : [];
+  const linkedCount = ports.filter(p => cvIncomingEdge(n.id, p.key)).length;
   let sum = '';
-  if(f.prompt) sum = '提示词：' + String(f.prompt).slice(0, 40) + (String(f.prompt).length > 40 ? '…' : '');
-  else if(port && f[port.key]) sum = cvKindLabel(port.kind) + '：' + cvImgShortName(f[port.key]).slice(0, 34);
-  else if(f.width && f.height) sum = '尺寸：' + f.width + ' × ' + f.height;
-  else if(rec.id && rec.fields && Object.keys(rec.fields).length) sum = '点「✎ 参数」填写配置';
-  else sum = '无需参数，直接运行即可';
-  const extra = [];
-  let inputThumb = '';
-  if(port){
-    const v = f[port.key];
-    if(inc){
-      const sn = (cvCur.nodes || []).find(x => x.id === inc.from);
-      const sname = (sn && (sn.title || (R(sn.recipe_id) || {}).name)) || '上游节点';
-      extra.push('上游: ' + String(sname).slice(0, 18));
-    } else if(v){
-      extra.push(cvKindLabel(port.kind) + ':' + cvImgShortName(v).split('/').pop().slice(0, 22));
-      if(port.kind === 'image'){ const u = cvImgUrlFor(v); if(u) inputThumb = `<img src="${esc(u)}" alt="" data-src="${esc(u)}" data-kind="image" data-title="${esc(cvImgShortName(v))}" data-meta="节点输入图片" onerror="this.style.visibility='hidden'">`; }
-    } else {
-      extra.push('⚠ 未选' + cvKindLabel(port.kind) + '（点「✎ 参数」选择，或接上游）');
+  const extra = [], thumbs = [];
+  if(isAsset){
+    const kind = outKind, val = String(f.value || '');
+    sum = val ? (cvKindLabel(kind) + '：' + cvImgShortName(val).slice(0, 56)) : ('点「选择' + cvKindLabel(kind) + '」导入素材');
+    extra.push(val ? ('素材类型：' + cvKindLabel(kind)) : '⚠ 尚未选择素材');
+    if(val && kind === 'image'){
+      const u = cvImgUrlFor(val);
+      if(u) thumbs.push(`<div class="cv-node-inthumb"><img src="${esc(u)}" alt="" data-src="${esc(u)}" data-kind="image" data-title="${esc(cvImgShortName(val))}" data-meta="画布导入图片" onerror="this.style.visibility='hidden'"><span>${esc(cvImgShortName(val).split('/').pop().slice(0, 20))}</span></div>`);
     }
+  } else {
+    if(f.prompt) sum = '提示词：' + String(f.prompt).slice(0, 40) + (String(f.prompt).length > 40 ? '…' : '');
+    else if(ports.length && ports.some(p => f[p.key])) sum = ports.filter(p => f[p.key]).map(p => (CV_FIELD_LABELS[p.key] || p.label) + '：' + cvImgShortName(f[p.key]).slice(0, 24)).join(' · ');
+    else if(f.width && f.height) sum = '尺寸：' + f.width + ' × ' + f.height;
+    else if(rec.id && rec.fields && Object.keys(rec.fields).length) sum = '点「✎ 参数」填写配置';
+    else sum = '无需参数，直接运行即可';
+    for(const p of ports){
+      const inc = cvIncomingEdge(n.id, p.key), v = f[p.key], lb = CV_FIELD_LABELS[p.key] || p.label;
+      if(inc){
+        const sn = (cvCur.nodes || []).find(x => x.id === inc.from);
+        const sname = (sn && (sn.title || (R(sn.recipe_id) || {}).name || (cvIsAssetNode(sn) ? '导入素材' : ''))) || '上游节点';
+        extra.push(lb + ' ← ' + String(sname).slice(0, 18));
+      } else if(v){
+        extra.push(lb + '：' + cvImgShortName(v).split('/').pop().slice(0, 22));
+        if(p.kind === 'image'){
+          const u = cvImgUrlFor(v);
+          if(u) thumbs.push(`<div class="cv-node-inthumb"><img src="${esc(u)}" alt="" data-src="${esc(u)}" data-kind="image" data-title="${esc(cvImgShortName(v))}" data-meta="节点输入 · ${esc(lb)}" onerror="this.style.visibility='hidden'"><span>${esc(lb)}</span></div>`);
+        }
+      } else {
+        extra.push('⚠ 未选' + lb + '（点「✎ 参数」选，或接上游）');
+      }
+    }
+    if(f.width && f.height) extra.push(f.width + '×' + f.height);
+    if(f.steps) extra.push(f.steps + ' 步');
+    if(f.denoise != null && f.denoise !== '') extra.push('dn ' + f.denoise);
+    if(dis.length) extra.push('已移除 ' + dis.length + ' 个模型');
+    if(extraL.length) extra.push('追加 LoRA ' + extraL.length);
+    if(ovCount) extra.push('已覆盖 ' + ovCount + ' 个模型');
   }
-  if(f.width && f.height) extra.push(f.width + '×' + f.height);
-  if(f.steps) extra.push(f.steps + ' 步');
-  if(f.denoise != null && f.denoise !== '') extra.push('dn ' + f.denoise);
-  if(dis.length) extra.push('已移除 ' + dis.length + ' 个模型');
-  if(extraL.length) extra.push('追加 LoRA ' + extraL.length);
-  if(ovCount) extra.push('已覆盖 ' + ovCount + ' 个模型');
   let outHtml = '';
   if(outs && outs.length){
     outHtml = `<div class="cv-node-out">
@@ -4051,33 +4109,39 @@ function cvNodeHtml(n){
       ${outs.length > 4 ? `<div class="cv-out-more">还有 ${outs.length - 4} 个输出，可在下方「画布运行结果」查看全部</div>` : ''}
     </div>`;
   }
-  return `<div class="cv-node ${st.cls || ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
+  const portsHtml = ports.length
+    ? `<div class="cv-in-ports">${ports.map(p => {
+        const inc = cvIncomingEdge(n.id, p.key);
+        return `<div class="cv-in-port ${inc ? 'linked' : ''}" data-node="${esc(n.id)}" data-field="${esc(p.key)}" data-kind="${p.kind}" onclick="cvEditNode('${escJs(n.id)}')" style="cursor:pointer" title="输入口（${esc(p.label)} · ${cvKindLabel(p.kind)}）：把上游节点的「输出」拖到这里；${inc ? '已接上游连线，点可查看/断开' : '不连线时点这里直接选图/上传'}">◀ ${esc(p.label)}${inc ? ' ✓' : ''}</div>`;
+      }).join('')}</div>`
+    : `<div class="cv-in-port none" title="${isAsset ? '素材节点是流程起点，没有入参口' : '这个工作流没有输入口（只能当流程的开头）'}">${isAsset ? '素材起点' : '无可接输入'}</div>`;
+  return `<div class="cv-node ${st.cls || ''} ${isAsset ? 'asset' : ''}" data-id="${esc(n.id)}" style="left:${Math.round(n.x || 0)}px;top:${Math.round(n.y || 0)}px">
     <div class="cv-node-hd" onpointerdown="cvDragStart(event,'${escJs(n.id)}')">
       <b title="${esc(title)}">${esc(title)}</b>
-      <button type="button" class="cv-x" title="从画布删除这个工作流节点" onclick="event.stopPropagation();cvDelNode('${escJs(n.id)}')">✕</button>
+      <button type="button" class="cv-x" title="从画布删除这个节点" onclick="event.stopPropagation();cvDelNode('${escJs(n.id)}')">✕</button>
     </div>
-    <div class="cv-node-sub">${esc(cat)}${rec.id ? '' : ' · （工作流已不存在）'}${inc ? ' · 已接上游' : ''}${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 模型</span>` : ''}</div>
+    <div class="cv-node-sub">${esc(cat)}${!isAsset && !rec.id ? ' · （工作流已不存在）' : ''}${(linkedCount || (isAsset && f.value)) ? ' · 已就绪' : ''}${miss.length ? ` · <span style="color:var(--err)">缺 ${miss.length} 模型</span>` : ''}</div>
     <div class="cv-ports">
-      ${port ? `<div class="cv-in-port" data-node="${esc(n.id)}" data-kind="${port.kind}" onclick="cvEditNode('${escJs(n.id)}')" style="cursor:pointer" title="输入口（${cvKindLabel(port.kind)}）：把上游节点的「输出」拖到这里，运行时用上游输出的${cvKindLabel(port.kind)}；不连线时点这里（或「✎ 参数」）可以直接选图/上传">◀ ${port.label}</div>`
-             : `<div class="cv-in-port none" title="这个工作流没有输入口（只能当流程的开头）">无可接输入</div>`}
-      <div class="cv-out-port" data-node="${esc(n.id)}" data-kind="${outKind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}')" title="输出口（${cvKindLabel(outKind)}）：按住拖到下一个节点左侧的输入圆点">输出${cvKindLabel(outKind)} ●</div>
+      ${portsHtml}
+      <div class="cv-out-port" data-node="${esc(n.id)}" data-kind="${outKind}" onpointerdown="cvOutDown(event,'${escJs(n.id)}')" title="输出口（${cvKindLabel(outKind)}）：按住拖到下一个节点左侧对应输入口">输出${cvKindLabel(outKind)} ●</div>
     </div>
     <div class="cv-node-sum" title="${esc(sum)}">${esc(sum)}</div>
-    ${inputThumb ? `<div class="cv-node-inthumb">${inputThumb}<span>输入图</span></div>` : ''}
+    ${thumbs.length ? `<div class="cv-node-inthumbs">${thumbs.join('')}</div>` : ''}
     ${extra.length ? `<div class="cv-node-extra">${extra.map(esc).join(' · ')}</div>` : ''}
     ${miss.length ? `<div class="cv-node-miss">缺 ${miss.length} 个模型：${esc(miss.slice(0, 2).map(x => String(x.name).split('/').pop()).join('、'))}${miss.length > 2 ? ' 等' : ''} <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">查看 / ⬇ 下载</button></div>` : ''}
     ${outHtml}
     <div class="cv-node-st ${st.cls || ''}" id="cvst_${escJs(n.id)}">${esc(st.text || '待运行')}</div>
+    ${isAsset ? `<div class="cv-asset-acts"><button type="button" class="btn sec" onclick="cvEditNode('${escJs(n.id)}')">${outKind === 'video' ? '🎬 选择视频 / 上传' : '🖼 选择图片 / 上传'}</button></div>` : ''}
     <div class="cv-node-acts">
-      <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">✎ 参数</button>
-      <button type="button" class="ghost" onclick="cvRunNode('${escJs(n.id)}')" title="只运行这一个节点；上游有连线时用上游上次运行输出的图片/视频">▶ 单跑</button>
+      <button type="button" class="ghost" onclick="cvEditNode('${escJs(n.id)}')">✎ ${isAsset ? '素材设置' : '参数'}</button>
+      <button type="button" class="ghost" onclick="cvRunNode('${escJs(n.id)}')" title="${isAsset ? '检查素材是否就绪' : '只运行这一个节点；上游有连线时用上游上次运行输出的图片/视频'}">▶ ${isAsset ? '就绪' : '单跑'}</button>
     </div>
   </div>`;
 }
-function cvPortPos(id, side){
+function cvPortPos(id, side, field){
   const stage = document.getElementById('cvStage'); const node = cvNodeEl(id);
   if(!stage || !node) return null;
-  const sel = side === 'out' ? '.cv-out-port' : '.cv-in-port';
+  const sel = side === 'out' ? '.cv-out-port' : (field ? `.cv-in-port[data-field="${field}"]` : '.cv-in-port');
   const p = node.querySelector(sel); if(!p) return null;
   const sr = stage.getBoundingClientRect(), r = p.getBoundingClientRect();
   const x = side === 'out' ? (r.right - sr.left + stage.scrollLeft) : (r.left - sr.left + stage.scrollLeft);
@@ -4090,7 +4154,7 @@ function cvRenderEdges(){
   let h = `<defs><marker id="cvArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker></defs>`;
   if(cvCur){
     for(const e of (cvCur.edges || [])){
-      const p1 = cvPortPos(e.from, 'out'), p2 = cvPortPos(e.to, 'in');
+      const p1 = cvPortPos(e.from, 'out'), p2 = cvPortPos(e.to, 'in', e.to_field);
       if(!p1 || !p2) continue;
       const dx = Math.max(50, Math.abs(p2.x - p1.x) * 0.45);
       const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
@@ -4143,9 +4207,10 @@ function cvOnPointerMove(ev){
     cvConnect.bad = false;
     if(inp){
       inp.classList.add('hot');
-      const fromRec = R((cvCur.nodes.find(n => n.id === cvConnect.from) || {}).recipe_id);
-      const toRec = R((cvCur.nodes.find(n => n.id === inp.dataset.node) || {}).recipe_id);
-      const fromKind = cvOutputKindOf(fromRec), toPort = cvInputPortOf(toRec);
+      const fromNode = cvCur.nodes.find(n => n.id === cvConnect.from) || {};
+      const toNode = cvCur.nodes.find(n => n.id === inp.dataset.node) || {};
+      const fromKind = cvOutputKindOf(R(fromNode.recipe_id), fromNode);
+      const toPort = cvInputPortsOf(R(toNode.recipe_id)).find(p => p.key === inp.dataset.field);
       cvConnect.bad = !(toPort && toPort.kind === fromKind);
     }
     cvRenderEdges();
@@ -4160,7 +4225,7 @@ function cvOnPointerUp(ev){
     document.querySelectorAll('.cv-in-port.hot').forEach(x => x.classList.remove('hot'));
     const t = document.elementFromPoint(ev.clientX, ev.clientY);
     const inp = t && t.closest ? t.closest('.cv-in-port[data-node]') : null;
-    if(inp && !c.bad) cvConnectNodes(c.from, inp.dataset.node);
+    if(inp && !c.bad) cvConnectNodes(c.from, inp.dataset.node, inp.dataset.field || '');
     cvRenderEdges();
   }
 }
@@ -4173,28 +4238,30 @@ function cvOutDown(ev, id){
   document.addEventListener('pointerup', cvOnPointerUp);
   cvRenderEdges();
 }
-function cvConnectNodes(from, to){
+function cvConnectNodes(from, to, field){
   if(cvRunBusy){ toast('画布正在运行中，等运行完成后再调整连线'); return; }
   if(!cvCur || from === to) return;
   const a = cvCur.nodes.find(n => n.id === from), b = cvCur.nodes.find(n => n.id === to);
   if(!a || !b) return;
   const ra = R(a.recipe_id) || {}, rb = R(b.recipe_id) || {};
-  const port = cvInputPortOf(rb);
+  const ports = cvInputPortsOf(rb);
+  const port = field ? ports.find(p => p.key === field) : ports[0];
   if(!port){ toast('「' + (b.title || rb.name || '该节点') + '」没有输入口，不能接上游输出'); return; }
-  const fromKind = cvOutputKindOf(ra);
+  const fromKind = cvOutputKindOf(ra, a);
   if(port.kind !== fromKind){
-    toast('类型不匹配：上游输出的是' + cvKindLabel(fromKind) + '，只能接「输入' + cvKindLabel(fromKind) + '」的工作流（这个节点要输入' + cvKindLabel(port.kind) + '）');
+    toast('类型不匹配：上游输出的是' + cvKindLabel(fromKind) + '，只能接「' + cvKindLabel(fromKind) + '」输入口（这个口要输入' + cvKindLabel(port.kind) + '）');
     return;
   }
   // 防环
   const adj = {}; (cvCur.edges || []).forEach(e => { (adj[e.from] = adj[e.from] || []).push(e.to); });
   const seen = new Set(); const stack = [to];
   while(stack.length){ const c = stack.pop(); if(c === from){ toast('会形成环路，已取消连线'); return; } if(seen.has(c)) continue; seen.add(c); (adj[c] || []).forEach(x => stack.push(x)); }
-  // 一个输入口只连一条：替换已有入边
-  cvCur.edges = (cvCur.edges || []).filter(e => e.to !== to);
-  cvCur.edges.push({id: cvUid('e'), from, to});
+  // 同一个输入口只连一条：替换该字段已有入边；首尾帧等不同字段可各连一条
+  const fld = String(field || port.key || '');
+  cvCur.edges = (cvCur.edges || []).filter(e => !(e.to === to && String(e.to_field || '') === fld));
+  cvCur.edges.push({id: cvUid('e'), from, to, to_field: fld});
   cvMarkDirty(); cvRenderStage();
-  toast('已连线：' + (a.title || ra.name || from) + '（输出' + cvKindLabel(fromKind) + '）→ ' + (b.title || rb.name || to) + '（输入' + cvKindLabel(port.kind) + '）');
+  toast('已连线：' + (a.title || ra.name || from) + '（输出' + cvKindLabel(fromKind) + '）→ ' + (b.title || rb.name || to) + '（' + (CV_FIELD_LABELS[fld] || port.label) + '）');
 }
 function cvDelEdge(id){
   if(cvRunBusy){ toast('画布正在运行中，等运行完成后再调整连线'); return; }
@@ -4241,10 +4308,26 @@ function cvAddWorkflow(rid){
   toast('已添加工作流：' + rec.name);
   setTimeout(() => { try{ cvEditNode(id); }catch(e){} }, 60);
 }
+function cvAddAsset(kind){
+  if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再添加节点'); return; }
+  if(!cvCur){ toast('请先新建或选择一个画布'); return; }
+  const k = kind === 'video' ? 'video' : 'image';
+  const nodes = cvCur.nodes || [], idx = nodes.length;
+  const x = 40 + (idx % 3) * 330, y = 40 + Math.floor(idx / 3) * 380;
+  const id = cvUid('a');
+  cvCur.nodes.push({id, recipe_id: CV_ASSET_RECIPE, x, y, title: k === 'video' ? '导入视频' : '导入图片',
+                    fields: {kind: k, value: ''}, disabled: [], extra: [], overrides: {}, last_outputs: []});
+  cvStatusMap[id] = {cls: '', text: '待选择素材'};
+  cvMarkDirty(); cvRenderStage();
+  toast('已添加「导入' + cvKindLabel(k) + '」素材节点，点节点上的「选择' + cvKindLabel(k) + '」即可导入');
+  setTimeout(() => { try{ cvEditNode(id); }catch(e){} }, 60);
+}
 function cvAddSelected(){
   const sel = document.getElementById('cvAddSel'); if(!sel) return;
-  const rid = sel.value; if(!rid){ toast('先在下拉里选一个工作流'); return; }
-  cvAddWorkflow(rid); sel.value = '';
+  const rid = sel.value; if(!rid){ toast('先在下拉里选一个工作流或素材节点'); return; }
+  if(rid.indexOf(CV_ASSET_RECIPE + ':') === 0) cvAddAsset(rid.slice(CV_ASSET_RECIPE.length + 1));
+  else cvAddWorkflow(rid);
+  sel.value = '';
 }
 
 /* ---- 新建 / 删除 / 保存画布 ---- */
@@ -4329,6 +4412,9 @@ function cvImgUrlFor(val){
   }
   return '/api/view?' + new URLSearchParams({filename: s, type: 'input'}).toString();
 }
+function cvIsVidField(k){
+  return CV_VID_KEYS.includes(k) || (k === 'value' && !!(cvDraft && cvDraft.fields && cvDraft.fields.kind === 'video'));
+}
 function cvRenderImgPreview(k, val){
   const box = document.getElementById('cvprev_' + k), dim = document.getElementById('cvdim_' + k);
   if(!box) return;
@@ -4338,7 +4424,7 @@ function cvRenderImgPreview(k, val){
     v = sel ? sel.value : ((cvDraft && cvDraft.fields[k]) || '');
   }
   v = String(v == null ? '' : v);
-  const isVid = CV_VID_KEYS.includes(k);
+  const isVid = cvIsVidField(k);
   if(!v){
     box.innerHTML = `<span style="font-size:18px">${isVid ? '🎬' : '🖼'}</span><span>未选择</span>`;
     if(dim) dim.textContent = isVid ? '未选择视频：可在下面直接选/上传，或连接上游工作流的输出' : '未选择图片：可在下面直接选（input / output / 本机 output）、上传，或连接上游工作流的输出';
@@ -4380,9 +4466,15 @@ function cvInitDraft(n, rec){
 function cvEditNode(id){
   if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再修改参数'); return; }
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === id); if(!n) return;
-  const rec = R(n.recipe_id); if(!rec){ toast('该节点对应的工作流已不存在'); return; }
-  cvEditingId = id;
-  cvDraft = cvInitDraft(n, rec);
+  if(cvIsAssetNode(n)){
+    cvEditingId = id;
+    cvDraft = {title: n.title || '导入素材', fields: {kind: (n.fields && n.fields.kind) || 'image', value: (n.fields && n.fields.value) || ''},
+               disabled: [], extra: [], overrides: {}};
+  } else {
+    const rec = R(n.recipe_id); if(!rec){ toast('该节点对应的工作流已不存在'); return; }
+    cvEditingId = id;
+    cvDraft = cvInitDraft(n, rec);
+  }
   const m = document.getElementById('cvNodeModal');
   cvRenderNodeModal();
   if(m){
@@ -4398,8 +4490,15 @@ function closeCvNodeModal(){
 function cvDraftCollect(){
   if(!cvDraft || !cvEditingId) return;
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === cvEditingId);
-  const rec = n && R(n.recipe_id); if(!rec) return;
+  if(!n) return;
   const t = document.getElementById('cvf_title'); if(t) cvDraft.title = t.value.trim();
+  if(cvIsAssetNode(n)){
+    const kd = document.getElementById('cvf_kind'), vl = document.getElementById('cvf_value');
+    if(kd) cvDraft.fields.kind = kd.value;
+    if(vl) cvDraft.fields.value = vl.value;
+    return;
+  }
+  const rec = R(n.recipe_id); if(!rec) return;
   for(const k of Object.keys(rec.fields || {})){
     const el = document.getElementById('cvf_' + k);
     if(k === 'switch'){ if(el) cvDraft.fields[k] = !!el.checked; continue; }
@@ -4429,6 +4528,7 @@ async function cvUploadImg(inp, k){
     const r = await (await fetch('/api/upload', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({filename: file.name, data: b64})})).json();
     if(r && r.ok){
       try{ const j = await (await fetch('/api/inputs')).json(); if(j && j.inputs) D.inputs = j.inputs; }catch(e){}
+      if(cvIsVidField(k)){ try{ const j = await (await fetch('/api/video_inputs')).json(); if(j && j.inputs) D.videoInputs = j.inputs; }catch(e){} }
       if(cvDraft) cvDraft.fields[k] = r.name;
       cvRerenderNodeModal();
       toast('已上传 ' + r.name + ' 到 ComfyUI input 目录');
@@ -4552,12 +4652,51 @@ function cvDownloadModel(dir, name){
   try{ cvSaveNodeModal(true); }catch(e){}
   dlDownloadMissing(dir, name);
 }
+function cvAssetKindChanged(kind){
+  if(!cvDraft) return;
+  cvDraftCollect();
+  cvDraft.fields.kind = kind;
+  cvDraft.title = (cvDraft.title || '').replace(/^导入(图片|视频)$/, '') ? cvDraft.title : ('导入' + cvKindLabel(kind));
+  cvRerenderNodeModal();
+}
+function cvRenderAssetModal(n){
+  const d = cvDraft.fields || {}, isVid = String(d.kind || 'image') === 'video';
+  const cur = String(d.value || '');
+  let html = `<div class="cv-note"><b>画布素材入参（非工作流）</b> · 不调用 ComfyUI，只提供一张图片或一段视频给下游节点；直接从这个节点右侧「输出图片 / 输出视频」拖线到工作流左侧对应入口即可（首帧、尾帧可各接一个素材节点）</div>`;
+  html += `<div class="fld"><label>节点名称（显示在画布上）</label><input id="cvf_title" type="text" value="${esc(cvDraft.title || '')}"></div>`;
+  html += `<div class="fld"><label>素材类型</label><select id="cvf_kind" onchange="cvAssetKindChanged(this.value)">
+    <option value="image" ${isVid ? '' : 'selected'}>🖼 图片（输出图片，可接首帧图 / 尾帧图 / 输入图片 / 参考图）</option>
+    <option value="video" ${isVid ? 'selected' : ''}>🎬 视频（输出视频，可接输入视频）</option></select></div>`;
+  const ctlHtml = isVid
+    ? `<input type="hidden" id="cvf_value" value="${esc(cur)}">
+       <button type="button" class="btn sec cv-imgselbtn" onclick="cvOpenVideoPicker('value')">🎬 选择视频（input / output）</button>
+       <button type="button" class="ghost" onclick="document.getElementById('cvup_value').click()">⬆ 上传视频</button>
+       <input type="file" id="cvup_value" accept="video/*" style="display:none" onchange="cvUploadImg(this,'value')">
+       <button type="button" class="ghost" onclick="cvApplyManualOutput('value')">✎ output 文件名</button>
+       ${cur ? `<button type="button" class="ghost" onclick="cvClearImg('value')">清空</button>` : ''}`
+    : `<input type="hidden" id="cvf_value" value="${esc(cur)}">
+       <button type="button" class="btn sec cv-imgselbtn" onclick="cvOpenPicker('value')">🖼 选择图片 / 换一张</button>
+       <button type="button" class="ghost" onclick="document.getElementById('cvup_value').click()">⬆ 上传</button>
+       <input type="file" id="cvup_value" accept="image/*" style="display:none" onchange="cvUploadImg(this,'value')">
+       <button type="button" class="ghost" onclick="cvApplyManualOutput('value')">✎ output 文件名</button>
+       ${cur ? `<button type="button" class="ghost" onclick="cvClearImg('value')">清空</button>` : ''}`;
+  html += `<div class="cv-sec">
+    <div class="mtitle">${isVid ? '导入视频' : '导入图片'} <small>${isVid ? '从 input / output 目录选视频，或上传、手填 output 相对路径' : '从 input / output / 本机 output 选图（带缩略图预览），或上传'}</small></div>
+    <div class="cv-imgpick">
+      <div class="cv-imgprev" id="cvprev_value" ${isVid ? '' : `onclick="cvOpenPicker('value')" style="cursor:pointer"`}></div>
+      <div class="cv-imgcol"><div class="cv-imgrow">${ctlHtml}</div><div class="cv-imgdim" id="cvdim_value"></div></div>
+    </div>
+  </div>`;
+  const m = document.getElementById('cvNodeModalBody');
+  if(m) m.innerHTML = html;
+  cvRenderImgPreview('value', cur);
+}
 function cvRenderNodeModal(){
   if(!cvDraft || !cvEditingId || !cvCur) return;
   const n = cvCur.nodes.find(x => x.id === cvEditingId); if(!n) return;
+  if(cvIsAssetNode(n)){ cvRenderAssetModal(n); return; }
   const rec = R(n.recipe_id); if(!rec){ closeCvNodeModal(); return; }
   const f = rec.fields || {}, d = cvDraft.fields || {};
-  const inc = cvIncomingEdge(cvEditingId);
   const cm = CM(), mods = effectiveModels();
   const handled = new Set(['prompt','negative','image','ref_image','start_image','end_image','video','seed','steps','cfg','denoise','length','lora','ip_weight','switch','width','height']);
   let html = '';
@@ -4568,8 +4707,9 @@ function cvRenderNodeModal(){
   const imgKeys = Object.keys(f).filter(k => CV_IMG_KEYS.includes(k) || CV_VID_KEYS.includes(k));
   for(const k of imgKeys){
     const lb = CV_FIELD_LABELS[k] || k;
-    const isVid = CV_VID_KEYS.includes(k);
+    const isVid = cvIsVidField(k);
     const cur = d[k] == null ? '' : String(d[k]);
+    const inc = cvIncomingEdge(cvEditingId, k);
     let incHtml = '';
     if(inc){
       const srcN = (cvCur.nodes || []).find(x => x.id === inc.from);
@@ -4581,6 +4721,7 @@ function cvRenderNodeModal(){
     }
     const ctlHtml = isVid
       ? `<input type="text" id="cvf_${k}" value="${esc(cur)}" placeholder="视频文件名" oninput="cvRenderImgPreview('${k}', this.value)" style="flex:1;min-width:160px">
+         <button type="button" class="btn sec cv-imgselbtn" onclick="cvOpenVideoPicker('${k}')">🎬 选择视频</button>
          <button type="button" class="ghost" onclick="document.getElementById('cvup_${k}').click()">⬆ 上传</button>
          <input type="file" id="cvup_${k}" accept="video/*" style="display:none" onchange="cvUploadImg(this,'${k}')">
          <button type="button" class="ghost" onclick="cvApplyManualOutput('${k}')" title="手动填所连 ComfyUI 的 output 目录里的相对路径">✎ output 文件名</button>`
@@ -4765,6 +4906,14 @@ function cvSaveNodeModal(silent){
   if(!cvCur || !cvEditingId || !cvDraft) return;
   cvDraftCollect();
   const n = cvCur.nodes.find(x => x.id === cvEditingId); if(!n) return;
+  if(cvIsAssetNode(n)){
+    const kd = String(cvDraft.fields.kind || 'image') === 'video' ? 'video' : 'image';
+    n.title = (cvDraft.title || '').trim() || ('导入' + cvKindLabel(kd));
+    n.fields = {kind: kd, value: String(cvDraft.fields.value || '')};
+    cvMarkDirty(); closeCvNodeModal(); cvRenderStage();
+    if(!silent) toast('已保存素材节点');
+    return;
+  }
   const rec = R(n.recipe_id); if(!rec){ closeCvNodeModal(); return; }
   n.title = (cvDraft.title || '').trim() || rec.name || n.recipe_id;
   const f = {};
@@ -4852,41 +5001,72 @@ function cvOutItemHtml(o){
     <a class="olink" href="${o.url}" target="_blank" title="${esc(o.name || '')}">${esc(o.name || '')}</a>
     ${o.url ? `<button type="button" class="odl" onclick="dlItemDownload('${escJs(o.url)}','${escJs(o.name || '')}')">⬇ 下载</button>` : ''}</div>`;
 }
+function cvVideoUrlFor(val){
+  const s = String(val == null ? '' : val);
+  if(!s) return '';
+  if(s.startsWith('localout::')) return '/file/output/' + s.slice('localout::'.length).split('/').map(encodeURIComponent).join('/');
+  const raw = s.replace(/ \[output\]$/, '');
+  const parts = raw.split('/'); const fn = parts.pop() || raw; const sub = parts.join('/');
+  return '/api/view?' + new URLSearchParams({filename: fn, subfolder: sub, type: s.endsWith(' [output]') ? 'output' : 'input'}).toString();
+}
 async function cvRunOne(id){
   const n = cvCur.nodes.find(x => x.id === id); if(!n) throw new Error('节点不存在');
+  const fields = {};
+  for(const [k, v] of Object.entries(n.fields || {})) fields[k] = v;
+  // 素材节点：不调用 ComfyUI，直接把选好的图片/视频作为输出供下游连线使用
+  if(cvIsAssetNode(n)){
+    const kind = fields.kind === 'video' ? 'video' : 'image';
+    const raw = String(fields.value || '');
+    const title = n.title || ('导入' + cvKindLabel(kind));
+    if(!raw) throw new Error('「' + title + '」还没有选择' + cvKindLabel(kind) + '：点节点上的「选择' + cvKindLabel(kind) + '」导入');
+    let val = raw;
+    if(val.startsWith('localout::') && kind === 'image'){
+      cvSetNodeSt(id, 'running', '正在准备本机 output 图片…');
+      const r = await (await fetch('/api/output_as_input', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rel: val.slice('localout::'.length)})})).json();
+      if(!r || !r.ok) throw new Error('本机 output 图片使用失败：' + ((r && r.error) || '未知错误'));
+      val = r.value;
+    }
+    const name = cvImgShortName(val).split('/').pop();
+    const out = {kind, name, url: kind === 'video' ? cvVideoUrlFor(val) : cvImgUrlFor(val)};
+    cvRunResults[id] = [out];
+    cvSetNodeSt(id, 'done', '✓ 素材就绪：' + String(name).slice(0, 26));
+    cvSessLog('info', '  素材节点就绪：' + cvKindLabel(kind) + ' ' + name);
+    return [out];
+  }
   const rec = R(n.recipe_id); if(!rec) throw new Error('节点对应的工作流/配方已不存在：' + n.recipe_id);
   const title = n.title || rec.name || n.recipe_id;
   const mm = cvMissingModels(n.recipe_id, n);
   if(mm.length) throw new Error('「' + title + '」缺少模型：' + mm.map(x => x.name).join('、') + '（点「✎ 参数」→ 模型配置里点「⬇ 下载」补充，或到模型下载页下载）');
   const comps = await cvGetDeps(n.recipe_id);
   if(comps.length) throw new Error('「' + title + '」缺少组件（自定义节点）：' + comps.map(c => c.type).join('、') + '，请先下载安装并重启 ComfyUI');
-  const fields = {};
-  for(const [k, v] of Object.entries(n.fields || {})) fields[k] = v;
-  const port = cvInputPortOf(rec);
-  const inc = cvIncomingEdge(id);
-  if(inc){
+  const ports = cvInputPortsOf(rec);
+  const upLabels = [];
+  // 每个输入口（首帧图 / 尾帧图 / 输入图片 / 输入视频）独立接上游输出
+  for(const port of ports){
+    const inc = cvIncomingEdge(id, port.key);
+    if(!inc) continue;
     const outs = cvRunResults[inc.from];
-    if(!outs || !outs.length) throw new Error('「' + title + '」上游节点还没有运行结果，请先点「▶ 运行画布」按顺序运行，或先单跑上游节点');
-    const needKind = port ? port.kind : 'image';
-    const media = outs.find(o => mediaKindOf(o) === needKind);
-    if(!media) throw new Error('「' + title + '」需要输入' + cvKindLabel(needKind) + '，但上游「' + ((cvCur.nodes.find(x => x.id === inc.from) || {}).title || '上游') + '」的输出里没有' + cvKindLabel(needKind) + '（输出类型不匹配）');
-    if(port){
-      fields[port.key] = cvOutToRef(media);
-      cvSetNodeSt(id, 'running', '已接上游' + cvKindLabel(needKind) + '：' + String(media.name || '').slice(0, 26));
-    }
-  } else if(port){
-    // 没接上游：直接用参数里选的图片/视频；本机 output 目录的图先转成 ComfyUI 可读的值（本机用 [output] 注解，远程自动上传到 input）
-    for(const [k, v] of Object.entries(fields)){
-      if(typeof v === 'string' && v.startsWith('localout::')){
-        cvSetNodeSt(id, 'running', '正在准备本机 output 图片…');
-        const r = await (await fetch('/api/output_as_input', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rel: v.slice('localout::'.length)})})).json();
-        if(!r || !r.ok) throw new Error('本机 output 图片使用失败：' + ((r && r.error) || '未知错误'));
-        fields[k] = r.value;
-      }
-    }
-    if(port && (fields[port.key] === '' || fields[port.key] === undefined || fields[port.key] === null))
-      throw new Error('「' + title + '」还没有选择' + cvKindLabel(port.kind) + '：点「✎ 参数」选择/上传，或把上游工作流的输出连到这个节点的输入口');
+    if(!outs || !outs.length) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」上游节点还没有运行结果，请先点「▶ 运行画布」按顺序运行，或先单跑上游节点');
+    const media = outs.find(o => mediaKindOf(o) === port.kind);
+    if(!media) throw new Error('「' + title + '」的「' + (CV_FIELD_LABELS[port.key] || port.label) + '」需要输入' + cvKindLabel(port.kind) + '，但上游「' + ((cvCur.nodes.find(x => x.id === inc.from) || {}).title || '上游') + '」的输出里没有' + cvKindLabel(port.kind) + '（输出类型不匹配）');
+    fields[port.key] = cvOutToRef(media);
+    upLabels.push((CV_FIELD_LABELS[port.key] || port.label) + '←' + String(media.name || '').slice(0, 22));
   }
+  // 本机 output 目录的图先转成 ComfyUI 可读的值（本机用 [output] 注解，远程自动上传到 input）
+  for(const [k, v] of Object.entries(fields)){
+    if(typeof v === 'string' && v.startsWith('localout::')){
+      cvSetNodeSt(id, 'running', '正在准备本机 output 图片…');
+      const r = await (await fetch('/api/output_as_input', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({rel: v.slice('localout::'.length)})})).json();
+      if(!r || !r.ok) throw new Error('本机 output 图片使用失败：' + ((r && r.error) || '未知错误'));
+      fields[k] = r.value;
+    }
+  }
+  for(const port of ports){
+    if(cvIncomingEdge(id, port.key)) continue;
+    if(fields[port.key] === '' || fields[port.key] === undefined || fields[port.key] === null)
+      throw new Error('「' + title + '」还没有选择' + (CV_FIELD_LABELS[port.key] || port.label) + '：点「✎ 参数」选择/上传，或把上游输出连到这个输入口');
+  }
+  if(upLabels.length) cvSetNodeSt(id, 'running', '已接上游：' + upLabels.join(' · '));
   cvSetNodeSt(id, 'running', '准备提交…');
   const gen = await (await fetch('/api/generate', {method:'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({recipe: n.recipe_id, fields, disabled: n.disabled || [], extra: n.extra || [], overrides: n.overrides || {}})})).json();

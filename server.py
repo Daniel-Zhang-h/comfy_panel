@@ -1475,6 +1475,32 @@ def model_exists(d, name):
     return os.path.isfile(os.path.join(dl_models_root(), d, name))
 
 _IMG_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
+_VID_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+
+def _vid_dir_files(base_dir, recursive=True, limit=300):
+    """扫描视频目录：返回 [(相对路径, mtime)]，按修改时间倒序"""
+    out = []
+    if not base_dir or not os.path.isdir(base_dir): return out
+    try:
+        if recursive:
+            for root, dirs, files in os.walk(base_dir):
+                dirs[:] = [d for d in dirs if not d.startswith(".") and not d.startswith("_")]
+                for f in files:
+                    if not f.lower().endswith(_VID_EXTS): continue
+                    fp = os.path.join(root, f)
+                    try: out.append((os.path.relpath(fp, base_dir).replace("\\", "/"), os.path.getmtime(fp)))
+                    except Exception: pass
+        else:
+            for f in os.listdir(base_dir):
+                if not f.lower().endswith(_VID_EXTS): continue
+                fp = os.path.join(base_dir, f)
+                if os.path.isfile(fp):
+                    try: out.append((f, os.path.getmtime(fp)))
+                    except Exception: pass
+        out.sort(key=lambda x: x[1], reverse=True)
+        return out[:limit]
+    except Exception:
+        return out
 
 def _img_dir_files(base_dir, recursive=True, limit=300):
     """扫描图片目录：返回 [(相对路径, mtime)]，按修改时间倒序（最近生成/修改的在前）"""
@@ -1533,6 +1559,36 @@ def _history_output_images(limit=60):
             if len(out) >= limit: return out
     return out
 
+def _history_output_videos(limit=60):
+    """从生成记录里收集视频输出（远端没有列目录接口时，用最近生成的视频作为 output 候选）"""
+    seen, out = set(), []
+    try:
+        hd = json.load(open(HISTORY_FILE, encoding="utf-8"))
+        items = hd.get("items") if isinstance(hd, dict) else hd
+        items = items if isinstance(items, list) else []
+    except Exception:
+        items = []
+    for it in items:
+        if not isinstance(it, dict): continue
+        for o in (it.get("outputs") or []):
+            if not isinstance(o, dict): continue
+            nm = str(o.get("name") or "").replace("\\", "/")
+            url = str(o.get("url") or "")
+            if not url.startswith("/api/view"): continue
+            rel = nm
+            try:
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
+                fn = (q.get("filename") or [""])[0]
+                sub = (q.get("subfolder") or [""])[0]
+                if fn: rel = (sub + "/" + fn) if sub else fn
+            except Exception:
+                pass
+            if not rel or not rel.lower().endswith(_VID_EXTS): continue
+            if rel in seen: continue
+            seen.add(rel); out.append(rel)
+            if len(out) >= limit: return out
+    return out
+
 def list_inputs():
     """图片输入下拉候选：输入目录 input + 输出目录 output。
     输出目录的文件带 ' [output]' 注解（如 'a.png [output]'）：ComfyUI 的 LoadImage 支持这种注解，
@@ -1580,6 +1636,60 @@ def list_inputs():
                           "url": "/file/output/" + "/".join(urllib.parse.quote(s) for s in rel.split("/"))})
     except Exception:
         pass
+    return items
+
+def list_video_inputs():
+    """视频素材候选：input + output 目录，供画布「导入视频」节点直接选择"""
+    items = []
+    if is_local_comfy():
+        def qurl(kind, rel):
+            return "/file/" + kind + "/" + "/".join(urllib.parse.quote(s) for s in rel.split("/"))
+        for rel, _mt in sorted(_vid_dir_files(INPUT_DIR, True, 300), key=lambda x: x[0].lower()):
+            items.append({"name": rel, "dir": "input", "value": rel, "url": qurl("input", rel)})
+        for rel, _mt in _vid_dir_files(OUTPUT_DIR, True, 300):
+            items.append({"name": rel, "dir": "output", "value": rel + " [output]", "url": qurl("output", rel)})
+        return items
+    seen_in, seen_out = set(), set()
+    def view_url(rel, typ):
+        seg = rel.split("/"); fn = seg[-1]; sub = "/".join(seg[:-1])
+        return "/api/view?" + urllib.parse.urlencode({"filename": fn, "subfolder": sub, "type": typ})
+    try:
+        for node_type in ("LoadVideo", "VHS_LoadVideo"):
+            oi = comfy_get("/object_info/" + node_type, 6)
+            spec = (((oi.get(node_type) or {}).get("input") or {}).get("required") or {})
+            for key in ("video", "file", "video_file"):
+                opts = spec.get(key) or []
+                if len(opts) > 1 and isinstance(opts[1], dict) and isinstance(opts[1].get("options"), list):
+                    names = opts[1]["options"]
+                elif opts and isinstance(opts[0], dict) and isinstance(opts[0].get("options"), list):
+                    names = opts[0]["options"]
+                elif opts and isinstance(opts[0], list):
+                    names = opts[0]
+                else:
+                    names = []
+                for n in names:
+                    if not isinstance(n, str): continue
+                    if n.endswith(" [output]"):
+                        rel = n[:-9].replace("\\", "/")
+                        if rel.lower().endswith(_VID_EXTS) and rel not in seen_out:
+                            seen_out.add(rel)
+                            items.append({"name": rel, "dir": "output", "value": n, "url": view_url(rel, "output")})
+                    else:
+                        rel = n.split(" [")[0].replace("\\", "/")
+                        if rel.lower().endswith(_VID_EXTS) and rel not in seen_in:
+                            seen_in.add(rel)
+                            items.append({"name": rel, "dir": "input", "value": rel, "url": view_url(rel, "input")})
+    except Exception:
+        pass
+    for rel in _history_output_videos(60):
+        if rel in seen_out: continue
+        seen_out.add(rel)
+        items.append({"name": rel, "dir": "output", "value": rel + " [output]", "url": view_url(rel, "output")})
+    for rel, _mt in _vid_dir_files(OUTPUT_DIR, True, 150):
+        if rel in seen_out: continue
+        seen_out.add(rel)
+        items.append({"name": rel, "dir": "local_output", "value": "localout::" + rel,
+                      "url": "/file/output/" + "/".join(urllib.parse.quote(s) for s in rel.split("/"))})
     return items
 
 def output_as_input(body):
@@ -3041,16 +3151,18 @@ def canvas_clean(c):
                       "title": str(n.get("title") or "")[:80], "fields": fields,
                       "disabled": disabled[:40], "extra": extra[:40], "overrides": overrides,
                       "last_outputs": last_outputs})
-    edges, eseen, indeg = [], set(), {}
+    edges, eseen = [], set()
     for e in (c.get("edges") or []):
         if not isinstance(e, dict): continue
         f, t = str(e.get("from") or ""), str(e.get("to") or "")
+        tf = str(e.get("to_field") or "").strip()[:60]
         if f not in seen or t not in seen or f == t: continue
-        if (f, t) in eseen: continue
-        # 一个节点只有一个「输入图片」口：多个入边只保留最后一条（前端也会替换，这里兜底）
-        edges = [x for x in edges if x["to"] != t]
-        eseen = {(x["from"], x["to"]) for x in edges} | {(f, t)}
-        edges.append({"id": str(e.get("id") or ("e_" + uuid.uuid4().hex[:6])), "from": f, "to": t})
+        # 单个输入口只连一条（按 to + to_field 去重）；首尾帧等不同字段可各自接一条入边
+        key = (t, tf)
+        if key in eseen: continue
+        edges = [x for x in edges if not (x["to"] == t and str(x.get("to_field") or "") == tf)]
+        eseen.add(key)
+        edges.append({"id": str(e.get("id") or ("e_" + uuid.uuid4().hex[:6])), "from": f, "to": t, "to_field": tf})
     now = time.strftime("%Y-%m-%d %H:%M:%S")
     return {"id": cid, "name": name, "desc": str(c.get("desc") or "")[:200], "nodes": nodes[:60], "edges": edges[:120],
             "created_at": str(c.get("created_at") or now), "updated_at": now}
@@ -4514,6 +4626,23 @@ def prepare_video_inputs(api):
         if not isinstance(val, str) or not val.strip():
             continue
         s = val.strip()
+        if s.startswith("localout::"):
+            # 本机 output 目录的视频：远程模式下上传到远端 input 目录，本地模式复制到 input
+            raw = s[len("localout::"):].replace("\\", "/").lstrip("/")
+            base = os.path.basename(raw)
+            if not base.lower().endswith(_VID_EXTS): continue
+            src = safe_join(OUTPUT_DIR, raw)
+            if src and os.path.isfile(src):
+                try:
+                    if is_local_comfy():
+                        dst = os.path.join(INPUT_DIR, base)
+                        if os.path.abspath(src) != os.path.abspath(dst): shutil.copy2(src, dst)
+                    else:
+                        upload_image_to_remote(base, open(src, "rb").read())
+                    ins["file"] = base
+                except Exception as ex:
+                    print("[prepare_video_inputs] 本机视频转存失败:", s, ex)
+            continue
         raw = s[:-9] if s.endswith(" [output]") else s
         raw = raw.replace("\\", "/").lstrip("/")
         base = os.path.basename(raw)
@@ -7700,6 +7829,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json(dl_recommend(force=qs.get("refresh", [""])[0] == "1")); return
                 except Exception as ex:
                     self.send_json({"error": "获取推荐列表失败：" + str(ex)}, 502); return
+            if path == "/api/video_inputs":
+                self.send_json({"inputs": list_video_inputs()}); return
             if path == "/api/inputs":
                 self.send_json({"inputs": list_inputs()}); return
             if path.startswith("/api/workflow_json/"):
