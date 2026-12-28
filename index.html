@@ -4433,7 +4433,7 @@ async function cvSave(manual){
 
 /* ---- 编辑节点参数弹窗（与「配置与运行」同一套配置能力） ---- */
 let cvDraft = null, cvTranslating = false;
-const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）', start_pose:'首帧/起势姿态描述（留空自动拆分）', end_pose:'尾帧/收势姿态描述（留空自动拆分）', identity:'主体一致性锁定描述（首尾帧共用，保证同一个人）'};
+const CV_FIELD_LABELS = {prompt:'正面提示词', negative:'负面提示词', image:'输入图片', ref_image:'参考图', start_image:'首帧图', end_image:'尾帧图', video:'输入视频', seed:'种子', steps:'采样步数', cfg:'CFG', denoise:'重绘幅度 denoise', width:'宽', height:'高', length:'帧数', lora:'LoRA 强度', ip_weight:'参考图 / IPAdapter 强度', switch:'合并开关', duration:'视频时长（秒：10 或 15）', pace:'动作节奏（紧凑 / 标准，推荐紧凑）', action:'动作分镜预设（下蹲拔剑 / 通用动作）', segments:'自定义分镜（用 | 分隔每段动作，留空用预设）', start_pose:'首帧/起势姿态描述（留空自动拆分）', end_pose:'尾帧/收势姿态描述（留空自动拆分）', identity:'主体 / 外形·画风描述（首尾帧共用；中英文均可，写清发型服装、画风、场景或风格关键词）'};
 const CV_INT_KEYS = ['seed','steps','width','height','length'];
 const CV_FLOAT_KEYS = ['cfg','denoise','lora','ip_weight'];
 

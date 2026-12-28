@@ -4317,6 +4317,63 @@ def flf_pair_auto_identity(subject, lang="zh"):
         look = "同一位年轻女生，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
     return look + "，室内浅灰色墙面和浅色地板，写实人像摄影，自然光，电影级质感"
 
+FLF_GENERIC_PHRASES = ("同一位年轻女生", "同一位年轻男生", "同一位人物", "同一位少女", "同一位少年",
+                       "同样的面部五官", "同样的五官", "同样的脸", "同样五官", "同样的外貌",
+                       "同一个主体", "同一个人", "人物一致", "保持主体一致")
+
+# 主体描述里是否包含具体的外形/服装/场景（而不是只有「同一个人」这种抽象词）
+FLF_APPEARANCE_RE = re.compile(
+    r"(hair|hairstyle|bangs|ponytail|twintails?|braids?|dress|skirt|shirt|blouse|sweater|cardigan|coat|"
+    r"jacket|hoodie|uniform|jeans|trousers|pants|shorts|socks|stockings|shoes|boots|hat|cap|glasses|ribbon|"
+    r"bow|lace|apron|ears|tail|wings|eyes|kimono|hanfu|armor|pastel|outfit|ensemble|accessor|bracelet|necklace)",
+    re.I)
+
+def _flf_pair_en_identity(raw, subject=""):
+    """把「主体」描述整理成 SDXL 可用的英文外形锚定。
+    中英文混写不再整段丢弃：中文子句自动翻译成英文，英文子句原样保留；
+    只有抽象指代（同一位女生/同样的五官）时才回退到默认外形模板。"""
+    s = str(raw or "").strip()
+    if s:
+        for g in FLF_GENERIC_PHRASES:
+            s = s.replace(g, " ， ")
+        if FLF_OLD_GENERIC_IDENTITY_EN in s.lower():
+            s = re.sub(re.escape(FLF_OLD_GENERIC_IDENTITY_EN), " ", s, flags=re.I)
+    clauses = [c.strip() for c in re.split(r"[，,;；。\n]+|(?<=[.!?])\s+", s) if c and c.strip(" .!?，,;；。")]
+    out, buf = [], []
+    def _flush():
+        if not buf:
+            return
+        chunk = "，".join(buf); buf.clear()
+        tr = ""
+        if re.search(r"[\u4e00-\u9fff]", chunk):
+            try:
+                tr = translate_text(chunk, "en")
+            except Exception:
+                tr = ""
+        if not tr or re.search(r"[\u4e00-\u9fff]", tr):
+            tr = chunk
+        tr = tr.strip(" ,.;，。")
+        if tr:
+            out.append(tr)
+    for c in clauses:
+        if re.search(r"[\u4e00-\u9fff]", c):
+            buf.append(c)
+        else:
+            _flush()
+            out.append(c.strip(" ,.;"))
+    _flush()
+    clean = ", ".join(x for x in out if x)
+    if not clean or not FLF_APPEARANCE_RE.search(clean):
+        return flf_pair_auto_identity(subject, "en")
+    low = clean.lower()
+    if "same character" not in low:
+        who_txt = (str(subject or "") + " " + low)
+        who = "1boy" if re.search(r"\b(boy|man|male|guy)\b|男", who_txt) else "1girl"
+        anchor = "same character, %s, solo" % who
+        if "1girl" not in low and "1boy" not in low:
+            clean = anchor + ", " + clean
+    return clean
+
 def flf_pair_prompts(fields, lang="zh"):
     fields = fields or {}
     text = str(fields.get("prompt") or "").strip()
@@ -4329,30 +4386,49 @@ def flf_pair_prompts(fields, lang="zh"):
         except Exception:
             pass
     subject, s_pose, e_pose = flf_pair_split_prompt(text, lang)
-    ident = str(fields.get("identity") or "").strip()
+    ident_raw = str(fields.get("identity") or "").strip()
+    hint = ident_raw + " " + subject + " " + text
     if lang == "en":
-        # 英文模型下，中文 identity 或旧泛化词一律用英文外形锚定
-        _bad = (not ident) or bool(re.search(r"[\u4e00-\u9fff]", ident)) or (FLF_OLD_GENERIC_IDENTITY_EN in ident.lower())
-        if _bad:
-            ident = flf_pair_auto_identity(subject, "en")
+        # 「主体」里写的服装/画风/场景一律保留（中英混写自动翻译中文部分），只有没写具体外形时才用默认锚定
+        ident = _flf_pair_en_identity(ident_raw, subject)
         sp = str(fields.get("start_pose") or "").strip()
         ep = str(fields.get("end_pose") or "").strip()
         if sp and re.search(r"[\u4e00-\u9fff]", sp): sp = ""
         if ep and re.search(r"[\u4e00-\u9fff]", ep): ep = ""
-        style = "full body shot, clean composition, masterpiece, best quality, ultra detailed, anime style"
-        start_prompt = ", ".join([ident, subject, sp or s_pose, style])
-        end_prompt = ", ".join([ident, subject, ep or e_pose, style])
+        # 画风跟随用户描述：插画/动漫，或写实摄影
+        if re.search(r"photo|photograph|realistic|real person|写实|真人|摄影|照片", hint, re.I):
+            media = "photorealistic, realistic, raw photo, cinematic lighting"
+        else:
+            media = "illustration, anime style, clean lineart, vibrant colors"
+        # 关键标签（画质/画风/姿态）放前面，长段主体描述放后面，避免被 CLIP 截断掉
+        head = "masterpiece, best quality, ultra detailed, " + media + ", full body shot"
+        def _join(pose):
+            parts = [head, pose, ident]
+            if subject and subject.lower() not in ident.lower() and subject.lower() not in pose.lower():
+                parts.append(subject)
+            return ", ".join([x for x in parts if x])
+        start_prompt = _join(sp or s_pose)
+        end_prompt = _join(ep or e_pose)
         neg = str(fields.get("negative") or "").strip()
         if not neg or re.search(r"[\u4e00-\u9fff]", neg):
             neg = ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, cropped, worst quality, low quality, "
                    "normal quality, jpeg artifacts, signature, watermark, username, blurry, text, multiple girls, multiple views")
+        # 用户明确要求画面里出现文字（如 The word "cute"）时，负面词里去掉 text，否则文字会被压掉
+        if re.search(r'["“”\'‘’][A-Za-z][^"“”\'‘’]{0,20}["“”\'‘’]|\b(word|lettering|typography|caption)\b', hint, re.I):
+            toks = [t.strip() for t in neg.split(",")]
+            neg = ", ".join(t for t in toks if t and t.lower() not in ("text", "signature", "username"))
         return {"subject": subject, "identity": ident, "start": start_prompt, "end": end_prompt,
                 "negative": neg, "lang": "en"}
+    ident = ident_raw
     if (not ident) or (FLF_OLD_GENERIC_IDENTITY in ident) or ident.strip() in ("同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",):
         ident = flf_pair_auto_identity(subject, "zh")
     sp = str(fields.get("start_pose") or "").strip()
     ep = str(fields.get("end_pose") or "").strip()
-    style = "全身构图，主体清晰，画面干净，专业摄影，超高细节"
+    # 画风跟随用户描述：插画/动漫时不再拼「专业摄影」，避免和用户要的画风打架
+    if re.search(r"illustr|anime|drawing|painting|watercolor|cartoon|manga|pastel|chibi|插画|动漫|二次元|手绘|水彩|油画|卡通|漫画|绘画", ident + " " + subject + " " + text, re.I):
+        style = "全身构图，插画风格，精致细节，画面干净，大师作品，超高细节"
+    else:
+        style = "全身构图，主体清晰，画面干净，专业摄影，超高细节"
     start_prompt = "，".join([ident, subject, sp or s_pose, style])
     end_prompt = "，".join([ident, subject, ep or e_pose, style])
     return {"subject": subject, "identity": ident, "start": start_prompt, "end": end_prompt,
