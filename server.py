@@ -4217,49 +4217,146 @@ FLF_PAIR_ACTIONS = (
     ("向前走", "双脚并拢站立，重心稳定", "迈步向前，步态自然，衣袂轻动"),
 )
 
-def flf_pair_split_prompt(text):
+# 英文动作关键词（用户把提示词翻译成英文 / SDXL 动漫模型时用；小写匹配）
+FLF_PAIR_ACTIONS_EN = (
+    (("sat up", "sit up", "sits up", "sitting up", "stood up", "stand up", "stands up", "standing up", "got up", "get up", "gets up"),
+     "sitting upright on a wooden stool, facing the viewer, looking at viewer, hands resting on knees, face visible",
+     "standing upright in front of the stool, facing the viewer, looking at viewer, both feet on the floor, arms relaxed at sides, face visible"),
+    (("squat", "squats", "squatting", "crouch", "crouches", "crouching"),
+     "standing upright, arms relaxed at sides, looking straight ahead",
+     "squatting down slowly, knees bent, center of gravity lowered, hands in front of chest"),
+    (("draw sword", "draws sword", "draw the sword", "drawing sword", "unsheathe", "unsheathes"),
+     "right hand resting on the sword hilt, sword still in its sheath, body slightly turned",
+     "right hand drawing the sword out of the sheath, blade pointing diagonally forward"),
+    (("turn around", "turns around", "turn round", "turning around"),
+     "facing the camera, relaxed natural stance",
+     "turned sideways, looking back at the camera over the shoulder, clothes fluttering"),
+    (("look back", "looks back", "looking back"),
+     "facing away from the camera, back to the camera, shoulders relaxed",
+     "looking back over the shoulder at the camera, hair gently swinging"),
+    (("raise hand", "raises hand", "raise the hand", "raise her hand", "raise his hand", "wave", "waves", "waving"),
+     "arms relaxed at sides, standing naturally",
+     "one hand raised up, waving, relaxed graceful pose"),
+    (("walk", "walks", "walking", "walk forward", "walks forward", "walking forward", "step forward", "steps forward"),
+     "standing still, feet together, stable posture",
+     "walking forward, natural stride, clothes gently moving"),
+)
+
+def _flf_is_en(text):
+    s = str(text or "")
+    if not s: return False
+    cjk = sum(1 for c in s if "\u4e00" <= c <= "\u9fff")
+    latin = sum(1 for c in s if ("a" <= c.lower() <= "z"))
+    return cjk * 3 < latin
+
+def _flf_split_subject_action(text, lang):
+    """拆出「主体」和「动作词」。中文按空格/标点切；英文找第一个动作动词前作为主体。"""
+    text = str(text or "").strip()
+    if lang == "zh":
+        parts = [x.strip() for x in re.split(r"[\s,，。；;|]+", text) if x.strip()]
+        subject = parts[0] if parts else text
+        action = " ".join(parts[1:]) if len(parts) > 1 else text
+        return subject, action
+    words = re.findall(r"[A-Za-z']+", text)
+    verbs = {"sat", "sit", "sits", "sitting", "stood", "stand", "stands", "standing", "get", "gets", "getting", "got",
+             "squat", "squats", "squatting", "crouch", "crouches", "crouching", "draw", "draws", "drawing",
+             "unsheathe", "unsheathes", "turn", "turns", "turning", "look", "looks", "looking",
+             "raise", "raises", "raising", "wave", "waves", "waving", "walk", "walks", "walking", "step", "steps", "stepping"}
+    vi = next((i for i, w in enumerate(words) if w.lower() in verbs), None)
+    if vi is None or vi == 0:
+        subj_words = words[:3] if len(words) > 3 else words
+        subj = " ".join(subj_words)
+        act = " ".join(words[len(subj_words):]) or text
+        return subj, act
+    return " ".join(words[:vi]), text
+
+def flf_pair_split_prompt(text, lang="zh"):
     """把一句话确定性地拆成「主体」「起势」「收势」，不做模型试参。"""
     text = str(text or "").strip()
     if not text:
+        if lang == "en":
+            return ("a young woman", "a natural relaxed starting pose before the action", "a natural stable pose after the action is completed")
         return "一位年轻女生", "动作开始前的静止姿态，自然放松", "动作完成后的姿态，自然稳定"
-    # 按空格/逗号切出主体与动作：如「一个女生 从凳子上坐起来」
-    parts = [x.strip() for x in re.split(r"[\s,，。；;|]+", text) if x.strip()]
-    subject = parts[0] if parts else text
-    action_text = " ".join(parts[1:]) if len(parts) > 1 else text
+    subject, action_text = _flf_split_subject_action(text, lang)
+    if lang == "en":
+        low = (action_text + " " + text).lower()
+        for kws, s_pose, e_pose in FLF_PAIR_ACTIONS_EN:
+            if any(k in low for k in kws):
+                return subject, s_pose, e_pose
+        # 中文关键词兜底（英文模型下用户写了中文动作）
+        for kw, s_pose, e_pose in FLF_PAIR_ACTIONS:
+            if kw in text:
+                return subject, s_pose, e_pose
+        return subject, "a natural relaxed starting pose before the action, standing still", "a natural stable pose after the action is completed"
     for kw, s_pose, e_pose in FLF_PAIR_ACTIONS:
         if kw in action_text or kw in text:
+            return subject, s_pose, e_pose
+    # 英文关键词兜底（中文模型下用户写了英文动作）
+    low = (action_text + " " + text).lower()
+    for kws, s_pose, e_pose in FLF_PAIR_ACTIONS_EN:
+        if any(k in low for k in kws):
             return subject, s_pose, e_pose
     return subject, "动作开始前的静止姿态，自然放松，保持姿态稳定", "动作完成后的姿态，自然稳定，主体与起势保持一致"
 
 FLF_OLD_GENERIC_IDENTITY = "同一位人物，同样的面部五官、发型、服装与场景"
+FLF_OLD_GENERIC_IDENTITY_EN = "same person, same facial features, hairstyle, outfit and scene"
 
-def flf_pair_auto_identity(subject):
+def flf_pair_auto_identity(subject, lang="zh"):
     """没填 identity 时按主体词自动锚定具体外形（发色发型/上衣/裤子/背景）。
     同一种子 + 同一段具体外形描述，两张图会得到同一个人、同一套衣服、同一个房间；
     只写「同一个人」这种抽象词模型锁不住。"""
-    s = str(subject or "")
-    if any(k in s for k in ("男", "先生", "他", "少年", "大叔", "学长", "哥")):
+    s = str(subject or "").lower()
+    is_male = any(k in s for k in ("男", "先生", "他", "少年", "大叔", "学长", "哥", "boy", "man", "male", "guy", "he ", "his "))
+    if lang == "en":
+        look = ("same character, 1boy, solo, facing viewer, looking at viewer, short black hair, white short-sleeve t-shirt, dark blue jeans" if is_male
+                else "same character, 1girl, solo, facing viewer, looking at viewer, long wavy brown hair, white short-sleeve t-shirt, dark blue jeans")
+        return look + ", plain light grey wall, wooden floor, indoor"
+    if is_male:
         look = "同一位年轻男生，黑色短发，白色修身短袖T恤，深色牛仔裤"
-    elif any(k in s for k in ("女", "她", "姑娘", "小姐", "姐", "妹", "妈", "姨")):
-        look = "同一位年轻女生，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
     else:
-        look = "同一个人物，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
+        look = "同一位年轻女生，棕色长卷发，白色修身短袖上衣，深色牛仔裤"
     return look + "，室内浅灰色墙面和浅色地板，写实人像摄影，自然光，电影级质感"
 
-def flf_pair_prompts(fields):
+def flf_pair_prompts(fields, lang="zh"):
     fields = fields or {}
     text = str(fields.get("prompt") or "").strip()
-    subject, s_pose, e_pose = flf_pair_split_prompt(text)
+    if lang == "en" and re.search(r"[\u4e00-\u9fff]", text):
+        # 英文动漫模型（SDXL/Illustrious 用 danbooru 英文标签效果最好）：中文提示词先自动翻译成英文
+        try:
+            _tr = translate_text(text, "en")
+            if _tr and _tr != text and not re.search(r"[\u4e00-\u9fff]", _tr):
+                text = _tr
+        except Exception:
+            pass
+    subject, s_pose, e_pose = flf_pair_split_prompt(text, lang)
     ident = str(fields.get("identity") or "").strip()
+    if lang == "en":
+        # 英文模型下，中文 identity 或旧泛化词一律用英文外形锚定
+        _bad = (not ident) or bool(re.search(r"[\u4e00-\u9fff]", ident)) or (FLF_OLD_GENERIC_IDENTITY_EN in ident.lower())
+        if _bad:
+            ident = flf_pair_auto_identity(subject, "en")
+        sp = str(fields.get("start_pose") or "").strip()
+        ep = str(fields.get("end_pose") or "").strip()
+        if sp and re.search(r"[\u4e00-\u9fff]", sp): sp = ""
+        if ep and re.search(r"[\u4e00-\u9fff]", ep): ep = ""
+        style = "full body shot, clean composition, masterpiece, best quality, ultra detailed, anime style"
+        start_prompt = ", ".join([ident, subject, sp or s_pose, style])
+        end_prompt = ", ".join([ident, subject, ep or e_pose, style])
+        neg = str(fields.get("negative") or "").strip()
+        if not neg or re.search(r"[\u4e00-\u9fff]", neg):
+            neg = ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, cropped, worst quality, low quality, "
+                   "normal quality, jpeg artifacts, signature, watermark, username, blurry, text, multiple girls, multiple views")
+        return {"subject": subject, "identity": ident, "start": start_prompt, "end": end_prompt,
+                "negative": neg, "lang": "en"}
     if (not ident) or (FLF_OLD_GENERIC_IDENTITY in ident) or ident.strip() in ("同一位年轻女生，同样的面部五官、发型、服装与场景，写实人像摄影，自然光，电影级质感",):
-        ident = flf_pair_auto_identity(subject)
+        ident = flf_pair_auto_identity(subject, "zh")
     sp = str(fields.get("start_pose") or "").strip()
     ep = str(fields.get("end_pose") or "").strip()
     style = "全身构图，主体清晰，画面干净，专业摄影，超高细节"
     start_prompt = "，".join([ident, subject, sp or s_pose, style])
     end_prompt = "，".join([ident, subject, ep or e_pose, style])
     return {"subject": subject, "identity": ident, "start": start_prompt, "end": end_prompt,
-            "negative": str(fields.get("negative") or "").strip()}
+            "negative": str(fields.get("negative") or "").strip(), "lang": "zh"}
 
 def flf_pair_ref(out):
     """把输出记录转成 LoadImage 可用的引用（ComfyUI 可直接读 output 目录）"""
@@ -4387,11 +4484,50 @@ def flf_pair_stage_api(stage, params):
         si["inputs"]["filename_prefix"] = "首尾帧对/尾帧"
     return apply_model_selection({"api": api, "warnings": warnings, "applied": params,
                                   "recipe": "flf_pair", "workflow": wf_name},
-                                 "flf_pair", None, None, {})
+                                 "flf_pair", None, None, params.get("overrides") or {})
 
-def _flf_pair_t2i(prompt, seed, base, prefix):
+def flf_pair_sdxl_api(prompt, negative, ckpt, seed, steps, cfg, width, height, prefix):
+    """SDXL 系列 checkpoint（如 夜明Yoake-Illustrious）单张文生图 API：CheckpointLoaderSimple 整套模型自带 CLIP/VAE。"""
+    wf_name = "首尾帧对-首帧T2I-SDXL.json"
+    wf_path = wf_template_path(wf_name)
+    if not wf_path:
+        raise RuntimeError("找不到 SDXL 首尾帧模板：" + wf_name)
+    wf = json.load(open(wf_path, encoding="utf-8"))
+    api, _keys, warnings = build_api(wf)
+    def one(ct):
+        return next((e for e in api.values() if e.get("class_type") == ct), None)
+    ck, ks, lat, si = one("CheckpointLoaderSimple"), one("KSampler"), one("EmptyLatentImage"), one("SaveImage")
+    if not (ck and ks and lat and si):
+        raise RuntimeError("SDXL 首尾帧模板节点不完整")
+    ck["inputs"]["ckpt_name"] = ckpt
+    # 正面/负面提示词节点就是 KSampler 的 positive / negative 来源
+    pos_ref, neg_ref = ks["inputs"].get("positive"), ks["inputs"].get("negative")
+    if isinstance(pos_ref, (list, tuple)) and str(pos_ref[0]) in api:
+        api[str(pos_ref[0])]["inputs"]["text"] = prompt
+    if isinstance(neg_ref, (list, tuple)) and str(neg_ref[0]) in api:
+        api[str(neg_ref[0])]["inputs"]["text"] = negative or ""
+    ks["inputs"]["seed"] = int(seed)
+    ks["inputs"]["steps"] = int(steps)
+    ks["inputs"]["cfg"] = float(cfg)
+    ks["inputs"]["sampler_name"] = "euler_ancestral"
+    ks["inputs"]["scheduler"] = "normal"
+    ks["inputs"]["denoise"] = 1.0
+    lat["inputs"]["width"] = int(width)
+    lat["inputs"]["height"] = int(height)
+    si["inputs"]["filename_prefix"] = prefix
+    return {"api": api, "warnings": warnings, "workflow": wf_name, "recipe": "flf_pair"}
+
+def _flf_pair_t2i(prompt, seed, base, prefix, negative=None):
     """文生图出一张首/尾帧：同一段具体外形锚定 + 同一随机种子，让两张图是同一个人、同一套衣服、同一个场景，
-    姿态由起势/收势提示词控制（不用图生图，图生图低 denoise 改不动姿势、高 denoise 会换衣服）。"""
+    姿态由起势/收势提示词控制（不用图生图，图生图低 denoise 改不动姿势、高 denoise 会换衣服）。
+    主干选了 checkpoints/ 下的 SDXL 系列模型时走 SDXL 模板（CheckpointLoaderSimple），否则走 Z-Image 模板。"""
+    if base.get("sdxl"):
+        res = flf_pair_sdxl_api(prompt, negative or "", base["ckpt"], seed, base["steps"], base["cfg"],
+                                base["width"], base["height"], prefix)
+        outs = flf_pair_run_api(res["api"])
+        if not outs:
+            raise RuntimeError("ComfyUI 没有返回图片")
+        return outs
     res = flf_pair_stage_api("start", {**base, "seed": seed, "prompt": prompt, "denoise": 1,
                                        "width": base["width"], "height": base["height"]})
     if res.get("error"):
@@ -4406,13 +4542,24 @@ def _flf_pair_t2i(prompt, seed, base, prefix):
 
 def flf_pair_generate(body):
     """mode: both=重新生成两张（同一随机种子锁主体）；start=只重生成首帧；end=只重生成尾帧。
-    单张重生成会用新的随机种子，外形锚定（同一段 identity 描述）保持不变，得到同一个人物的新姿态/新构图。"""
+    单张重生成会用新的随机种子，外形锚定（同一段 identity 描述）保持不变，得到同一个人物的新姿态/新构图。
+    overrides.main 选了 checkpoints/ 下的模型（SDXL 系列，如 夜明Yoake-Illustrious）时自动切到 SDXL 文生图链路。"""
     body = body or {}
     f = body.get("fields") if isinstance(body.get("fields"), dict) else body
     mode = str(body.get("mode") or f.get("mode") or "both").lower()
     if mode not in ("both", "start", "end"):
         raise ValueError("mode 只支持 both / start / end")
-    p = flf_pair_prompts(f)
+    overrides = body.get("overrides") if isinstance(body.get("overrides"), dict) else {}
+    if not overrides and isinstance(f.get("overrides"), dict):
+        overrides = f.get("overrides") or {}
+    main = str(overrides.get("main") or "").strip().replace("\\", "/")
+    ckpt = ""
+    if main.startswith("checkpoints/"):
+        ckpt = main[len("checkpoints/"):]
+    elif main and "/" not in main:
+        ckpt = main
+    sdxl = bool(ckpt)
+    p = flf_pair_prompts(f, "en" if sdxl else "zh")
     raw_seed = f.get("seed")
     try:
         fixed_seed = int(float(str(raw_seed).strip())) if raw_seed not in (None, "", -1, "-1") else None
@@ -4427,17 +4574,42 @@ def flf_pair_generate(body):
         seeds = {"start": _s, "end": _s}
     else:
         seeds = {"start": random.randint(0, 2**32 - 1), "end": random.randint(0, 2**32 - 1)}
-    base = {"steps": f.get("steps") or 8, "cfg": f.get("cfg") or 1,
-            "denoise": 1, "width": f.get("width") or 1024, "height": f.get("height") or 1024}
+    if sdxl:
+        def _fnum(v, d, lo=None):
+            try:
+                x = float(str(v).strip())
+            except Exception:
+                return d
+            if lo is not None and x < lo: return d
+            return x
+        # 画布里沿用的 Z-Image 默认值（8 步 / cfg 1）对 SDXL 无效：低于阈值时用 SDXL 标准参数
+        _steps = _fnum(f.get("steps"), 28)
+        if _steps <= 8: _steps = 28
+        _cfg = _fnum(f.get("cfg"), 6.0)
+        if _cfg <= 1.5: _cfg = 6.0
+        base = {"sdxl": True, "ckpt": ckpt, "steps": int(_steps), "cfg": _cfg, "denoise": 1,
+                "width": f.get("width") or 1024, "height": f.get("height") or 1024}
+    else:
+        try:
+            _steps = int(float(str(f.get("steps") or 8)))
+        except Exception:
+            _steps = 8
+        try:
+            _cfg = float(str(f.get("cfg") or 1))
+        except Exception:
+            _cfg = 1.0
+        base = {"steps": _steps, "cfg": _cfg, "denoise": 1,
+                "width": f.get("width") or 1024, "height": f.get("height") or 1024,
+                "overrides": overrides}
     out = {"ok": True, "mode": mode, "prompts": p, "seed": seeds["start"],
-           "seeds": seeds}
+           "seeds": seeds, "backend": "sdxl" if sdxl else "zimage", "ckpt": ckpt}
     t0 = time.time()
     if mode in ("both", "start"):
-        start_out = _flf_pair_t2i(p["start"], seeds["start"], base, "首尾帧对/首帧")
+        start_out = _flf_pair_t2i(p["start"], seeds["start"], base, "首尾帧对/首帧", p.get("negative"))
         out["start"] = start_out[0]
         out["start_all"] = start_out
     if mode in ("both", "end"):
-        end_out = _flf_pair_t2i(p["end"], seeds["end"], base, "首尾帧对/尾帧")
+        end_out = _flf_pair_t2i(p["end"], seeds["end"], base, "首尾帧对/尾帧", p.get("negative"))
         out["end"] = end_out[0]
         out["end_all"] = end_out
     out["elapsed"] = round(time.time() - t0, 1)

@@ -5064,7 +5064,7 @@ async function cvFlfPairCall(id, mode){
   const n = cvCur && (cvCur.nodes || []).find(x => x.id === id);
   if(!n) throw new Error('节点不存在');
   const f = n.fields || {}, title = n.title || '首尾帧双图生成';
-  const body = Object.assign({}, f, {mode});
+  const body = Object.assign({}, f, {mode, overrides: n.overrides || {}, disabled: n.disabled || [], extra: n.extra || []});
   if(!String(body.prompt || '').trim())
     throw new Error('「' + title + '」还没有填一句话描述，点「✎ 参数」填写，例如「一个女生 从凳子上坐起来」');
   const prev = cvRunResults[id] || [];
@@ -5092,7 +5092,7 @@ async function cvFlfPairCall(id, mode){
   }
   cvRunResults[id] = merged;
   n.last_outputs = merged.slice(0, 6).map(o => ({kind: 'image', name: String(o.name || ''), url: String(o.url || ''), slot: o.slot || ''}));
-  cvSetNodeSt(id, 'done', '✓ ' + modeName + '完成 · ' + (r.elapsed || '?') + 's');
+  cvSetNodeSt(id, 'done', '✓ ' + modeName + '完成 · ' + (r.elapsed || '?') + 's' + (r.backend === 'sdxl' ? ' · SDXL ' + String(r.ckpt || '').replace(/\.safetensors$/i, '').slice(0, 20) : ''));
   cvRenderStage(); cvMarkDirty();
   try{
     addHistory({time: new Date().toLocaleString(), cat: 'canvas', group: '工作流画布',
