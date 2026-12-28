@@ -13,13 +13,14 @@
       "source": "recorded"
     },
     "checkpoints/动漫通用底模-IllustriousXL_v2-SDXL.safetensors": {
-      "url": "https://x/y/Illustrious-XL-v2.0.safetensors",
-      "source": "download",
-      "at": "2026-12-23 14:35:41"
+      "url": "https://hf-mirror.com/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "checkpoints/麦橘写实v2-威力加强典藏版-SD1.5.safetensors": {
-      "url": "https://www.liblib.art/modelinfo/bced6d7ec1460ac7b923fc5bc95c4540",
-      "source": "recorded"
+      "url": "https://huggingface.co/hanafuusen2001/MajicMix/resolve/main/majicmixRealistic_v2.safetensors",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "diffusion_models/文生图底模-ZImageTurbo-int8-古风写实.safetensors": {
       "url": "https://modelscope.cn/models/Comfy-Org/z_image_turbo/resolve/master/split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
@@ -78,8 +79,9 @@
       "source": "recorded"
     },
     "ultralytics/bbox/face_yolov8m.pt": {
-      "url": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
-      "source": "recorded"
+      "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "ultralytics/bbox/hand_yolov8s.pt": {
       "url": "https://hf-mirror.com/Bingsu/adetailer/resolve/main/hand_yolov8s.pt",
@@ -172,23 +174,43 @@
     },
     "unet/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf": {
       "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
-      "source": "recorded",
-      "at": "2026-12-28 11:06:05"
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "unet/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf": {
       "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
-      "source": "recorded",
-      "at": "2026-12-28 11:06:05"
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors": {
       "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
-      "source": "recorded",
-      "at": "2026-12-28 11:06:05"
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     },
     "loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors": {
       "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
-      "source": "recorded",
-      "at": "2026-12-28 11:06:05"
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
+    },
+    "diffusion_models/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
+    },
+    "diffusion_models/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf": {
+      "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
+    },
+    "unet/首尾帧模型-Wan2.1-14B-Q3.gguf": {
+      "url": "https://modelscope.cn/models/city96/Wan2.1-FLF2V-14B-720P-gguf/resolve/master/wan2.1-flf2v-14b-720p-Q3_K_S.gguf",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
+    },
+    "ultralytics/face_yolov8m.pt": {
+      "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+      "source": "manual",
+      "at": "2026-12-28 12:45:00"
     }
   }
 }

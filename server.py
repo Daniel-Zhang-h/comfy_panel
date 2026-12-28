@@ -5091,6 +5091,36 @@ DL_RECOMMEND_SPECS = [
      "path": "LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf", "folder": "unet", "size": 8636061600,
      "type": "Wan2.2 VACE-Fun-A14B 低噪声专家（Q3_K_M，GGUF）",
      "desc": "视频编辑/参考控制主干第二段，约 8.6GB；须与 HighNoise 成对使用。"},
+
+    {"group": "14B 双专家保脸 · Wan2.2-I2V-A14B（10/15秒长动作）", "repo": "QuantStack/Wan2.2-I2V-A14B-GGUF",
+     "path": "HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf", "folder": "unet", "size": 7176106496,
+     "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+     "type": "Wan2.2 I2V-A14B 高噪声专家（Q3_K_M，GGUF）",
+     "desc": "「14B 双专家 · 首尾帧硬锚」「长视频14B · 下蹲拔剑」高噪主干，主管大幅度动作，约 6.68GB；须与 LowNoise 成对使用，配 UMT5 Q4 编码器 + Wan2.1 VAE。8G显存需 32G 内存。"},
+    {"group": "14B 双专家保脸 · Wan2.2-I2V-A14B（10/15秒长动作）", "repo": "QuantStack/Wan2.2-I2V-A14B-GGUF",
+     "path": "LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf", "folder": "unet", "size": 7176106496,
+     "url": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+     "type": "Wan2.2 I2V-A14B 低噪声专家（Q3_K_M，GGUF）",
+     "desc": "14B 双专家低噪主干，专门精修五官纹理，约 6.68GB；与 HighNoise 成对使用。"},
+    {"group": "14B 双专家保脸 · Wan2.2-I2V-A14B（10/15秒长动作）", "repo": "Comfy-Org/Wan-2.2",
+     "path": "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "folder": "loras", "size": 1226977424,
+     "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+     "type": "Wan2.2 I2V LightX2V 4步加速 LoRA（高噪）",
+     "desc": "叠在高噪专家上，4步蒸馏出片，约 1.14GB；须与 low_noise 版成对使用。"},
+    {"group": "14B 双专家保脸 · Wan2.2-I2V-A14B（10/15秒长动作）", "repo": "Comfy-Org/Wan-2.2",
+     "path": "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors", "folder": "loras", "size": 1226977424,
+     "url": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+     "type": "Wan2.2 I2V LightX2V 4步加速 LoRA（低噪）",
+     "desc": "叠在低噪专家上，4步蒸馏出片，约 1.14GB；与 high_noise 版成对使用。"},
+    {"group": "人脸修复 FaceDetailer（逐帧保脸）", "repo": "Bingsu/adetailer",
+     "path": "face_yolov8m.pt", "folder": "ultralytics/bbox", "size": 52026019,
+     "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+     "type": "人脸检测框模型 face_yolov8m.pt",
+     "desc": "「视频后处理 · 逐帧人脸修复 FaceDetailer」用的人脸检测器，约 50MB，放 ultralytics/bbox。"},
+    {"group": "人脸修复 FaceDetailer（逐帧保脸）", "repo": "hanafuusen2001/MajicMix",
+     "path": "majicmixRealistic_v2.safetensors", "folder": "checkpoints", "size": 2400040289,
+     "url": "https://huggingface.co/hanafuusen2001/MajicMix/resolve/main/majicmixRealistic_v2.safetensors",
+     "desc": "FaceDetailer 内置重绘用的 SD1.5 写实底模，下载后改名为「麦橘写实v2-威力加强典藏版-SD1.5.safetensors」，约 2.24GB。"},
 ]
 
 # 实时查询 HuggingFace 接口失败时，仍用这些内置直链给出可下载地址（离线兜底）
@@ -5100,6 +5130,8 @@ DL_OFFLINE_FALLBACK_FILES = {
     "city96/Wan2.1-FLF2V-14B-720P-gguf": ["wan2.1-flf2v-14b-720p-Q3_K_S.gguf", "wan2.1-flf2v-14b-720p-Q3_K_M.gguf", "wan2.1-flf2v-14b-720p-Q4_K_M.gguf"],
     "Comfy-Org/z_image_turbo": ["split_files/diffusion_models/z_image_turbo_int8_convrot.safetensors",
                                 "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors"],
+    "QuantStack/Wan2.2-I2V-A14B-GGUF": ["HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf", "LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf"],
+    "Comfy-Org/Wan-2.2": ["split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors", "split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors"],
 }
 
 
@@ -6503,6 +6535,19 @@ DL_KNOWN_LINKS = {
     # 视频生成视频：Wan2.2-VACE-Fun-A14B 双专家 GGUF（HighNoise + LowNoise 成对）
     "unet/Wan2.2-VACE-Fun-A14B-high-noise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main/HighNoise/Wan2.2-VACE-Fun-A14B-high-noise-Q3_K_M.gguf",
     "unet/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-VACE-Fun-A14B-GGUF/resolve/main/LowNoise/Wan2.2-VACE-Fun-A14B-low-noise-Q3_K_M.gguf",
+
+    # 14B 双专家 I2V 保脸 / 长动作 + 修正旧链接
+    "checkpoints/动漫通用底模-IllustriousXL_v2-SDXL.safetensors": "https://hf-mirror.com/OnomaAIResearch/Illustrious-XL-v2.0/resolve/main/Illustrious-XL-v2.0.safetensors",
+    "checkpoints/麦橘写实v2-威力加强典藏版-SD1.5.safetensors": "https://huggingface.co/hanafuusen2001/MajicMix/resolve/main/majicmixRealistic_v2.safetensors",
+    "diffusion_models/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+    "diffusion_models/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+    "unet/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/HighNoise/Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+    "unet/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf": "https://huggingface.co/QuantStack/Wan2.2-I2V-A14B-GGUF/resolve/main/LowNoise/Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+    "unet/首尾帧模型-Wan2.1-14B-Q3.gguf": "https://modelscope.cn/models/city96/Wan2.1-FLF2V-14B-720P-gguf/resolve/master/wan2.1-flf2v-14b-720p-Q3_K_S.gguf",
+    "loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+    "loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors": "https://huggingface.co/Comfy-Org/Wan-2.2/resolve/main/split_files/loras/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+    "ultralytics/bbox/face_yolov8m.pt": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
+    "ultralytics/face_yolov8m.pt": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
 }
 
 
