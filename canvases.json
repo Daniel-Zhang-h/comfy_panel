@@ -315,8 +315,8 @@
           "last_outputs": [
             {
               "kind": "video",
-              "name": "社区方案-FLF2V硬锚_00001_.mp4",
-              "url": "/api/view?filename=%E7%A4%BE%E5%8C%BA%E6%96%B9%E6%A1%88-FLF2V%E7%A1%AC%E9%94%9A_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+              "name": "首尾帧锁脸_00002_.mp4",
+              "url": "/api/view?filename=%E9%A6%96%E5%B0%BE%E5%B8%A7%E9%94%81%E8%84%B8_00002_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
             }
           ]
         },
@@ -360,7 +360,7 @@
         }
       ],
       "created_at": "2026-12-28 10:35:00",
-      "updated_at": "2026-12-28 13:46:17"
+      "updated_at": "2026-12-28 13:46:42"
     },
     {
       "id": "cv_14b_flf",
