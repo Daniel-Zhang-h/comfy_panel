@@ -860,6 +860,11 @@ input[type=file]{display:none}
         <div class="combo-tip">密码只保存在本机 <code>comfy_panel/settings.json</code>，页面不回显；留空表示沿用已保存的密码。远端上传依赖 paramiko（SFTP）。</div>
       </div>
 
+      <div class="card" id="dlCompCard" style="display:none">
+        <h3>缺失组件（自定义节点）下载安装 <small>由服务器下载组件 ZIP 并自动解压到 ComfyUI/custom_nodes，重启 ComfyUI 后生效</small></h3>
+        <div id="dlCompBox"></div>
+      </div>
+
       <div class="card" id="dlParseCard">
         <h3>① 粘贴模型下载链接 <small>支持 HuggingFace 文件/仓库页、Civitai 模型页或下载链、任意模型直链</small></h3>
         <div class="note" id="dlRemoteNote" style="display:none;margin-bottom:8px">当前连接的是远程 ComfyUI：模型下载会直接通过 SSH 在远端主机上下载并保存到远端 models 目录（需要先在下方的「SSH 远端配置」填写主机、用户名、密码/私钥和远端 models 目录）；下载完成后自动同步，工作页直接可用。</div>
@@ -1167,7 +1172,7 @@ function setView(v, tab){
   const tc = document.getElementById('tab-canvas'); if(tc) tc.classList.toggle('on',v==='canvas');
   document.getElementById('tab-asset').classList.toggle('on',v==='asset');
   const td = document.getElementById('tab-dl'); if(td) td.classList.toggle('on',v==='dl');
-  if(v==='work'){ renderGroupInfo(); refreshModelsLight(); }
+  if(v==='work'){ renderGroupInfo(); refreshModelsLight(); if(typeof checkRecipeDeps === 'function' && recipeId) checkRecipeDeps(); }
   if(v==='my'){ if(mywfStale){ mywfStale = false; mywfLoad(true); } else { mywfLoad(false); } }
   if(v==='canvas'){ if(cvCur){ cvRenderList(); cvRenderAll(); cvAttachSession(); cvRenderRunPanel(); cvRenderDock(); } else { cvLoad(); } }
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
@@ -2240,10 +2245,10 @@ function onRecipeChange(){
 function missingCompHtml(comps){
   if(!comps || !comps.length) return '';
   return `<div class="alert"><b>⚠ 缺少组件（自定义节点）：本工作流用到了 ${comps.length} 个所连 ComfyUI 尚未安装的节点</b><ul>
-    ${comps.map(c=>`<li><span class="pill miss">缺组件</span> <b>${esc(c.type)}</b>${c.pack && c.pack!==c.type ? ' · '+esc(c.pack) : ''}
-      <a class="ghost" style="text-decoration:none;display:inline-block;margin:2px 0 0 6px" href="${esc(c.url)}" target="_blank" rel="noopener" title="打开组件仓库页面（可下载源码/ZIP）">⬇ 下载组件</a>
-      ${c.download && c.download!==c.url ? `<a class="ghost" style="text-decoration:none;display:inline-block;margin:2px 0 0 4px" href="${esc(c.download)}" target="_blank" rel="noopener" title="直接下载组件 ZIP，解压到 ComfyUI/custom_nodes 后重启 ComfyUI">⬇ 下载 ZIP</a>` : ''}
-      <div class="hint">${esc(c.hint || '下载/安装后在 ComfyUI 里重启，再刷新本页即可运行')}</div></li>`).join('')}
+    ${comps.map((c,i)=>`<li><span class="pill miss">缺组件</span> <b>${esc(c.type)}</b>${c.pack && c.pack!==c.type ? ' · '+esc(c.pack) : ''}
+      <button type="button" class="btn pri" style="font-size:11px;padding:3px 10px;margin:2px 0 0 6px" onclick="dlInstallMissingComp(${i})" title="跳到模型下载页：由服务器下载组件 ZIP 并自动安装到 ComfyUI/custom_nodes，重启 ComfyUI 后生效">⬇ 下载安装</button>
+      ${c.url ? `<a class="ghost" style="text-decoration:none;display:inline-block;margin:2px 0 0 4px" href="${esc(c.url)}" target="_blank" rel="noopener" title="打开组件仓库页面（仅查看说明，不下载）">仓库</a>` : ''}
+      <div class="hint">${esc(c.hint || '')}</div></li>`).join('')}
     </ul></div>`;
 }
 async function checkRecipeDeps(){
@@ -2666,7 +2671,7 @@ async function runWorkflow(batch, forceRandom){
   const g = G(groupId), s = groupState(g);
   if(s.miss.length){toast('还缺 '+s.miss.length+' 个模型，无法运行');return;}
   if(curMissingComps && curMissingComps.length){
-    toast('缺少组件：'+curMissingComps.map(c=>c.type).join('、')+'，请先点「⬇ 下载组件」安装并重启 ComfyUI');
+    toast('缺少组件：'+curMissingComps.map(c=>c.type).join('、')+'，请先点「⬇ 下载安装」由服务器下载组件并重启 ComfyUI');
     const ca = document.getElementById('missingCompAlert'); if(ca) ca.scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
@@ -4773,6 +4778,7 @@ function cvRenderNodeModal(){
   const handled = new Set(['prompt','negative','image','ref_image','start_image','end_image','video','seed','steps','cfg','denoise','length','lora','ip_weight','switch','width','height']);
   let html = '';
   html += `<div class="cv-note"><b>${esc(rec.name || n.recipe_id)}</b> · ${esc(cvCatName(rec.category))}${rec.note ? '<br>' + esc(rec.note) : ''}</div>`;
+  html += `<div id="cvCompMissBox"></div>`;
   html += `<div class="fld"><label>节点名称（显示在画布上）</label><input id="cvf_title" type="text" value="${esc(cvDraft.title || '')}"></div>`;
 
   // ---- 1) 输入图片 / 视频（和主页面一样支持直接选/上传/output 目录，也支持上游连线） ----
@@ -4974,6 +4980,22 @@ function cvRenderNodeModal(){
   if(body) body.innerHTML = html;
   cvUpdateRatio();
   for(const k of imgKeys) cvRenderImgPreview(k, d[k] == null ? '' : String(d[k]));
+  cvFillCompMiss(n.recipe_id);
+}
+async function cvFillCompMiss(rid){
+  window._cvCompComps = [];
+  const comps = await cvGetDeps(rid);
+  const el = document.getElementById('cvCompMissBox'); if(!el) return;
+  if(!comps || !comps.length){ el.innerHTML = ''; return; }
+  window._cvCompComps = comps;
+  el.innerHTML = `<div class="alert" style="margin:8px 0"><b>⚠ 该工作流缺少组件（自定义节点）：${comps.map(c => esc(c.type)).join('、')}</b><br>
+    ${comps.map((c, i) => `<button type="button" class="btn pri" style="font-size:11px;padding:3px 10px;margin:6px 4px 0 0" onclick="cvInstallComp(${i})">⬇ 下载安装 ${esc(c.pack || c.type)}</button>`).join('')}
+    <div class="hint" style="margin-top:4px">点击跳到模型下载页，由服务器下载组件 ZIP 并装到 custom_nodes，装完重启 ComfyUI 即可（会先保存本节点修改）。</div></div>`;
+}
+function cvInstallComp(i){
+  const c = (window._cvCompComps || [])[i]; if(!c) return;
+  try{ cvSaveNodeModal(true); }catch(e){}
+  dlInstallMissingCompObj(c);
 }
 function cvSaveNodeModal(silent){
   if(!cvCur || !cvEditingId || !cvDraft) return;
@@ -5173,7 +5195,7 @@ async function cvRunOne(id){
   const mm = cvMissingModels(n.recipe_id, n);
   if(mm.length) throw new Error('「' + title + '」缺少模型：' + mm.map(x => x.name).join('、') + '（点「✎ 参数」→ 模型配置里点「⬇ 下载」补充，或到模型下载页下载）');
   const comps = await cvGetDeps(n.recipe_id);
-  if(comps.length) throw new Error('「' + title + '」缺少组件（自定义节点）：' + comps.map(c => c.type).join('、') + '，请先下载安装并重启 ComfyUI');
+  if(comps.length) throw new Error('「' + title + '」缺少组件（自定义节点）：' + comps.map(c => c.type).join('、') + '，点「✎ 参数」→ 顶部「⬇ 下载安装」由服务器下载安装并重启 ComfyUI');
   const ports = cvInputPortsOf(rec);
   const upLabels = [];
   // 每个输入口（首帧图 / 尾帧图 / 输入图片 / 输入视频）独立接上游输出
@@ -5462,6 +5484,7 @@ async function dlLoad(force){
     dlLoadNameMap(false);
     if(dlParsed && dlParsed.ok && !dlParsed.needs_pick) renderDLParsed(dlParsed);
     dlEnsurePoll();
+    if(typeof dlCompPoll === 'function') dlCompPoll();
     if(!dlRec) dlLoadRec(false);
   }catch(e){ toast('下载中心加载失败：' + e.message); }
 }
@@ -5570,6 +5593,163 @@ function dlCandToParsed(c, base){
     page: base.page || '', models_root: (DL && DL.config && DL.config.models_root) || '',
     candidates: base.candidates || null,
   };
+}
+/* ---- 缺失组件（自定义节点）：工作流里点「⬇ 下载安装」→ 跳到本页 → 服务器下载 ZIP 并解压到 custom_nodes ---- */
+let dlMissingComp = null;   // 从缺失组件点「下载安装」带入的目标 {type, pack, repo, url, download, taskId}
+let dlCompState = null, dlCompTimer = null, dlCompNotice = '';
+function dlInstallMissingComp(i){
+  const c = (curMissingComps || [])[i]; if(!c){ toast('没有找到该组件信息，请刷新后重试'); return; }
+  dlInstallMissingCompObj(c);
+}
+function dlInstallMissingCompObj(c){
+  if(!c) return;
+  dlMissingComp = Object.assign({}, c);
+  dlCompState = null; dlCompNotice = '';
+  setView('dl');
+  try{ dlLoad(true); }catch(e){}
+  renderCompCard();
+  const card = document.getElementById('dlCompCard');
+  if(card){ card.style.display = ''; card.scrollIntoView({behavior:'smooth', block:'center'}); }
+  dlCompPoll();
+}
+function dlCompHasActive(){
+  const t = (dlCompState && dlCompState.tasks) || [];
+  return t.some(x => ['queued', 'downloading', 'extracting'].includes(x && x.status));
+}
+async function dlCompFetch(){
+  try{
+    const s = await (await fetch('/api/comp/state?t=' + Date.now())).json();
+    if(s && s.ok) dlCompState = s;
+    renderCompCard();
+  }catch(e){ /* 忽略瞬时网络错误 */ }
+}
+function dlCompPoll(){
+  if(dlCompTimer){ clearTimeout(dlCompTimer); dlCompTimer = null; }
+  dlCompFetch().then(() => {
+    if(dlCompHasActive()) dlCompTimer = setTimeout(dlCompPoll, 1000);
+  });
+}
+function dlCompClear(){ dlMissingComp = null; dlCompNotice = ''; renderCompCard(); }
+function dlCompHide(){ const card = document.getElementById('dlCompCard'); if(card) card.style.display = 'none'; }
+function dlCompRetry(){
+  if(!dlMissingComp) return;
+  delete dlMissingComp.taskId; dlCompNotice = '';
+  dlStartCompInstall();
+}
+function renderCompCard(){
+  const card = document.getElementById('dlCompCard'), box = document.getElementById('dlCompBox');
+  if(!card || !box) return;
+  const c = dlMissingComp;
+  const tasks = (dlCompState && dlCompState.tasks) || [];
+  const t0 = tasks[0] || null;
+  const my = (c && c.taskId && t0 && t0.id === c.taskId) ? t0 : null;
+  const otherActive = (!c || !my) && t0 && ['queued', 'downloading', 'extracting'].includes(t0.status);
+  if(!c && !otherActive){ card.style.display = 'none'; return; }
+  card.style.display = '';
+  let h = '';
+  if(!c && otherActive && t0){
+    const pct = Math.max(0, Math.min(100, t0.progress || 0));
+    h += `<div class="note" style="margin-bottom:6px">⬇ 正在由服务器下载组件：<b>${esc(t0.pack || t0.folder || '')}</b>　${pct}%</div>
+      <div style="display:flex;gap:6px;align-items:center"><div style="flex:1;height:8px;background:var(--soft);border-radius:5px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri);transition:width .3s"></div></div>
+      <button type="button" class="btn sec" onclick="dlCompHide()">隐藏</button></div>`;
+  }
+  if(c){
+    const root = (dlCompState && dlCompState.root) || '';
+    const shownRoot = root || 'ComfyUI/custom_nodes';
+    const sep = root ? (root.indexOf('\\') >= 0 ? '\\' : '/') : '/';
+    h += `<div class="note" style="margin-bottom:8px">工作流需要的节点 <b>${esc(c.type || '')}</b> 未安装${c.pack && c.pack !== c.type ? ' · 组件包 <b>' + esc(c.pack) + '</b>' : ''}<br>
+      安装位置：<code>${esc(shownRoot)}${root ? sep : '/'}按仓库名自动命名</code>（服务器本机目录）${c.repo ? ` · 仓库 <a href="${esc(c.url || c.repo)}" target="_blank" rel="noopener">${esc(c.repo)}</a>` : ''}</div>`;
+  }
+  if(c && !my){
+    const can = !!(c.download || c.repo);
+    h += `<div class="dlparse" style="align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn pri" id="dlCompStartBtn" onclick="dlStartCompInstall()" ${can ? '' : 'disabled'}>⬇ 下载并安装到 custom_nodes</button>
+      <button type="button" class="btn sec" onclick="dlCompClear()">取消</button>
+      <span class="hint">下载走服务器网络；装完需重启 ComfyUI</span>
+    </div>`;
+    if(dlCompNotice) h += `<div class="alert" style="margin-top:8px">${esc(dlCompNotice)}</div>`;
+    if(!can) h += `<div class="hint" style="margin-top:6px">这个组件没有可用的 GitHub 仓库地址，无法自动下载安装，请用上面的仓库链接手动安装。</div>`;
+  }
+  if(my){
+    if(my.status === 'queued' || my.status === 'downloading'){
+      const pct = Math.max(0, Math.min(100, my.progress || 0));
+      h += `<div class="note" style="margin-bottom:6px">⬇ 正在由服务器下载组件 ZIP：<b>${esc(my.pack || my.folder || '')}</b>　${pct}%${my.size ? ' · ' + dlSize(my.downloaded || 0) + ' / ' + dlSize(my.size) : (my.downloaded ? ' · ' + dlSize(my.downloaded) : '')}</div>
+        <div style="height:8px;background:var(--soft);border-radius:5px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--pri);transition:width .3s"></div></div>`;
+    } else if(my.status === 'extracting'){
+      h += `<div class="note">📦 下载完成，正在解压到 <code>${esc(my.dest || '')}</code>…</div>`;
+    } else if(my.status === 'done'){
+      h += `<div class="note" style="margin-bottom:8px">✓ 组件 <b>${esc(my.pack || my.folder)}</b> 已安装到 <code>${esc(my.dest || '')}</code>。${
+        my.has_requirements ? '<br><span style="color:var(--err)">该组件带 requirements.txt：若运行时报缺 Python 模块，请在 ComfyUI 的 Python 环境执行 pip install -r requirements.txt</span>' : ''}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn pri" id="dlRestartBtn" onclick="dlRestartComfy()">⟳ 重启 ComfyUI</button>
+          <button type="button" class="btn sec" onclick="dlRecheckDeps()">✓ 已重启，重新检查缺失</button>
+          <button type="button" class="btn sec" onclick="dlCompClear()">关闭</button>
+        </div>
+        <div class="hint" style="margin-top:6px">重启后回到「配置与运行」或画布重新运行即可，缺失提示会自动消失。</div>`;
+    } else if(my.status === 'error'){
+      h += `<div class="alert" style="margin-bottom:8px"><b>✗ 安装失败</b>${esc(my.error || '')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn pri" onclick="dlCompRetry()">⟳ 重试</button>
+          <button type="button" class="btn sec" onclick="dlCompClear()">关闭</button>
+        </div>`;
+    }
+  }
+  box.innerHTML = h;
+}
+async function dlStartCompInstall(){
+  const c = dlMissingComp;
+  if(!c){ toast('请先从工作流或画布的缺失提示点「下载安装」'); return; }
+  const btn = document.getElementById('dlCompStartBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '提交中…'; }
+  dlCompNotice = '';
+  try{
+    const r = await (await fetch('/api/comp/install', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({type: c.type, pack: c.pack, repo: c.repo, url: c.download || c.url || '', download: c.download || ''})})).json();
+    if(!r || r.error){
+      dlCompNotice = (r && r.error) || '提交安装失败';
+      toast(dlCompNotice);
+      renderCompCard();
+      const b2 = document.getElementById('dlCompStartBtn'); if(b2){ b2.disabled = false; b2.textContent = '⬇ 下载并安装到 custom_nodes'; }
+      return;
+    }
+    if(r.task && r.task.id) dlMissingComp.taskId = r.task.id;
+    toast('已开始由服务器下载组件：' + ((r.task && (r.task.pack || r.task.folder)) || c.pack || c.type || ''));
+    dlCompPoll();
+  }catch(e){
+    dlCompNotice = '提交安装失败：' + e.message;
+    renderCompCard();
+    const b2 = document.getElementById('dlCompStartBtn'); if(b2){ b2.disabled = false; b2.textContent = '⬇ 下载并安装到 custom_nodes'; }
+  }
+}
+async function dlRestartComfy(){
+  const b = document.getElementById('dlRestartBtn');
+  if(b){ b.disabled = true; b.textContent = '正在重启…'; }
+  try{
+    const r = await (await fetch('/api/comfy_restart', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+    if(!r || r.error){ toast((r && r.error) || '重启失败'); if(b){ b.disabled = false; b.textContent = '⟳ 重启 ComfyUI'; } return; }
+    toast(r.message || '已发送重启指令');
+    let n = 0;
+    const tick = async () => {
+      n++;
+      try{
+        const bs = await (await fetch('/api/refresh_models', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'})).json();
+        if(bs && bs.status && bs.status.online){ toast('ComfyUI 已重启完成，可点「重新检查缺失」'); if(b){ b.disabled = false; b.textContent = '⟳ 重启 ComfyUI'; } dlRecheckDeps(); return; }
+      }catch(e){}
+      if(n < 20) setTimeout(tick, 2500);
+      else if(b){ b.disabled = false; b.textContent = '⟳ 重启 ComfyUI'; }
+    };
+    setTimeout(tick, 3000);
+  }catch(e){ toast('重启失败：' + e.message); if(b){ b.disabled = false; b.textContent = '⟳ 重启 ComfyUI'; } }
+}
+async function dlRecheckDeps(){
+  try{ if(typeof _cvDepsCache === 'object' && _cvDepsCache) for(const k of Object.keys(_cvDepsCache)) delete _cvDepsCache[k]; }catch(e){}
+  try{
+    const bs = await (await fetch('/api/bootstrap?t=' + Date.now())).json();
+    if(bs && bs.recipes){ D = bs; renderNav(); if(D.groups && groupId) renderGroupInfo(); }
+  }catch(e){}
+  try{ if(typeof checkRecipeDeps === 'function') checkRecipeDeps(); }catch(e){}
+  try{ if(typeof cvRenderAll === 'function' && cvCur) cvRenderAll(); }catch(e){}
+  toast('已重新检查缺失的组件 / 模型');
 }
 let dlMissingTarget = null;   // 从缺失模型点「下载」进入时的目标 {folder, name}
 function applyMissingTarget(r){

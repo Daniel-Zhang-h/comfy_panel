@@ -2410,7 +2410,7 @@ def missing_components_for_nodes(node_types, oi=None):
         url = repo or ("https://github.com/search?q=" + urllib.parse.quote(t + " comfyui") + "&type=repositories")
         dl = _github_zip_url(repo) if repo else ""
         out.append({"type": t, "pack": pack, "repo": repo, "url": url, "download": dl or url,
-                    "hint": "可在 ComfyUI-Manager → Custom Nodes Manager 搜索安装，或下载组件 ZIP 解压到 ComfyUI/custom_nodes 后重启 ComfyUI"})
+                    "hint": "点「⬇ 下载安装」会跳到模型下载页：由服务器下载组件 ZIP 并自动解压到 ComfyUI/custom_nodes，重启 ComfyUI 后生效（也可在 ComfyUI-Manager 搜索安装）"})
     return out
 
 def recipe_node_types(recipe):
@@ -2434,6 +2434,181 @@ def recipe_node_types(recipe):
     except Exception:
         pass
     return sorted(types)
+
+# ---------------------------------------------------------------------------
+# 缺失自定义节点（组件）一键下载安装
+# 由本面板服务端下载组件 ZIP 并解压到 <ComfyUI>/custom_nodes/<仓库名>（走服务器网络与磁盘，
+# 不占用用户本机流量）；只在用户点击「下载安装」时执行，不自动安装。
+# ---------------------------------------------------------------------------
+COMP_LOCK = threading.Lock()
+COMP_TASKS = []          # 最近的组件安装任务（新的在前）
+
+def comp_custom_nodes_root():
+    return os.path.join(dl_project_root(), "custom_nodes")
+
+def _comp_safe_name(s):
+    s = re.sub(r"[^A-Za-z0-9._\-]+", "_", str(s or "")).strip("._-")
+    return s or "custom_node"
+
+def comp_public(t):
+    return {k: t.get(k) for k in ("id", "type", "pack", "repo", "folder", "dest", "url", "status", "progress",
+                                  "downloaded", "size", "error", "has_requirements", "log",
+                                  "created_at", "started_at", "finished_at")}
+
+def comp_install_status():
+    with COMP_LOCK:
+        tasks = [comp_public(t) for t in COMP_TASKS[:30]]
+    root = comp_custom_nodes_root()
+    installed = []
+    try:
+        for nm in sorted(os.listdir(root)):
+            p = os.path.join(root, nm)
+            if nm.startswith((".", "_")) or not os.path.isdir(p):
+                continue
+            if nm == "__pycache__":
+                continue
+            if (os.path.isfile(os.path.join(p, "__init__.py")) or os.path.isfile(os.path.join(p, "pyproject.toml"))
+                    or nm.lower() == "comfyui-manager"):
+                installed.append(nm)
+    except Exception:
+        pass
+    return {"ok": True, "root": root, "exists": os.path.isdir(root), "tasks": tasks, "installed": installed}
+
+def _comp_zip_url(repo, url):
+    """把仓库地址 / 下载地址统一成可直接下载的组件 ZIP 链接"""
+    url = str(url or "").strip()
+    repo = str(repo or "").strip()
+    if url and url.lower().split("?")[0].endswith(".zip"):
+        return url
+    if url :
+        z = _github_zip_url(url)
+        if z: return z
+    if repo:
+        z = _github_zip_url(repo)
+        if z: return z
+    return ""
+
+def _comp_folder_name(repo, zip_url, fallback=""):
+    m = re.match(r"^https?://github\.com/([^/]+)/([^/#?]+)", str(repo or ""))
+    if m:
+        return _comp_safe_name(m.group(2).replace(".git", ""))
+    base = os.path.basename(urllib.parse.urlparse(str(zip_url or "")).path)
+    base = re.sub(r"\.zip$", "", base, flags=re.I)
+    base = re.sub(r"-(main|master|HEAD)$", "", base)
+    return _comp_safe_name(base or fallback or "custom_node")
+
+def comp_install_start(body):
+    body = body if isinstance(body, dict) else {}
+    try:
+        local_ok = bool(is_local_comfy())
+    except Exception:
+        local_ok = True
+    if not local_ok:
+        # 下载/安装必须由 ComfyUI 服务器执行（走服务器网络与磁盘，不占用户本机流量）
+        return {"error": "当前面板连接的是远程 ComfyUI（" + COMFY + "），面板不在 ComfyUI 服务器上：请改用 ComfyUI 服务器上的面板（http://<服务器>:8189）打开工作流后点「下载安装」，组件会直接装进服务器 custom_nodes"}
+    repo = str(body.get("repo") or "").strip()
+    url0 = str(body.get("url") or body.get("download") or "").strip()
+    pack = str(body.get("pack") or "").strip()
+    zip_url = _comp_zip_url(repo, url0)
+    if not zip_url:
+        return {"error": "找不到该组件的 ZIP 下载地址（仓库可能不是 GitHub 或当前网络不可达），请用页面上的仓库链接手动安装"}
+    folder = _comp_folder_name(repo or url0, zip_url, body.get("pack") or body.get("type") or "")
+    with COMP_LOCK:
+        for t in COMP_TASKS:
+            if t.get("url") == zip_url and t.get("status") in ("queued", "downloading", "extracting"):
+                return {"ok": True, "task": comp_public(t), "reused": True}
+        t = {"id": "cp_" + uuid.uuid4().hex[:8], "type": str(body.get("type") or ""), "pack": pack or folder,
+             "repo": repo, "folder": folder, "url": zip_url, "dest": os.path.join(comp_custom_nodes_root(), folder),
+             "status": "queued", "progress": 0, "downloaded": 0, "size": 0, "error": "", "log": "",
+             "has_requirements": False, "created_at": time.time(), "started_at": 0, "finished_at": 0}
+        COMP_TASKS.insert(0, t)
+        del COMP_TASKS[40:]
+    threading.Thread(target=_comp_install_worker, args=(t,), daemon=True).start()
+    return {"ok": True, "task": comp_public(t)}
+
+def _comp_install_worker(t):
+    import zipfile
+    tid = t["id"]
+    tmp_root = os.path.join(comp_custom_nodes_root(), ".panel_tmp")
+    work = os.path.join(tmp_root, tid)
+    zip_path = os.path.join(work, "pkg.zip")
+    try:
+        os.makedirs(work, exist_ok=True)
+        t["status"] = "downloading"; t["started_at"] = time.time()
+        req = urllib.request.Request(t["url"], headers={"User-Agent": DL_UA, "Accept": "*/*"})
+        with urllib.request.urlopen(req, timeout=30) as r, open(zip_path, "wb") as f:
+            total = int(r.headers.get("Content-Length") or 0)
+            t["size"] = total
+            got = 0; t0 = time.time()
+            while True:
+                chunk = r.read(1024 * 256)
+                if not chunk: break
+                f.write(chunk); got += len(chunk)
+                t["downloaded"] = got
+                if total > 0:
+                    t["progress"] = min(99, int(got * 100 / total))
+                else:
+                    # 未知总大小（GitHub zip 可能不返回 Content-Length）：按已下大小缓动显示
+                    t["progress"] = min(95, max(t["progress"], int((time.time() - t0) * 8)))
+        t["status"] = "extracting"; t["progress"] = 100
+        ext = os.path.join(work, "x")
+        os.makedirs(ext, exist_ok=True)
+        with zipfile.ZipFile(zip_path) as zf:
+            names = zf.namelist()
+            if not names:
+                raise RuntimeError("下载到的 ZIP 包是空的")
+            ext_abs = os.path.abspath(ext)
+            for info in zf.infolist():
+                dest_path = os.path.abspath(os.path.join(ext_abs, info.filename))
+                if not dest_path.startswith(ext_abs + os.sep) and dest_path != ext_abs:
+                    raise RuntimeError("ZIP 包包含非法路径：" + info.filename)
+            zf.extractall(ext_abs)
+        entries = [e for e in os.listdir(ext_abs) if e != "__MACOSX"]
+        src = ext_abs
+        if len(entries) == 1 and os.path.isdir(os.path.join(ext_abs, entries[0])):
+            src = os.path.join(ext_abs, entries[0])
+        dest = t["dest"]
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        old = ""
+        if os.path.exists(dest):
+            old = dest + ".bak_" + time.strftime("%Y%m%d%H%M%S")
+            os.replace(dest, old)
+        try:
+            shutil.move(src, dest)
+        except Exception:
+            if old and not os.path.exists(dest):
+                try: os.replace(old, dest)
+                except Exception: pass
+            raise
+        if old:
+            shutil.rmtree(old, ignore_errors=True)
+        t["has_requirements"] = os.path.isfile(os.path.join(dest, "requirements.txt"))
+        t["status"] = "done"; t["progress"] = 100; t["finished_at"] = time.time()
+        t["log"] = "已安装到 " + dest + ("；该组件带 requirements.txt，若运行时报缺 Python 模块，请在 ComfyUI 的 Python 环境执行 pip install -r requirements.txt" if t["has_requirements"] else "")
+    except Exception as ex:
+        t["status"] = "error"; t["error"] = str(ex)[:400]; t["finished_at"] = time.time()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        try:
+            if os.path.isdir(tmp_root) and not os.listdir(tmp_root): os.rmdir(tmp_root)
+        except Exception:
+            pass
+
+def comfy_restart_service():
+    """请求所连 ComfyUI 重启（优先 ComfyUI-Manager 的 /manager/reboot）"""
+    errs = []
+    for method in ("POST", "GET"):
+        try:
+            url = COMFY.rstrip("/") + "/manager/reboot"
+            data = b"{}" if method == "POST" else None
+            req = urllib.request.Request(url, data=data, method=method,
+                                         headers={"Content-Type": "application/json", "User-Agent": "comfy-panel"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                r.read(64)
+            return {"ok": True, "message": "已发送重启指令；ComfyUI 重启需要几秒到几十秒，稍后点「刷新」确认"}
+        except Exception as ex:
+            errs.append(str(ex))
+    return {"error": "重启失败（需要 ComfyUI-Manager 提供 /manager/reboot，或 ComfyUI 未在线）：" + "；".join(errs)[:200]}
 
 def _wf_entry(oid, title, rel, source, obj, fmt, size, mtime, extra=None, oi=None):
     if fmt == "ui":
@@ -8486,6 +8661,11 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex), "missing_components": []}); return
                 self.send_json({"ok": True, "recipe": rid, "missing_components": comps, "node_types": types}); return
+            if path == "/api/comp/state":
+                try:
+                    self.send_json(comp_install_status()); return
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)}, 500); return
             if path == "/api/prompts":
                 self.send_json(load_prompts()); return
             if path == "/api/history":
@@ -8803,6 +8983,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/dl/open_dir":
                 res = dl_open_dir(body if isinstance(body, dict) else {})
                 self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/comp/install":
+                res = comp_install_start(body if isinstance(body, dict) else {})
+                self.send_json(res, 400 if res.get("error") else 200); return
+            if path == "/api/comfy_restart":
+                res = comfy_restart_service()
+                self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/delete_model":
                 res = dl_delete_model(str(body.get("folder") or ""), str(body.get("filename") or ""))
                 self.send_json(res, 400 if res.get("error") else 200); return
@@ -8879,6 +9065,11 @@ class Handler(BaseHTTPRequestHandler):
                     try: refresh_remote_models(0)
                     except Exception: pass
                 _COMBOS_CACHE["ts"] = 0.0
+                try:
+                    with _OBJ_INFO_LOCK:
+                        _OBJ_INFO["ts"] = 0.0
+                except Exception:
+                    pass
                 status = comfy_status()
                 cache = load_sync_cache() or {}
                 self.send_json({"ok": True, "models": current_models(),
