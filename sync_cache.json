@@ -1,12 +1,12 @@
 {
-  "comfy_url": "http://127.0.0.1:8188",
-  "synced_at": "2026-12-28 11:15:47",
+  "comfy_url": "http://100.99.220.50:8188",
+  "synced_at": "2026-12-28 12:45:45",
   "models": {
     "checkpoints": [
       {
-        "name": "Axsneg-minNG_XL.safetensors",
+        "name": "3Guofeng3_v34.safetensors",
         "dir": "checkpoints",
-        "size": "6.5 GB",
+        "size": "—",
         "preview": null
       },
       {
@@ -14,18 +14,6 @@
         "dir": "checkpoints",
         "size": "2.0 GB",
         "preview": "/file/model/checkpoints/SD1.5%E9%80%9A%E7%94%A8%E5%BA%95%E6%A8%A1-fp16.png"
-      },
-      {
-        "name": "v1-5-pruned-emaonly-fp16.safetensors",
-        "dir": "checkpoints",
-        "size": "2.0 GB",
-        "preview": null
-      },
-      {
-        "name": "动漫通用底模-IllustriousXL_v2-SDXL.safetensors",
-        "dir": "checkpoints",
-        "size": "6.5 GB",
-        "preview": "/file/model/checkpoints/%E5%8A%A8%E6%BC%AB%E9%80%9A%E7%94%A8%E5%BA%95%E6%A8%A1-IllustriousXL_v2-SDXL.png"
       },
       {
         "name": "国风3_v34-国风水墨-SD1.5.safetensors",
@@ -66,6 +54,18 @@
         "preview": null
       },
       {
+        "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_high_noise.safetensors",
+        "dir": "loras",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors",
+        "dir": "loras",
+        "size": "—",
+        "preview": null
+      },
+      {
         "name": "细节控-Detail-Monster-LoRA-Illustrious_V1.safetensors",
         "dir": "loras",
         "size": "188.0 MB",
@@ -73,6 +73,30 @@
       }
     ],
     "unet": [
+      {
+        "name": "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+        "dir": "unet",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+        "dir": "unet",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-T2V-A14B-HighNoise-Q3_K_M.gguf",
+        "dir": "unet",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-T2V-A14B-LowNoise-Q3_K_M.gguf",
+        "dir": "unet",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
         "dir": "unet",
@@ -87,6 +111,42 @@
       }
     ],
     "diffusion_models": [
+      {
+        "name": "Wan2.2-I2V-A14B-HighNoise-Q3_K_M.gguf",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-I2V-A14B-LowNoise-Q3_K_M.gguf",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-T2V-A14B-HighNoise-Q3_K_M.gguf",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "Wan2.2-T2V-A14B-LowNoise-Q3_K_M.gguf",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "wan_2.2_B_anime_v01_000153000.safetensors",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "z_image_turbo_bf16.safetensors",
+        "dir": "diffusion_models",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "图生视频主模型-Wan2.2-5B-Q4.gguf",
         "dir": "diffusion_models",
@@ -107,6 +167,24 @@
       }
     ],
     "text_encoders": [
+      {
+        "name": "qwen_3_4b.safetensors",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "qwen_3_4b_fp8_mixed.safetensors",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "umt5-xxl-encoder-Q4_K_M.gguf",
+        "dir": "text_encoders",
+        "size": "—",
+        "preview": null
+      },
       {
         "name": "文本编码器-Qwen3-4B-ZImage专用.safetensors",
         "dir": "text_encoders",
@@ -138,6 +216,24 @@
         "dir": "vae",
         "size": "319.8 MB",
         "preview": "/file/model/vae/VAE-ZImage-FLUX%E5%85%BC%E5%AE%B9.png"
+      },
+      {
+        "name": "ae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "wan2.2_vae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "wan_2.1_vae.safetensors",
+        "dir": "vae",
+        "size": "—",
+        "preview": null
       }
     ],
     "clip_vision": [
@@ -154,24 +250,25 @@
         "preview": null
       }
     ],
-    "controlnet": [],
-    "ipadapter": [
+    "controlnet": [
       {
-        "name": "ip-adapter-plus-face_sd15.safetensors",
-        "dir": "ipadapter",
-        "size": "93.6 MB",
+        "name": "control_v11f1p_sd15_depth_fp16.safetensors",
+        "dir": "controlnet",
+        "size": "—",
         "preview": null
       },
+      {
+        "name": "control_v11p_sd15_openpose_fp16.safetensors",
+        "dir": "controlnet",
+        "size": "—",
+        "preview": null
+      }
+    ],
+    "ipadapter": [
       {
         "name": "ip-adapter-plus_sd15.safetensors",
         "dir": "ipadapter",
         "size": "93.6 MB",
-        "preview": null
-      },
-      {
-        "name": "ip-adapter_sd15.safetensors",
-        "dir": "ipadapter",
-        "size": "42.6 MB",
         "preview": null
       }
     ],
@@ -192,6 +289,30 @@
         "name": "bbox/yolov8m.pt",
         "dir": "ultralytics",
         "size": "49.7 MB",
+        "preview": null
+      },
+      {
+        "name": "face_yolov8m.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "hand_yolov8s.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "segm/person_yolov8m-seg.pt",
+        "dir": "ultralytics",
+        "size": "—",
+        "preview": null
+      },
+      {
+        "name": "yolov8m.pt",
+        "dir": "ultralytics",
+        "size": "—",
         "preview": null
       }
     ],
@@ -220,69 +341,40 @@
     ]
   },
   "system": {
-    "device": "cuda:0 NVIDIA GeForce RTX 3050 Ti Laptop GPU : cudaMallocAsync",
-    "comfyui_version": "0.47.0"
+    "device": "cuda:0 NVIDIA RTX A2000 Laptop GPU : cudaMallocAsync",
+    "comfyui_version": "0.49.3"
   },
   "workflows_remote": [
-    "z-image.json",
-    "出图-国风3-挂参考图.json",
-    "图片优化-手部修复-FaceDetailer.json",
-    "图片优化-眼睛面部修复-FaceDetailer.json",
-    "图片优化-身体修复-FaceDetailer.json",
-    "图片工具-调整尺寸.json",
     "图片放大-2倍超分-4x-UltraSharp.json",
-    "图片生成视频-4步极速2秒.json",
-    "图生图-动漫转真人-ZImage.json",
-    "图生图-双向转换合并版-ZImage.json",
-    "图生图-真人转动漫-ZImage.json",
-    "图生视频-14B双专家-首尾帧硬锚.json",
-    "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
-    "图生视频-Wan2.2-5B-GGUF低显存.json",
-    "夜明-文生图1.json",
-    "文生图-Illustrious-细节控LoRA-16x9.json",
-    "文生图-ZImage创想-古风写实-1比1备份.json",
-    "文生图-ZImage创想-古风写实.json",
-    "文生图-写实美女-麦橘v2.json",
-    "文生图.json",
-    "文生视频-Wan2.2-5B-GGUF低显存.json",
-    "视频-FLF2V-动漫渐变真人.json",
-    "视频-FLF2V-动漫纯运镜.json",
-    "视频-FLF2V-真人运镜.json",
-    "视频-FLF2V-首尾帧-16x9.json",
-    "视频-Wan22-5B-16x9-自动续接.json",
-    "视频加速-5B-4步蒸馏.json",
-    "视频加速-首尾帧-14B-4步蒸馏.json",
-    "视频后处理-帧插值补帧2倍.json",
-    "视频后处理-逐帧人脸修复FaceDetailer.json",
-    "长视频-10秒分段动作-下蹲拔剑.json",
+    "z-image.json",
     "长视频-15秒分段动作-下蹲拔剑.json",
-    "面板-双向转换ZImage.json",
+    "首尾帧锁脸-14B硬锚微动作.json",
+    "视频后处理-逐帧人脸修复FaceDetailer.json",
+    "图生视频-14B双专家-首尾帧硬锚.json",
+    "图片优化-眼睛面部修复-FaceDetailer.json",
+    "面板-写实美女 · 手脸自动修复.json",
+    "z-image-2.json",
+    "长视频-10秒分段动作-下蹲拔剑.json",
     "面板-古风写实 · 9：16 竖图.json",
-    "面板-夜明 Yoake 动漫画质.json",
-    "首尾帧锁脸-14B硬锚微动作.json"
+    "面板-真人 → 动漫.json",
+    "图片工具-调整尺寸.json",
+    "视频后处理-帧插值补帧2倍.json",
+    "图片生成视频-4步极速2秒.json",
+    "视频加速-5B-4步蒸馏.json",
+    "面板-动漫纯运镜.json",
+    "图片优化-身体修复-FaceDetailer.json",
+    "图片优化-手部修复-FaceDetailer.json",
+    "视频加速-首尾帧-14B-4步蒸馏.json",
+    "面板-古风写实 · 9‛：16 竖图.json",
+    "面板-面板-动漫 → 真人渐变.json",
+    "面板-Wan2.2-5B 动漫图生视频.json",
+    "面板-夜明 Yoake 动漫画质.json"
   ],
   "workflows_fetched": [
-    "出图-国风3-挂参考图.json",
     "图片优化-手部修复-FaceDetailer.json",
     "图片优化-眼睛面部修复-FaceDetailer.json",
     "图片优化-身体修复-FaceDetailer.json",
     "图片工具-调整尺寸.json",
-    "图片放大-2倍超分-4x-UltraSharp.json",
-    "图生图-动漫转真人-ZImage.json",
-    "图生图-双向转换合并版-ZImage.json",
-    "图生图-真人转动漫-ZImage.json",
-    "图生视频-Wan2.2-5B-GGUF低显存-backup-真人版.json",
-    "图生视频-Wan2.2-5B-GGUF低显存.json",
-    "夜明-文生图1.json",
-    "文生图-Illustrious-细节控LoRA-16x9.json",
-    "文生图-ZImage创想-古风写实.json",
-    "文生图-写实美女-麦橘v2.json",
-    "文生图.json",
-    "文生视频-Wan2.2-5B-GGUF低显存.json",
-    "视频-FLF2V-动漫渐变真人.json",
-    "视频-FLF2V-动漫纯运镜.json",
-    "视频-FLF2V-真人运镜.json",
-    "视频-FLF2V-首尾帧-16x9.json",
-    "视频-Wan22-5B-16x9-自动续接.json"
+    "图片放大-2倍超分-4x-UltraSharp.json"
   ]
 }

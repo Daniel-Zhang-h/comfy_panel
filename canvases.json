@@ -339,23 +339,24 @@
           "fields": {
             "start_image": "start_closeup.png",
             "end_image": "start_closeup.png",
+            "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
             "seed": "20261228",
             "steps": "4",
             "cfg": "1",
             "width": "640",
             "height": "640",
-            "length": "81",
-            "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
-            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指"
+            "length": "81"
           },
           "disabled": [],
           "extra": [],
-          "overrides": {}
+          "overrides": {},
+          "last_outputs": []
         }
       ],
       "edges": [],
       "created_at": "2026-12-28 11:06:05",
-      "updated_at": "2026-12-28 11:06:05"
+      "updated_at": "2026-12-28 12:41:57"
     },
     {
       "id": "cv_long_video_14b",
@@ -381,12 +382,13 @@
           },
           "disabled": [],
           "extra": [],
-          "overrides": {}
+          "overrides": {},
+          "last_outputs": []
         }
       ],
       "edges": [],
       "created_at": "2026-12-28 11:07:15",
-      "updated_at": "2026-12-28 11:07:15"
+      "updated_at": "2026-12-28 12:46:05"
     }
   ]
 }
