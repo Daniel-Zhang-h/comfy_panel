@@ -1342,12 +1342,33 @@ function _aliasCurName(dir, name){
   const cur = a[dir + '/' + name];
   return cur ? cur.split('/').slice(1).join('/') : '';
 }
-function hasModel(dir,name){
-  // 已装/缺失一律看配置台本机配置的 models 目录（D.models = 本机实时扫描）
-  const list = D?.models?.[dir] || [];
-  if(list.some(m=>m.name===name)) return true;
+function effectiveModels(){
+  // 连远端 ComfyUI 时，模型是否「已装」以所连服务器实际模型清单为准（D.comfy_models），
+  // 并合并配置台本机清单，避免本机没下过就误报缺失；同机时即本机清单。
+  const local = (D && D.models) || {};
+  if(!isRemoteComfy()) return local;
+  const remote = (D && D.comfy_models) || null;
+  if(!remote) return local;
+  const out = {};
+  for(const d of Object.keys(local)) out[d] = (local[d] || []).slice();
+  for(const d of Object.keys(remote)){
+    const list = out[d] || (out[d] = []);
+    const seen = new Set(list.map(x => x && x.name));
+    for(const it of (remote[d] || [])){
+      if(!it || !it.name || seen.has(it.name)) continue;
+      seen.add(it.name);
+      list.push(Object.assign({}, it, {remote:true}));
+    }
+  }
+  return out;
+}
+function _hasInList(list, dir, name){
+  if((list || []).some(m => m && m.name === name)) return true;
   const cur = _aliasCurName(dir, name);
-  return !!(cur && list.some(m=>m.name===cur));
+  return !!(cur && (list || []).some(m => m && m.name === cur));
+}
+function hasModel(dir,name){
+  return _hasInList(effectiveModels()[dir], dir, name);
 }
 function remoteHasModel(dir,name){
   // 所连 ComfyUI 服务器上报的模型清单（仅当 ComfyUI 在另一台机器上时有对比意义；同机时即本机清单）
@@ -1355,11 +1376,11 @@ function remoteHasModel(dir,name){
   return (cm?.[dir]||[]).some(m=>m.name===name);
 }
 function modelInfo(dir,name){
-  const list = D?.models?.[dir]||[];
-  const a = list.find(m=>m.name===name);
+  const list = effectiveModels()[dir] || [];
+  const a = list.find(m => m && m.name === name);
   if(a) return a;
-  const cur = _aliasCurName(dir,name);
-  return cur ? list.find(m=>m.name===cur) : undefined;
+  const cur = _aliasCurName(dir, name);
+  return cur ? list.find(m => m && m.name === cur) : undefined;
 }
 
 function renderNav(){
@@ -1524,7 +1545,7 @@ function freshToggleLora(name){
 }
 function renderFreshModal(){
   const rid = document.getElementById('freshRecipe').value;
-  const mods = (D && D.models) || {};
+  const mods = effectiveModels();
   const cm = CM();
   // 主模型候选：已装的 checkpoints / diffusion_models / unet
   const mains = [];
@@ -2011,7 +2032,7 @@ function renderFreeModels(){
   const el = document.getElementById('freeModelsBox'); if(!el) return;
   const cm = CM(), rid = recipeId;
   if(!rid || !D){ el.innerHTML=''; return; }
-  const mods = D.models || {};
+  const mods = effectiveModels();
   const curMainKeys = recipeModelKeys(rid);
   const curMainMeta = curMainKeys.map(k=>cm[k]).find(m=>m && FREE_MAIN_DIRS.includes(m.dir));
   const mainArch = effectiveMainArch(rid);
@@ -4460,7 +4481,7 @@ function cvRenderNodeModal(){
   const rec = R(n.recipe_id); if(!rec){ closeCvNodeModal(); return; }
   const f = rec.fields || {}, d = cvDraft.fields || {};
   const inc = cvIncomingEdge(cvEditingId);
-  const cm = CM(), mods = (D && D.models) || {};
+  const cm = CM(), mods = effectiveModels();
   const handled = new Set(['prompt','negative','image','ref_image','start_image','end_image','video','seed','steps','cfg','denoise','length','lora','ip_weight','switch','width','height']);
   let html = '';
   html += `<div class="cv-note"><b>${esc(rec.name || n.recipe_id)}</b> · ${esc(cvCatName(rec.category))}${rec.note ? '<br>' + esc(rec.note) : ''}</div>`;
@@ -4607,7 +4628,7 @@ function cvRenderNodeModal(){
   if(!showKeys.length) mrows = '<div class="combo-tip" style="padding:6px 0">这个工作流不需要模型（纯图片工具），直接运行即可。</div>';
 
   // 追加 LoRA
-  const loraAll = (((D && D.models) || {}).loras || []).map(x => x && x.name).filter(Boolean);
+  const loraAll = (effectiveModels().loras || []).map(x => x && x.name).filter(Boolean);
   const baseLoraNames = baseKeys.filter(k => k.indexOf('loras/') === 0).map(k => k.slice(k.indexOf('/') + 1));
   const extraCands = loraAll.filter(nm => !baseLoraNames.includes(nm) && !(cvDraft.extra || []).includes(nm));
   const extraChips = (cvDraft.extra || []).map((nm, i) => `<span class="cv-chip" title="${esc(nm)}">${esc(String(nm).replace(/\.safetensors$/i, ''))}<button type="button" onclick="cvDelExtraLora(${i})" title="取消追加">✕</button></span>`).join('');
@@ -5856,7 +5877,7 @@ function viewModels(){
   const dirs = ['checkpoints','diffusion_models','unet','text_encoders','vae','loras','clip_vision','controlnet'];
   let out = '';
   for(const d of dirs){
-    const arr = D.models[d]||[];
+    const arr = effectiveModels()[d]||[];
     const groups = (D.groups||[]).filter(g=>g.models.some(m=>m[0]===d)).map(g=>g.name);
     out += `<div class="card"><h3>${d} <small>${arr.length} 个 · ${groups.length?groups.join(' / '):''}</small></h3>`;
     if(!arr.length){ out += `<div class="empty" style="padding:14px">目录为空${d==='controlnet'?' · 装好 ControlNet 模型后可启用控图功能':''}</div>`; }
