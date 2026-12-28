@@ -245,15 +245,15 @@
           "last_outputs": [
             {
               "kind": "video",
-              "name": "长视频动作_00001_.mp4",
-              "url": "/api/view?filename=%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+              "name": "长视频动作_00004_.mp4",
+              "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00004_.mp4"
             }
           ]
         }
       ],
       "edges": [],
       "created_at": "2026-12-27 13:18:00",
-      "updated_at": "2026-12-27 19:00:41"
+      "updated_at": "2026-12-27 19:06:32"
     }
   ]
 }

@@ -1,6 +1,35 @@
 {
   "items": [
     {
+      "time": "2026/12/27 19:06:31",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "长视频 · 分段动作（10秒/15秒） · 长视频 · 10/15秒分镜动作（下蹲拔剑）",
+      "recipe": "long_video_action",
+      "fields": {
+        "duration": "10",
+        "action": "下蹲拔剑",
+        "segments": "",
+        "seed": "-1",
+        "steps": "4",
+        "cfg": "1",
+        "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，下蹲，拔剑，逆光勾勒发丝，电影级光影，超高细节",
+        "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+        "image": "Z-Image-Turbo_00029_.png [output]",
+        "pace": "紧凑",
+        "workflow": "长视频 · 10/15秒分镜动作（下蹲拔剑）"
+      },
+      "outputs": [
+        {
+          "kind": "video",
+          "name": "长视频动作_00004_.mp4",
+          "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00004_.mp4"
+        }
+      ],
+      "prompt_id": "31a07f49-5fd5-484f-bc8a-cbb503cdf433",
+      "id": "h_my5qtlbg_0rpjt"
+    },
+    {
       "time": "2026/12/27 12:53:16",
       "cat": "canvas",
       "group": "工作流画布",
