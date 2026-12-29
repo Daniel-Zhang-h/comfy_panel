@@ -9997,6 +9997,9 @@ _ST_TV_STYLE_PROMPT = {
                       "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head"),
         "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
                 "watermark, text, signature, cropped, complex background, deformed, multiple views of different characters"),
+        "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                       "watermark, text, signature, cropped, out of frame, complex background, deformed, "
+                       "multiple people, two characters, duplicate, extra person, second figure, split image, panel, inset, multiple views"),
         "sheet": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
                   "character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
                   "white background, simple background, same character as reference, same outfit, {desc}, clean lineart, flat colors"),
@@ -10017,6 +10020,9 @@ _ST_TV_STYLE_PROMPT = {
                       "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, cartoon, anime"),
         "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
                 "watermark, text, signature, cropped, complex background, deformed, cartoon, anime, multiple views of different characters"),
+        "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
+                       "watermark, text, signature, cropped, out of frame, complex background, deformed, cartoon, anime, "
+                       "multiple people, two characters, duplicate, extra person, second figure, split image, panel, inset, multiple views"),
         "sheet": ("masterpiece, best quality, photorealistic, raw photo, character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
                   "white background, studio lighting, same person as reference, same outfit, {desc}, sharp focus, detailed skin texture"),
         "side": ("masterpiece, best quality, photorealistic, raw photo, 1 character, solo, full body, standing, side view, profile, facing left, white background, studio lighting, "
@@ -10035,6 +10041,19 @@ def st_q_public(t):
     return {k: t.get(k) for k in ("id", "kind", "status", "label", "scope", "slot", "project_id", "chapter_id",
                                   "shot_id", "shot_no", "progress", "message", "error", "created", "started",
                                   "finished", "result")}
+
+
+def _st_friendly_err(msg):
+    """把 ComfyUI 报错翻译成能直接操作的提示（缺模型/组件时告诉去哪装什么）。"""
+    m = str(msg or "")
+    low = m.lower()
+    if "ipadapter model not found" in low:
+        m += " → 缺少 IPAdapter 人脸模型：到「模型下载」页安装 ip-adapter-plus-face_sdxl_vit-h.safetensors（夜明 SDXL）/ ip-adapter-plus-face_sd15.safetensors（真人 SD1.5），装好后重新入队即可"
+    elif "ipadapter" in low and "not found" in low:
+        m += " → 缺少 IPAdapter 相关模型：到「模型下载」页补齐 ipadapter / clip_vision 后重试"
+    elif "no module named" in low or "cannot import" in low or "node " in low and "not found" in low:
+        m += " → 可能缺少自定义节点组件：到工作流页面点「⬇ 下载安装」"
+    return m[:600]
 
 
 def st_q_list():
@@ -10077,6 +10096,19 @@ def st_q_clear():
     return {"ok": True, "cancelled": n, "queue": st_q_summary()}
 
 
+def _st_err_retryable(ex):
+    """判断是不是可重试的网络抖动（连不上 / 502 / 连接被重置 / 超时）。"""
+    m = str(ex or "")
+    low = m.lower()
+    for kw in ("10054", "10060", "10061", "connection aborted", "connection reset", "connectionrefused",
+               "remotedisconnected", "bad gateway", "502", "503", "504", "timed out", "timeout",
+               "connection refused", "urlopen error", "temporarily unavailable", "getaddrinfo",
+               "winerror 100", "connectionerror", "newconnectionerror", "max retries exceeded"):
+        if kw in low:
+            return True
+    return isinstance(ex, (ConnectionError, TimeoutError))
+
+
 def _st_q_worker():
     while True:
         task = None
@@ -10088,15 +10120,29 @@ def _st_q_worker():
                     task["message"] = "开始执行"; task["progress"] = 0
                     break
                 ST_Q_COND.wait(5)
-        try:
-            res = _st_q_execute(task)
-            with ST_Q_LOCK:
-                task["status"] = "done"; task["finished"] = _st_now(); task["progress"] = 100
-                task["message"] = "完成"; task["result"] = res or {}; task["error"] = ""
-        except Exception as ex:
-            with ST_Q_LOCK:
-                task["status"] = "error"; task["finished"] = _st_now()
-                task["error"] = str(ex)[:500]; task["message"] = "失败"
+        attempt = 0
+        while True:
+            try:
+                res = _st_q_execute(task)
+                with ST_Q_LOCK:
+                    task["status"] = "done"; task["finished"] = _st_now(); task["progress"] = 100
+                    task["message"] = "完成"; task["result"] = res or {}; task["error"] = ""
+                break
+            except Exception as ex:
+                # 远程 ComfyUI 链路抖动（502 / 连接被重置 / 超时）：自动退避重试，别把整条队列打断
+                if attempt < 4 and _st_err_retryable(ex):
+                    attempt += 1
+                    wait = 6 * attempt
+                    with ST_Q_LOCK:
+                        task["message"] = "网络抖动，%d 秒后重试（%d/4）" % (wait, attempt)
+                        task["error"] = ""
+                    for _ in range(wait):
+                        time.sleep(1)
+                else:
+                    with ST_Q_LOCK:
+                        task["status"] = "error"; task["finished"] = _st_now()
+                        task["error"] = _st_friendly_err(ex)[:600]; task["message"] = "失败"
+                    break
         # 只保留最近 40 条已结束的历史
         with ST_Q_LOCK:
             hist = [t for t in ST_Q if t["status"] not in ("queued", "running")]
@@ -10473,7 +10519,8 @@ def _st_q_do_char_img(task):
     task["message"] = "上传已确认的正面全身照…"
     up = _st_upload_ref(front_ref, "st_%s_%s_front" % (pid or "lib", slot))
     size = sp["sheet_size"] if field == "sheet" else sp["view_size"]
-    fields = {"ref_image": up, "prompt": sp[field].format(desc=desc_en), "negative": sp["neg"], "seed": seed,
+    _neg = sp["neg_single"] if field in ("side", "back") else sp["neg"]
+    fields = {"ref_image": up, "prompt": sp[field].format(desc=desc_en), "negative": _neg, "seed": seed,
               "steps": sp["ref_steps"], "cfg": sp["ref_cfg"], "ip_weight": sp["ref_weight"],
               "width": size[0], "height": size[1]}
     r = generate_workflow(sp["ref_recipe"], fields)
@@ -10641,6 +10688,70 @@ def story_enqueue_char_sheet(body):
         if t:
             added.append(t["id"])
     return {"ok": True, "added": len(added), "ids": added, "field": field, "queue": st_q_summary()}
+
+
+def story_enqueue_fill_char_assets(body=None):
+    """一键抽取空白角色资源：扫全部槽位——
+    没确认正面的：没有候选就入队「正面全身照抽卡」（已有候选待确认的跳过并提示）；
+    已有确认正面的：把缺的三视图 / 侧面 / 背面全部入队（串行，一张张生成）。"""
+    body = body or {}
+    scope = "cast" if str(body.get("scope") or "").lower() == "cast" else "lib"
+    pid = _st_safe_id(body.get("project_id"))
+    fields_want = ("sheet", "side", "back")
+    items = []
+    if scope == "cast":
+        p = story_load_project(pid)
+        if not p:
+            raise ValueError("项目不存在，请先保存项目")
+        lib = {s["id"]: s for s in st_char_library_load()}
+        for c in (p.get("cast") or []):
+            sid = _st_safe_id(c.get("slot"))
+            if not sid:
+                continue
+            lb = lib.get(sid) or dict(c)
+            tv = dict(lb.get("three_view") or {})
+            for k, v in (c.get("three_view") or {}).items():
+                if v:
+                    tv[k] = v
+            tryls = list(lb.get("front_try") or [])
+            for x in (c.get("front_try") or []):
+                if x not in tryls:
+                    tryls.append(x)
+            items.append((sid, _st_char_ctx("cast", sid, pid), tv, tryls))
+    else:
+        for s in st_char_library_load():
+            sid = _st_safe_id(s.get("id"))
+            if not sid:
+                continue
+            items.append((sid, _st_char_ctx("lib", sid), dict(s.get("three_view") or {}), list(s.get("front_try") or [])))
+    added, waiting, complete = [], [], []
+    def _add(sid, ctx, field):
+        lb = ctx.get("label") or sid
+        label = _ST_CHAR_IMG_FIELDS[field] + " · " + lb + ("（抽卡）" if field == "front" else "")
+        t = st_q_add("char_img", label, key="charimg:%s:%s:%s:%s" % (scope, pid if scope == "cast" else "", sid, field),
+                     scope=scope, slot=sid, field=field, project_id=(pid if scope == "cast" else ""),
+                     style=(ctx.get("model") or "anime"), seed=random.randint(1, 2 ** 31 - 7))
+        if t:
+            added.append(t["id"])
+    # 第一轮：先给还没确认正面、也没有候选的角色抽卡正面
+    for sid, ctx, tv, tryls in items:
+        if not tv.get("front"):
+            if tryls:
+                waiting.append(ctx.get("label") or sid)
+            else:
+                _add(sid, ctx, "front")
+    # 第二轮：已有确认正面的，把缺的视图依次入队
+    for sid, ctx, tv, tryls in items:
+        if not tv.get("front"):
+            continue
+        todo = [f for f in fields_want if not tv.get(f)]
+        if not todo:
+            complete.append(ctx.get("label") or sid)
+            continue
+        for f in todo:
+            _add(sid, ctx, f)
+    return {"ok": True, "added": len(added), "ids": added, "waiting_confirm": waiting,
+            "complete": complete, "queue": st_q_summary()}
 
 
 def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds):
@@ -11094,6 +11205,12 @@ class Handler(BaseHTTPRequestHandler):
                     ref = st_asset_save(body.get("filename") if isinstance(body, dict) else "",
                                         body.get("data") if isinstance(body, dict) else "")
                     self.send_json({"ok": True, "ref": ref, "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])})
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/char_fill":
+                try:
+                    self.send_json(story_enqueue_fill_char_assets(body if isinstance(body, dict) else {}))
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
                 return

@@ -211,6 +211,11 @@
       "url": "https://huggingface.co/Bingsu/adetailer/resolve/main/face_yolov8m.pt",
       "source": "manual",
       "at": "2026-12-28 12:45:00"
+    },
+    "ipadapter/ip-adapter-plus-face_sdxl_vit-h.safetensors": {
+      "url": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/sdxl_models/ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "source": "download",
+      "at": "2026-12-28 20:48:44"
     }
   }
 }

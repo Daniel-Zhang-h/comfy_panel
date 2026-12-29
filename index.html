@@ -7519,6 +7519,37 @@ async function stGenCharLib(slot, field){
   const s = stLibSlot(slot) || {};
   await stQEnqueue('/api/story/char_sheet', {scope: 'lib', slots: [slot], field, style: s.model || 'anime'}, '已加入『' + stCharFieldName(field) + '』');
 }
+async function stFillBlankAssets(){
+  if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
+  const lib = ST_LIB || [];
+  if(!lib.length){ toast('角色库还是空的'); return; }
+  let nFront = 0, nParts = 0, nWait = 0;
+  lib.forEach(s => {
+    const tv = s.three_view || {};
+    if(!tv.front){
+      if((s.front_try || []).length) nWait++; else nFront++;
+    }else{
+      ['sheet', 'side', 'back'].forEach(k => { if(!tv[k]) nParts++; });
+    }
+  });
+  if(!nFront && !nParts){
+    toast(nWait ? ('这 ' + nWait + ' 个角色已有正面候选，先点「✔ 用这张」确认后再补齐三视图') : '所有角色的正面 / 三视图 / 侧面 / 背面都已齐全 🎉');
+    return;
+  }
+  const msg = '按队列一张张生成：\n'
+    + (nFront ? '· 还没正面的角色：抽卡正面全身照 × ' + nFront + '\n' : '')
+    + (nParts ? '· 已有正面的角色：补三视图 / 侧面 / 背面 × ' + nParts + ' 张\n' : '')
+    + (nWait ? '· 另有 ' + nWait + ' 个角色已有正面候选，需先点「✔ 用这张」确认才能生成后续视图（本次先跳过）\n' : '')
+    + '\n现在加入队列？';
+  if(!confirm(msg)) return;
+  try{
+    const r = await stPost('/api/story/char_fill', {scope: 'lib'});
+    if(!r || !r.ok) throw new Error((r && r.error) || '入队失败');
+    if(r.queue){ ST_Q = r.queue.tasks || ST_Q; stQSyncSigs(); }
+    stRenderQueueBox(); stRenderAll(); stQueueStart();
+    toast('已加入队列 ' + (r.added || 0) + ' 个任务' + ((r.waiting_confirm || []).length ? ('；' + r.waiting_confirm.length + ' 个角色有候选待确认：' + r.waiting_confirm.join('、')) : ''));
+  }catch(e){ toast(e.message || '入队失败'); }
+}
 async function stGenCharCast(slot, field){
   field = field || 'front';
   if(!ST || !ST.id){ toast('项目还没保存，请先点「💾 保存」'); return; }
@@ -7835,6 +7866,7 @@ function stCharsLibHtml(){
       <b style="font-size:13.5px">角色配置 · 默认角色库</b>
       <span class="tip">${lib.length} 个槽位 · 每个角色绑定自己的出图模型（动漫 / 真人）；先生成<b>正面全身照</b>抽卡确认，再按需单独生成三视图 / 侧面 / 背面</span>
       <span class="sp"></span>
+      <button type="button" class="btn pri" style="padding:6px 12px;font-size:12px" onclick="stFillBlankAssets()" title="扫描所有角色槽位：没确认正面的先抽卡正面（有候选的跳过等你确认）；已有正面的把缺的三视图 / 侧面 / 背面全部入队，一张张生成">⚡ 一键抽取空白角色资源</button>
       <button type="button" class="ghost" onclick="stEditLibSlot('', true)">＋ 新槽位</button>
       <button type="button" class="ghost" onclick="stLibReset('')" title="12 个默认槽位的描述恢复默认（图片保留）">⟲ 恢复默认描述</button>
     </div>
