@@ -9994,7 +9994,8 @@ _ST_TV_STYLE_PROMPT = {
                   "1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
                   "looking at viewer, white background, simple background, {desc}, clean lineart, soft shading"),
         "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
-                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head"),
+                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head, "
+                      "split image, inset, panel, multiple views, duplicate, extra person"),
         "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
                 "watermark, text, signature, cropped, complex background, deformed, multiple views of different characters"),
         "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
@@ -10017,7 +10018,8 @@ _ST_TV_STYLE_PROMPT = {
         "front": ("masterpiece, best quality, photorealistic, raw photo, 1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
                   "looking at viewer, white background, studio lighting, 85mm lens, {desc}, sharp focus, detailed skin texture"),
         "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
-                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, cartoon, anime"),
+                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, cartoon, anime, "
+                      "split image, inset, panel, multiple views, duplicate, extra person"),
         "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
                 "watermark, text, signature, cropped, complex background, deformed, cartoon, anime, multiple views of different characters"),
         "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
@@ -10350,6 +10352,78 @@ def _st_desc_en_of(desc_cn, desc_en):
     return en or cn
 
 
+# 性别锚定：动漫/写实底模都明显偏女性，纯靠中文描述机翻（"美少年/清冷/薄唇/身材纤细…"）
+# 很容易被画成女生，所以按槽位性别在提示词最前面强制加 1boy / 1girl，并在负向里排除异性特征
+_ST_GENDER_ANCHOR = {
+    ("anime", "m"): "((1boy:1.35), (male focus:1.25), (solo male:1.2), bishounen, handsome young man, short messy hair, (flat chest:1.15), broad shoulders, male clothes, ",
+    ("anime", "f"): "1girl, female focus, solo female, ",
+    ("real", "m"): "1boy, male, man, masculine, male focus, solo male, flat chest, male clothes, ",
+    ("real", "f"): "1girl, female, woman, female focus, solo female, ",
+}
+_ST_GENDER_NEG = {
+    "m": "1girl, female, woman, girl, breasts, feminine, makeup, lipstick, dress, skirt, high heels, cleavage, long hair, wide hips, thick thighs, split image, inset, panel, multiple views",
+    "f": "1boy, male, man, beard, muscular",
+}
+
+
+def _st_char_gender(ctx):
+    """判定角色性别：优先槽位/项目里的 gender 字段，其次从描述里推断（m/f/空）。"""
+    for src in (ctx.get("cast") or {}, ctx.get("lib") or {}):
+        g = str(src.get("gender") or "").strip().lower()
+        if g in ("m", "male", "man", "boy", "男", "男性", "男生", "1boy"):
+            return "m"
+        if g in ("f", "female", "woman", "girl", "女", "女性", "女生", "1girl"):
+            return "f"
+    txt = ((ctx.get("desc_cn") or "") + " " + (ctx.get("desc_en") or "")).lower()
+    m_score = sum(1 for k in ("男生", "男孩", "男子", "少年", "男人", "男性", "大叔", "先生", "父亲", "哥哥", "弟弟", "少爷", "公子") if k in txt)
+    m_score += len(re.findall(r"\b(1boy|boy|boys|male|man|men|gentleman|father|brother|uncle|husband|guy|young master)\b", txt))
+    f_score = sum(1 for k in ("女生", "女孩", "女子", "少女", "女人", "女性", "阿姨", "母亲", "姐姐", "妹妹", "小姐", "姑娘") if k in txt)
+    f_score += len(re.findall(r"\b(1girl|girl|girls|female|woman|women|lady|ladies|wife|mother|sister|aunt)\b", txt))
+    if m_score > f_score:
+        return "m"
+    if f_score > m_score:
+        return "f"
+    return ""
+
+
+def _st_fix_gender_en(en, gender):
+    """机翻常把描述后半段的「身材高挑纤细」翻成 She is tall… → 按性别统一代词。"""
+    if not en:
+        return en
+    if gender == "m":
+        en = re.sub(r"\bShe\b", "He", en)
+        en = re.sub(r"\bshe\b", "he", en)
+        en = re.sub(r"\bherself\b", "himself", en)
+        en = re.sub(r"\bHerself\b", "Himself", en)
+        en = re.sub(r"\bhers\b", "his", en)
+        en = re.sub(r"\bHer\b", "His", en)
+        en = re.sub(r"\bher\b", "his", en)
+    elif gender == "f":
+        en = re.sub(r"\bHe\b", "She", en)
+        en = re.sub(r"\bhe\b", "she", en)
+        en = re.sub(r"\bhimself\b", "herself", en)
+        en = re.sub(r"\bhis\b", "her", en)
+        en = re.sub(r"\bHis\b", "Her", en)
+    return en
+
+
+def _st_char_prompt_fields(style, field, desc_en, gender, seed):
+    """拼出角色单张图的工作流字段（文生图 front / IPAdapter 参考图 sheet·side·back）。"""
+    sp = _ST_TV_STYLE_PROMPT[style]
+    anchor = _ST_GENDER_ANCHOR.get((style, gender), "")
+    gneg = _ST_GENDER_NEG.get(gender, "")
+    neg = (sp["neg_single"] if field in ("side", "back") else (sp["front_neg"] if field == "front" else sp["neg"]))
+    if gneg:
+        neg = neg + ", " + gneg
+    prompt = (anchor + sp[field].format(desc=desc_en)) if anchor else sp[field].format(desc=desc_en)
+    if field == "front":
+        return {"prompt": prompt, "negative": neg, "seed": seed, "steps": sp["steps"], "cfg": sp["cfg"],
+                "width": sp["front_size"][0], "height": sp["front_size"][1]}
+    size = sp["sheet_size"] if field == "sheet" else sp["view_size"]
+    return {"prompt": prompt, "negative": neg, "seed": seed, "steps": sp["ref_steps"], "cfg": sp["ref_cfg"],
+            "ip_weight": sp["ref_weight"], "width": size[0], "height": size[1]}
+
+
 def _st_char_ctx(scope, slot, project_id=""):
     slot = _st_safe_id(slot)
     lib = next((s for s in st_char_library_load() if s["id"] == slot), None) or {}
@@ -10490,6 +10564,8 @@ def _st_q_do_char_img(task):
     desc_en = _st_desc_en_of(ctx.get("desc_cn"), ctx.get("desc_en"))
     if not desc_en:
         raise RuntimeError("角色「%s」还没有外观描述，请先在角色配置里填写" % name)
+    gender = _st_char_gender(ctx)
+    desc_en = _st_fix_gender_en(desc_en, gender)
     sp = _ST_TV_STYLE_PROMPT[style]
     try:
         seed = int(task.get("seed") or 0)
@@ -10500,8 +10576,7 @@ def _st_q_do_char_img(task):
 
     if field == "front":
         task["message"] = "生成正面全身照（抽卡）…"
-        fields = {"prompt": sp["front"].format(desc=desc_en), "negative": sp["front_neg"], "seed": seed,
-                  "steps": sp["steps"], "cfg": sp["cfg"], "width": sp["front_size"][0], "height": sp["front_size"][1]}
+        fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
         r = generate_workflow(sp["recipe"], fields)
         if r.get("error"):
             raise RuntimeError("构造正面全身照工作流失败：" + str(r["error"])[:200])
@@ -10518,11 +10593,8 @@ def _st_q_do_char_img(task):
         raise RuntimeError("角色「%s」还没有确认的正面全身照：请先抽卡正面全身照并点「✔ 确认」" % name)
     task["message"] = "上传已确认的正面全身照…"
     up = _st_upload_ref(front_ref, "st_%s_%s_front" % (pid or "lib", slot))
-    size = sp["sheet_size"] if field == "sheet" else sp["view_size"]
-    _neg = sp["neg_single"] if field in ("side", "back") else sp["neg"]
-    fields = {"ref_image": up, "prompt": sp[field].format(desc=desc_en), "negative": _neg, "seed": seed,
-              "steps": sp["ref_steps"], "cfg": sp["ref_cfg"], "ip_weight": sp["ref_weight"],
-              "width": size[0], "height": size[1]}
+    fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
+    fields["ref_image"] = up
     r = generate_workflow(sp["ref_recipe"], fields)
     if r.get("error"):
         raise RuntimeError("构造角色参考图工作流失败：" + str(r["error"])[:200])
