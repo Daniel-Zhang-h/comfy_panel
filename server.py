@@ -9987,12 +9987,13 @@ ST_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
 
 _ST_TV_STYLE_PROMPT = {
     "anime": {
-        "recipe": "yoake_anime", "ref_recipe": "face_ref_anime", "steps": 26, "cfg": 6.0,
-        "front_size": (832, 1216), "sheet_size": (1216, 832), "view_size": (832, 1216),
-        "ref_steps": 28, "ref_cfg": 6.0, "ref_weight": 0.8,
+        "recipe": "yoake_anime", "ref_recipe": "face_ref_anime", "steps": 30, "cfg": 6.0, "lora": 0.35,
+        "front_size": (896, 1344), "sheet_size": (1344, 896), "view_size": (896, 1344),
+        "ref_steps": 30, "ref_cfg": 6.0, "ref_weight": 0.78,
         "front": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
                   "1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
-                  "looking at viewer, white background, simple background, {desc}, clean lineart, soft shading"),
+                  "looking at viewer, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
+                  "{desc}, soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
         "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
                       "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head, "
                       "split image, inset, panel, multiple views, duplicate, extra person"),
@@ -10003,13 +10004,14 @@ _ST_TV_STYLE_PROMPT = {
                        "multiple people, two characters, duplicate, extra person, second figure, split image, panel, inset, multiple views"),
         "sheet": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
                   "character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
-                  "white background, simple background, same character as reference, same outfit, {desc}, clean lineart, flat colors"),
+                  "clean white background, soft studio lighting, same character as reference, same outfit, {desc}, "
+                  "soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
         "side": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
-                 "1 character, solo, full body, standing, side view, profile, facing left, white background, simple background, "
-                 "same character as reference, same outfit, {desc}, clean lineart, soft shading"),
+                 "1 character, solo, full body, standing, side view, profile, facing left, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
+                 "same character as reference, same outfit, {desc}, soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
         "back": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
-                 "1 character, solo, full body, standing, back view, from behind, showing back of head and outfit, white background, simple background, "
-                 "same character as reference, same outfit, {desc}, clean lineart, soft shading"),
+                 "1 character, solo, full body, standing, back view, from behind, facing away from viewer, back of head, back of hair, outfit seen from behind, arms at sides, symmetrical, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
+                 "same character as reference, same outfit, {desc}, soft shading, refined illustration, fabric details, pastel color palette, official art"),
     },
     "real": {
         "recipe": "sd15_quick", "ref_recipe": "face_ref_real", "steps": 25, "cfg": 7.0,
@@ -10424,6 +10426,19 @@ def _st_char_prompt_fields(style, field, desc_en, gender, seed):
             "ip_weight": sp["ref_weight"], "width": size[0], "height": size[1]}
 
 
+def _st_force_anime_sampler(api, style, sp):
+    """角色出图统一采样器：动漫用 euler_ancestral + normal（上色更柔和细腻，实测比 euler 画质好）；
+    写实保持模板默认。模板可能来自 wf_cache（旧副本），所以这里直接改 API，不依赖模板文件。"""
+    if style != "anime" or not isinstance(api, dict):
+        return
+    for e in api.values():
+        if isinstance(e, dict) and isinstance(e.get("inputs"), dict) and e.get("class_type") in ("KSampler", "KSamplerAdvanced"):
+            if "sampler_name" in e["inputs"]:
+                e["inputs"]["sampler_name"] = sp.get("sampler", "euler_ancestral")
+            if "scheduler" in e["inputs"]:
+                e["inputs"]["scheduler"] = sp.get("scheduler", "normal")
+
+
 def _st_char_ctx(scope, slot, project_id=""):
     slot = _st_safe_id(slot)
     lib = next((s for s in st_char_library_load() if s["id"] == slot), None) or {}
@@ -10577,9 +10592,12 @@ def _st_q_do_char_img(task):
     if field == "front":
         task["message"] = "生成正面全身照（抽卡）…"
         fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
+        if sp.get("lora") is not None:
+            fields["lora"] = sp["lora"]
         r = generate_workflow(sp["recipe"], fields)
         if r.get("error"):
             raise RuntimeError("构造正面全身照工作流失败：" + str(r["error"])[:200])
+        _st_force_anime_sampler(r.get("api"), style, sp)
         outs = _st_submit_and_wait(r["api"], task, timeout=900, phase="正面全身照 ")
         data, ext = _st_output_bytes(outs[0])
         ref = _st_asset_save_bytes(data, ext)
@@ -10598,6 +10616,7 @@ def _st_q_do_char_img(task):
     r = generate_workflow(sp["ref_recipe"], fields)
     if r.get("error"):
         raise RuntimeError("构造角色参考图工作流失败：" + str(r["error"])[:200])
+    _st_force_anime_sampler(r.get("api"), style, sp)
     outs = _st_submit_and_wait(r["api"], task, timeout=900, phase=("三视图 " if field == "sheet" else (field + " ")))
     data, ext = _st_output_bytes(outs[0])
     ref = _st_asset_save_bytes(data, ext)
