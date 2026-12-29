@@ -3552,6 +3552,25 @@ def canvas_delete(body):
     save_canvases(left)
     return {"ok": True, "items": left}
 
+def canvas_reorder(body):
+    """调整画布列表顺序：body.ids 给出新顺序；未列出的画布保持原相对顺序排在后面。"""
+    ids = (body or {}).get("ids")
+    if not isinstance(ids, list) or not ids:
+        return {"ok": False, "error": "缺少画布顺序 ids"}
+    items = load_canvases()
+    by_id = {i.get("id"): i for i in items}
+    seen, new = set(), []
+    for cid in ids:
+        cid = str(cid)
+        if cid in by_id and cid not in seen:
+            new.append(by_id[cid]); seen.add(cid)
+    for i in items:
+        if i.get("id") not in seen:
+            new.append(i)
+    if [i.get("id") for i in new] != [i.get("id") for i in items]:
+        save_canvases(new)
+    return {"ok": True, "items": new}
+
 
 # ---------------------------------------------------------------------------
 # 模型架构与组合推导：回答「这个模型能和哪些模型一起用」
@@ -11869,6 +11888,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(res, 200 if res.get("ok") else 400); return
             if path == "/api/canvases/delete":
                 res = canvas_delete(body)
+                self.send_json(res, 200 if res.get("ok") else 400); return
+            if path == "/api/canvases/reorder":
+                try:
+                    res = canvas_reorder(body)
+                except Exception as ex:
+                    res = {"ok": False, "error": str(ex)[:200]}
                 self.send_json(res, 200 if res.get("ok") else 400); return
             if path == "/api/user_workflows/load_to_panel":
                 try:

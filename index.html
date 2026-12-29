@@ -481,6 +481,15 @@ input[type=file]{display:none}
 .cv-it-n span{font-size:10.5px;color:var(--tx3)}
 .cv-it-del{border:0;background:none;color:var(--tx3);font-size:13px;padding:2px 4px;border-radius:5px}
 .cv-it-del:hover{color:var(--err);background:#fff1f1}
+.cv-it.dragging{opacity:.45}
+.cv-it.drop-before{box-shadow:0 -2px 0 0 var(--pri)}
+.cv-it.drop-after{box-shadow:0 2px 0 0 var(--pri)}
+.cv-it-grip{flex:none;color:var(--tx3);font-size:13px;cursor:grab;padding:0 1px;user-select:none;line-height:1}
+.cv-it-grip:hover{color:var(--pri)}
+.cv-it-mvs{display:flex;flex-direction:column;flex:none}
+.cv-it-mv{border:0;background:none;color:var(--tx3);font-size:9px;padding:1px 3px;border-radius:4px;line-height:1;display:block}
+.cv-it-mv:hover:not(:disabled){color:var(--pri);background:var(--pri-bg)}
+.cv-it-mv:disabled{opacity:.25;cursor:default}
 .cv-main{flex:1;min-width:0}
 .cv-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:12px 14px}
 .cv-bar .btn{padding:7px 12px;font-size:12.5px}
@@ -1009,7 +1018,7 @@ body.story-on .side,body.story-on #sideToggleBtn{display:none}
         <aside class="cv-side card">
           <h3>画布列表 <button type="button" class="ghost" style="margin-left:auto;padding:4px 8px;font-size:12px" onclick="cvRefreshList()" title="从服务器重新读取画布列表（运行中不可用）">⟳</button><button type="button" class="btn pri" style="padding:5px 10px;font-size:12px" onclick="cvNew()">＋ 新建画布</button></h3>
           <div id="cvList"></div>
-          <div class="combo-tip">画布会自动保存。可新建多个画布、重命名（改上面的「当前画布名称」）、删除。</div>
+          <div class="combo-tip">画布会自动保存。拖动左侧 ⠿ 或点 ▲▼ 可调整列表顺序；可新建多个画布、重命名（改上面的「当前画布名称」）、删除。</div>
         </aside>
         <div class="cv-main">
           <div class="cv-bar card">
@@ -3770,16 +3779,80 @@ async function cvLoad(selectId){
 function cvRenderList(){
   const el = document.getElementById('cvList'); if(!el) return;
   if(!CVS.length){ el.innerHTML = '<div class="combo-tip" style="padding:8px 2px">还没有画布，点右上角「＋ 新建画布」开始。</div>'; return; }
-  el.innerHTML = CVS.map(c => {
+  el.innerHTML = CVS.map((c, i) => {
     const n = (c.nodes || []).length, e = (c.edges || []).length;
     const on = cvCur && cvCur.id === c.id;
-    return `<div class="cv-it ${on ? 'on' : ''}" onclick="cvOpen('${escJs(c.id)}')">
+    const idA = escJs(c.id);
+    return `<div class="cv-it ${on ? 'on' : ''}" data-id="${esc(c.id)}" draggable="true" onclick="cvOpen('${idA}')" ondragstart="cvLstDragStart(event,'${idA}')" ondragover="cvLstDragOver(event,'${idA}')" ondrop="cvLstDrop(event,'${idA}')" ondragend="cvLstDragEnd()" title="拖动或用右侧 ▲▼ 调整顺序">
+      <span class="cv-it-grip" title="按住拖动调整顺序">⠿</span>
       <div class="cv-it-n"><b title="${esc(c.name)}">${esc(c.name)}</b><span>${n} 个工作流 · ${e} 条连线</span></div>
-      <button type="button" class="cv-it-del" title="删除这个画布" onclick="event.stopPropagation();cvDelete('${escJs(c.id)}')">🗑</button>
+      <span class="cv-it-mvs">
+        <button type="button" class="cv-it-mv" onclick="event.stopPropagation();cvMove('${idA}',-1)" title="上移" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" class="cv-it-mv" onclick="event.stopPropagation();cvMove('${idA}',1)" title="下移" ${i === CVS.length - 1 ? 'disabled' : ''}>▼</button>
+      </span>
+      <button type="button" class="cv-it-del" title="删除这个画布" onclick="event.stopPropagation();cvDelete('${idA}')">🗑</button>
     </div>`;
   }).join('');
 }
+/* 画布列表排序：拖动 ⠿ 或用 ▲▼，顺序保存到 canvases.json */
+let cvLstDragId = null, cvLstJustEnded = false;
+function cvLstDragStart(e, id){
+  cvLstDragId = id;
+  try{ e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); }catch(_){}
+  const el = e.currentTarget; setTimeout(() => { try{ el.classList.add('dragging'); }catch(_){} }, 0);
+}
+function cvLstDragOver(e, id){
+  if(!cvLstDragId || cvLstDragId === id) return;
+  e.preventDefault();
+  try{ e.dataTransfer.dropEffect = 'move'; }catch(_){}
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const after = (e.clientY - r.top) > r.height / 2;
+  document.querySelectorAll('#cvList .cv-it').forEach(x => { if(x !== el) x.classList.remove('drop-before', 'drop-after'); });
+  el.classList.toggle('drop-after', after);
+  el.classList.toggle('drop-before', !after);
+}
+function cvLstDrop(e, id){
+  if(!cvLstDragId) return;
+  e.preventDefault();
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const after = (e.clientY - r.top) > r.height / 2;
+  const dragId = cvLstDragId; cvLstDragId = null;
+  cvLstDropClean();
+  cvLstJustEnded = true; setTimeout(() => { cvLstJustEnded = false; }, 80);
+  cvReorderTo(dragId, id, after);
+}
+function cvLstDragEnd(){ cvLstDragId = null; cvLstDropClean(); }
+function cvLstDropClean(){ document.querySelectorAll('#cvList .cv-it').forEach(x => x.classList.remove('dragging', 'drop-before', 'drop-after')); }
+function cvMove(id, dir){
+  const i = CVS.findIndex(c => c.id === id); if(i < 0) return;
+  const j = i + dir; if(j < 0 || j >= CVS.length) return;
+  const [it] = CVS.splice(i, 1); CVS.splice(j, 0, it);
+  cvRenderList();
+  cvPersistOrder();
+}
+function cvReorderTo(dragId, targetId, after){
+  if(!dragId || dragId === targetId) return;
+  const from = CVS.findIndex(c => c.id === dragId); if(from < 0) return;
+  const [it] = CVS.splice(from, 1);
+  let to = CVS.findIndex(c => c.id === targetId);
+  if(to < 0){ CVS.splice(from, 0, it); return; }
+  if(after) to += 1;
+  CVS.splice(to, 0, it);
+  cvRenderList();
+  cvPersistOrder();
+}
+async function cvPersistOrder(){
+  try{
+    const r = await (await fetch('/api/canvases/reorder', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ids: CVS.map(c => c.id)})})).json();
+    if(!r || !r.ok){ toast('保存画布顺序失败：' + ((r && r.error) || '未知错误')); return; }
+    CVS = Array.isArray(r.items) ? r.items : CVS;
+    cvRenderList();
+    toast('画布顺序已保存');
+  }catch(e){ toast('保存画布顺序失败：' + e.message); }
+}
 function cvOpen(id){
+  if(cvLstJustEnded) return;
   if(cvRunBusy){ toast('画布正在运行中（进度见右下角），等运行完成后再切换画布'); return; }
   if(cvDirty && cvCur) cvSave(false);
   const c = CVS.find(x => x.id === id); if(!c) return;
