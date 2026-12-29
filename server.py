@@ -25,6 +25,7 @@ COMFY     = "http://127.0.0.1:8188"
 COMFY_HOST = "127.0.0.1"
 COMFY_PORT = 8188
 HERE      = os.path.dirname(os.path.abspath(__file__))
+MEDIA_CACHE_DIR = os.path.join(HERE, "media_cache")   # 远端输出（/api/view）本机磁盘缓存，避免重复从远端拉取浪费流量
 HOST      = os.environ.get("COMFY_PANEL_HOST") or "127.0.0.1"
 try:
     PORT  = int(os.environ.get("COMFY_PANEL_PORT") or 8189)
@@ -11053,6 +11054,42 @@ def story_enqueue_shots(body):
     return _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds, force=bool(body.get("force")))
 
 
+def _media_cache_path(fn, sub, typ):
+    """远端输出在本机的缓存文件路径（按 filename/subfolder/type 的 md5 命名，保留扩展名）。"""
+    ext = os.path.splitext(str(fn))[1].lower()
+    if not re.match(r"^\.[a-z0-9]{1,6}$", ext or ""):
+        ext = ".bin"
+    key = hashlib.md5(("%s|%s|%s" % (fn, sub or "", typ or "output")).encode("utf-8")).hexdigest()
+    return os.path.join(MEDIA_CACHE_DIR, key + ext)
+
+
+def _media_cache_prune(max_bytes=1024 * 1024 * 1024, keep_bytes=768 * 1024 * 1024):
+    """缓存总量超过 1GB 时按修改时间从旧到新清理到 768MB 以内。"""
+    try:
+        files, total = [], 0
+        for n in os.listdir(MEDIA_CACHE_DIR):
+            p = os.path.join(MEDIA_CACHE_DIR, n)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            if os.path.isfile(p):
+                files.append((st.st_mtime, st.st_size, p)); total += st.st_size
+        if total <= max_bytes:
+            return
+        files.sort()
+        for _mt, sz, p in files:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+            total -= sz
+            if total <= keep_bytes:
+                break
+    except Exception:
+        pass
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         sys.stderr.write("[panel] " + (fmt % args) + "\n")
@@ -11121,16 +11158,35 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": msg + "。下载/安装需要 ComfyUI 服务器上的面板在运行（http://<服务器>:8189），不会改走本机网络"}, 502)
             return True
 
-    def send_file(self, path):
+    def send_file(self, path, cache_control="no-cache"):
+        """发送文件：支持 Range（206/416）、ETag/Last-Modified 条件请求（304）与可配置的 Cache-Control。"""
         if not path or not os.path.isfile(path):
             self.send_json({"error": "文件不存在"}, 404); return
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         if ctype.startswith("text/"): ctype += "; charset=utf-8"
         try:
-            size = os.path.getsize(path)
+            stt = os.stat(path); size = stt.st_size; mtime = int(stt.st_mtime)
         except OSError:
             self.send_json({"error": "文件不存在"}, 404); return
+        etag = '"%x-%x"' % (mtime, size)
+        last_mod = time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime(mtime))
         rng = (self.headers.get("Range") or "").strip()
+        if not rng:
+            inm = (self.headers.get("If-None-Match") or "").strip()
+            ims = (self.headers.get("If-Modified-Since") or "").strip()
+            hit = False
+            if inm:
+                tags = [x.strip() for x in inm.split(",")]
+                hit = (etag in tags) or ("*" in tags) or (("W/" + etag) in tags)
+            elif ims:
+                hit = (ims == last_mod)
+            if hit:
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Last-Modified", last_mod)
+                self.send_header("Cache-Control", cache_control)
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers(); return
         start, end, status = 0, max(0, size - 1), 200
         if rng.startswith("bytes=") and size > 0:
             m = re.match(r"bytes=(\d*)-(\d*)", rng)
@@ -11151,6 +11207,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.end_headers(); return
                 end = min(end, size - 1)
                 status = 206
+                if start == 0 and end >= size - 1:
+                    status = 200   # 整文件范围按 200 返回：浏览器才会把它当作完整资源缓存，避免 video 每次重新拉取
         length = max(0, end - start + 1)
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -11158,7 +11216,9 @@ class Handler(BaseHTTPRequestHandler):
         if status == 206:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
         self.send_header("Content-Length", str(length))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", cache_control)
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified", last_mod)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         if getattr(self, "head_only", False): return
@@ -11226,7 +11286,7 @@ class Handler(BaseHTTPRequestHandler):
                 fp = st_asset_path((qs.get("name") or [""])[0])
                 if not fp or not os.path.isfile(fp):
                     self.send_json({"error": "文件不存在"}, 404); return
-                self.send_file(fp); return
+                self.send_file(fp, "public, max-age=31536000, immutable"); return
             if path == "/api/status":
                 st = comfy_status()
                 q = comfy_queue()
@@ -11276,37 +11336,49 @@ class Handler(BaseHTTPRequestHandler):
                 fn = qs.get("filename", [""])[0]; sub = qs.get("subfolder", [""])[0]; typ = qs.get("type", ["output"])[0]
                 if not fn:
                     self.send_json({"error": "缺少 filename"}, 400); return
-                q = urllib.parse.urlencode({"filename": fn, "subfolder": sub, "type": typ})
-                req = urllib.request.Request(COMFY + "/view?" + q, headers={"User-Agent": "comfy-panel"})
-                rng = self.headers.get("Range")
-                if rng: req.add_header("Range", rng)
-                try:
-                    r = urllib.request.urlopen(req, timeout=30)
-                except urllib.error.HTTPError as ex:
-                    self.send_json({"error": "ComfyUI 返回 " + str(ex.code)}, 404); return
-                except Exception as ex:
-                    self.send_json({"error": "无法连接 ComfyUI：" + str(ex)}, 502); return
-                self.send_response(r.status)
-                self.send_header("Content-Type", r.headers.get("Content-Type") or "application/octet-stream")
-                bl = r.headers.get("Content-Length")
-                if bl: self.send_header("Content-Length", bl)
-                if r.headers.get("Content-Range"): self.send_header("Content-Range", r.headers["Content-Range"])
-                if r.headers.get("Accept-Ranges"): self.send_header("Accept-Ranges", r.headers["Accept-Ranges"])
-                self.send_header("Cache-Control", "no-cache")
-                self.end_headers()
-                if getattr(self, "head_only", False):
-                    try: r.close()
-                    except Exception: pass
-                    return
-                try:
-                    while True:
-                        chunk = r.read(65536)
-                        if not chunk: break
-                        self.wfile.write(chunk)
-                except Exception:
-                    pass
-                try: r.close()
-                except Exception: pass
+                # 本机 ComfyUI：直接读本地 output/input 并带缓存头；远程：首次从远端拉到本机 media_cache，之后直接走缓存
+                if is_local_comfy() and typ in ("output", "input"):
+                    base = OUTPUT_DIR if typ == "output" else INPUT_DIR
+                    fp = safe_join(base, (sub.replace("\\", "/").strip("/") + "/" if sub else "") + fn)
+                    if fp and os.path.isfile(fp):
+                        self.send_file(fp, "public, max-age=86400")
+                        return
+                cpath = _media_cache_path(fn, sub, typ)
+                if not (os.path.isfile(cpath) and os.path.getsize(cpath) > 0):
+                    q = urllib.parse.urlencode({"filename": fn, "subfolder": sub, "type": typ})
+                    req = urllib.request.Request(COMFY + "/view?" + q, headers={"User-Agent": "comfy-panel"})
+                    try:
+                        r = urllib.request.urlopen(req, timeout=60)
+                    except urllib.error.HTTPError as ex:
+                        self.send_json({"error": "ComfyUI 返回 " + str(ex.code)}, 404); return
+                    except Exception as ex:
+                        self.send_json({"error": "无法连接 ComfyUI：" + str(ex)}, 502); return
+                    tmp = ""
+                    try:
+                        os.makedirs(MEDIA_CACHE_DIR, exist_ok=True)
+                        tmp = "%s.%s.part" % (cpath, uuid.uuid4().hex[:6])
+                        got = 0
+                        with open(tmp, "wb") as f:
+                            while True:
+                                chunk = r.read(262144)
+                                if not chunk: break
+                                f.write(chunk); got += len(chunk)
+                                if got > 1024 * 1024 * 1024:
+                                    raise RuntimeError("媒体文件超过 1GB，不做缓存")
+                        if got <= 0:
+                            raise RuntimeError("远端返回空文件")
+                        os.replace(tmp, cpath)
+                        tmp = ""
+                    except Exception as ex:
+                        if tmp:
+                            try: os.remove(tmp)
+                            except Exception: pass
+                        self.send_json({"error": "缓存远端媒体失败：" + str(ex)[:200]}, 502); return
+                    finally:
+                        try: r.close()
+                        except Exception: pass
+                    _media_cache_prune()
+                self.send_file(cpath, "public, max-age=86400")
                 return
             if path == "/api/dl/state":
                 self.send_json(dl_state(light=bool(qs.get("light")))); return
@@ -11435,7 +11507,7 @@ class Handler(BaseHTTPRequestHandler):
                 if rest.startswith("sample/"):
                     sp = rest.split("/", 2)
                     if len(sp) == 3 and sp[1] in SAMPLE_BASE:
-                        self.send_file(safe_join(SAMPLE_BASE[sp[1]], sp[2])); return
+                        self.send_file(safe_join(SAMPLE_BASE[sp[1]], sp[2]), "public, max-age=86400"); return
                     self.send_json({"error": "bad sample path"}, 400); return
                 parts = rest.split("/", 1)
                 if len(parts) != 2:
@@ -11444,7 +11516,7 @@ class Handler(BaseHTTPRequestHandler):
                 base = {"model": dl_models_root(), "input": INPUT_DIR, "output": OUTPUT_DIR}.get(kind)
                 if not base:
                     self.send_json({"error": "bad kind"}, 400); return
-                self.send_file(safe_join(base, rel)); return
+                self.send_file(safe_join(base, rel), "public, max-age=86400"); return
             self.send_json({"error": "not found"}, 404)
         except Exception as ex:
             self.send_json({"error": str(ex)}, 500)

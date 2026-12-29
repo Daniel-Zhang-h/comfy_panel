@@ -6543,7 +6543,7 @@ function dlBrowserDownload(url, name){
   };
   (async () => {
     try{
-      const resp = await fetch(url, {signal: ctrl.signal, cache: 'no-store'});
+      const resp = await fetch(url, {signal: ctrl.signal});   // 走浏览器缓存：已看过的图片/视频不再重新下载
       if(!resp.ok) throw new Error('服务器返回 ' + resp.status);
       const total = Number(resp.headers.get('Content-Length') || 0);
       const ctype = resp.headers.get('Content-Type') || 'application/octet-stream';
