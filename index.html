@@ -7836,7 +7836,7 @@ function stTouch(){
   clearTimeout(ST_SAVE_TIMER);
   ST_SAVE_TIMER = setTimeout(() => { if(ST_DIRTY && ST) stSave(false); }, 1200);
 }
-async function stSave(showToast){
+async function stSave(showToast, replace){
   if(!ST) return null;
   clearTimeout(ST_SAVE_TIMER);
   const ti = document.getElementById('stTitle'); if(ti) ST.title = (ti.value || '').trim() || ST.title || '未命名项目';
@@ -7863,7 +7863,7 @@ async function stSave(showToast){
     return ST;
   }catch(e){
     ST_DIRTY = true; stRenderBar();
-    if(showToast) toast('保存失败：' + e.message);
+    toast('保存失败：' + e.message);
     return null;
   }
 }
