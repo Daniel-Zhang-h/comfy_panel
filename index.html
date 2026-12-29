@@ -743,7 +743,7 @@ input[type=file]{display:none}
 /* 长视频生成队列 */
 .st-qbox{margin-bottom:12px}
 .st-qbox .st-qhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.st-qlist{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:190px;overflow:auto}
+.st-qlist{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-height:260px;overflow:auto}
 .st-qrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fafbff}
 .st-qrow .lb{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;flex:none}
 .st-qrow .msg{color:var(--tx3);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1049,7 +1049,6 @@ input[type=file]{display:none}
 
       <div class="card" id="dlParseCard">
         <h3>① 粘贴模型下载链接 <small>支持 HuggingFace 文件/仓库页、Civitai 模型页或下载链、任意模型直链</small></h3>
-        <div class="note" id="dlRemoteNote" style="display:none;margin-bottom:8px">当前连接的是远程 ComfyUI：模型下载会直接通过 SSH 在远端主机上下载并保存到远端 models 目录（需要先在下方的「SSH 远端配置」填写主机、用户名、密码/私钥和远端 models 目录）；下载完成后自动同步，工作页直接可用。</div>
         <div class="note" id="dlMissingHint" style="display:none;margin-bottom:8px"></div>
         <div class="dlparse">
           <input id="dlUrlInput" type="text" placeholder="https://huggingface.co/.../resolve/main/xxx.safetensors 或 https://civitai.com/models/12345?modelVersionId=67890" spellcheck="false" onkeydown="if(event.key==='Enter')dlParse()">
@@ -1085,11 +1084,6 @@ input[type=file]{display:none}
         </div>
         <div id="dlNameMapBox"><div class="combo-tip">加载中…</div></div>
         <div class="combo-tip">映射保存在 comfy_panel/model_name_map.json；删除默认映射会停用它（可点「恢复默认映射」找回）。从缺失模型点「⬇ 下载」进入时会自动按这里的中文名保存。</div>
-      </div>
-
-      <div class="card" id="dlRemoteCard" style="display:none">
-        <h3>远程 ComfyUI 模型 <small id="dlRemoteMeta"></small><button class="btn sec" style="margin-left:auto" onclick="dlLoad(true)">⟳ 刷新列表</button></h3>
-        <div id="dlRemoteBox"></div>
       </div>
     </section>
   </main>
@@ -1399,11 +1393,6 @@ function syncConnUI(){
   renderUrlDD();
 }
 /* ---------- 右上角：ComfyUI 队列使用情况与一键清空 ---------- */
-function qText(){
-  const q = Q;
-  if(!q || !q.online) return '队列 —';
-  return '运行 ' + q.running_count + ' / 等待 ' + q.pending_count;
-}
 function renderQueueUI(){
   const badge = document.getElementById('qCount');
   const btn = document.getElementById('queueClearBtn');
@@ -2204,8 +2193,6 @@ function addRemovedModel(key){
   const i = key.indexOf('/');
   toast('已添加回本次工作流：' + (i >= 0 ? key.slice(i+1) : key));
 }
-function toggleModel(key){ return toggleRemove(key); }
-
 function addCombo(name){
   if(!extraNames.includes(name)) extraNames.push(name);
   renderComboBox();
@@ -2931,8 +2918,6 @@ function showProgress(state, pct, label, elapsed, err){
   document.getElementById('pTime').textContent = '已用 '+Math.round(secs)+' 秒';
 }
 
-function pollJob(pid){ return pollBatch(); }
-
 function pollBatch(){
   clearInterval(pollTimer);
   let ticks=0;
@@ -3656,7 +3641,6 @@ const CV_PAIR_RECIPES = {
   img_flf_pair_real: {api:'/api/img_flf_pair', needsImage:true, boxTitle:'图生首尾帧双图 · 以图片为原型（真人写实）', boxSub:'原型图打底 img2img + 首帧→尾帧两段',
     tip:'首帧=以原型图为底图重绘出起势；尾帧=以首帧为底图重绘出收势；从「输出首帧图 / 输出尾帧图」拖线到视频工作流的「首帧图 / 尾帧图」'}
 };
-function cvIsPairRecipe(rid){ return !!CV_PAIR_RECIPES[rid]; }
 function cvIsAssetNode(n){ return !!(n && n.recipe_id === CV_ASSET_RECIPE); }
 
 /* 配方节点的输入/输出端口：每个图片/视频字段都是一个独立入参口（首尾帧=首帧图+尾帧图两个口） */
@@ -3667,7 +3651,6 @@ function cvInputPortsOf(rec){
   for(const k of CV_VID_KEYS) if(f[k]) out.push({key: k, kind: 'video', label: CV_FIELD_LABELS[k] || '输入视频'});
   return out;
 }
-function cvInputPortOf(rec){ return cvInputPortsOf(rec)[0] || null; }
 function cvOutputKindOf(rec, n){
   if(cvIsAssetNode(n) || (rec && rec.id === CV_ASSET_RECIPE)) return ((n && n.fields && n.fields.kind) || (rec && rec.fields && rec.fields.kind) || 'image') === 'video' ? 'video' : 'image';
   const c = String((rec && rec.category) || '');
@@ -4798,11 +4781,6 @@ function cvRerenderNodeModal(){
   cvRenderNodeModal();
   const b2 = document.querySelector('#cvNodeModal .mbox'); if(b2) b2.scrollTop = st;
 }
-function cvImgChanged(k){
-  const sel = document.getElementById('cvf_' + k); if(!sel || !cvDraft) return;
-  cvDraft.fields[k] = sel.value;
-  cvRenderImgPreview(k, sel.value);
-}
 async function cvUploadImg(inp, k){
   const file = inp && inp.files && inp.files[0]; if(!file) return;
   cvDraftCollect();
@@ -5708,7 +5686,6 @@ async function dlLoad(force){
     renderDLTasks();
     dlUpdateTabBadge();
     renderDLInstalled();
-    renderDLRemote();
     dlLoadNameMap(false);
     if(dlParsed && dlParsed.ok && !dlParsed.needs_pick) renderDLParsed(dlParsed);
     dlEnsurePoll();
@@ -5727,7 +5704,6 @@ function applyRemoteDlUI(c){
   if(st) st.innerHTML = 'SSH 上传到别的服务器（可选） <small>把本机模型上传到另一台 ComfyUI 服务器：远端 models 目录 / 类型目录 / 文件名</small>';
   const warn = document.getElementById('dlSshWarn'); if(warn) warn.style.display = 'none';
   const ic = document.getElementById('dlInstalledCard'); if(ic) ic.style.display = '';
-  const rn = document.getElementById('dlRemoteNote'); if(rn) rn.style.display = 'none';
 }
 function dlFillCfg(){
   const c = DL && DL.config; if(!c) return;
@@ -6462,22 +6438,6 @@ function dlBrowserDownload(url, name){
   })();
 }
 /* ---------- 统一下载入口：全部走浏览器下载（带进度条），完成后保存到用户电脑 ---------- */
-async function downloadOne(url, name){
-  if(!url) return null;
-  if(isRemoteComfy()){
-    const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({kind:'output', url, filename:name||''})})).json();
-    if(r.error) throw new Error(r.error);
-    dlRefreshLight();
-    return r;
-  }
-  const a = document.createElement('a');
-  a.href = url;
-  if(name) a.setAttribute('download', name);
-  a.style.display = 'none';
-  document.body.appendChild(a); a.click(); a.remove();
-  return true;
-}
 async function dlItemDownload(url, name){
   // 图片/视频输出下载：一律在浏览器里流式下载（右下角有进度条），完成后保存到用户电脑的浏览器下载目录
   if(!url){ toast('没有可下载的内容'); return; }
@@ -6491,37 +6451,6 @@ async function downloadHistSelected(){
   if(!outs.length){ toast('所选记录没有可下载的图片/视频'); return; }
   outs.forEach((o, i) => setTimeout(() => dlBrowserDownload(o.url, o.name || ''), i * 120));
   toast('已开始下载 ' + outs.length + ' 个文件（右下角看进度，完成后保存到浏览器下载目录）');
-}
-
-/* ---------- 远程 ComfyUI 资源下载（图片/视频/模型 → 本地，支持暂停/继续/删除） ---------- */
-async function dlRemoteOutput(o){
-  if(!isRemoteComfy()){ toast('当前连接的是本机 ComfyUI，文件已在本机，无需下载'); return; }
-  try{
-    const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({kind:'output', url:(o&&o.url)||'', filename:(o&&o.name)||'', title:(o&&o.title)||''})})).json();
-    if(r.error){ toast(r.error); return; }
-    toast('已加入远程下载：' + ((r.task && r.task.filename) || '') + '（在「模型下载 → 下载任务」里可暂停/继续/删除）');
-    dlRefreshLight();
-  }catch(e){ toast('下载失败：' + e.message); }
-}
-async function dlRemoteModel(folder, name){
-  if(!isRemoteComfy()){ toast('当前连接的是本机 ComfyUI，模型已在本机，无需下载'); return; }
-  try{
-    const post = async (ow) => (await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({kind:'model', folder, filename:name, overwrite:!!ow})})).json());
-    let r = await post(false);
-    if(r && r.exists){
-      if(!confirm('本地已有同名模型：' + folder + '/' + name + '\n\n要重新覆盖下载吗？')) return;
-      r = await post(true);
-    }
-    if(r.error){ toast(r.error); return; }
-    toast('已开始下载远端模型：' + name + '（在「下载任务」里可暂停/继续/删除）');
-    dlRefreshLight();
-  }catch(e){ toast('下载失败：' + e.message); }
-}
-function renderDLRemote(){
-  // 模型清单与下载都以配置台本机配置的 models 目录为准，不再显示「下载到本地」的远端模型卡片
-  const card = document.getElementById('dlRemoteCard'); if(card) card.style.display = 'none';
 }
 
 function dlUpdateTabBadge(){
@@ -7283,41 +7212,42 @@ function lbFileNameFromUrl(u){
   try{ const x = new URL(u, location.href); const fn = x.searchParams.get('filename'); if(fn) return fn; const nm = x.searchParams.get('name'); if(nm) return decodeURIComponent(nm); return decodeURIComponent((x.pathname.split('/').pop() || '').split('?')[0]) || ''; }
   catch(e){ return ''; }
 }
+/* 统一媒体预览灯箱：所有图片/视频预览（历史记录、长视频结果、角色图、画布输出、规格卡）都走这里 */
+function lbOpen(url, kind, title, meta, dlName){
+  if(!url){ toast('没有可预览的内容'); return; }
+  const isV = kind === 'video' || /\.(mp4|webm|mov|mkv|m4v|avi)(\?|$)/i.test(String(url));
+  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
+  if(!li || !lv) return;
+  li.style.display = isV ? 'none' : 'block';
+  lv.style.display = isV ? 'block' : 'none';
+  if(isV){
+    if(lv.getAttribute('src') !== url) lv.src = url;
+    try{ lv.currentTime = 0; }catch(e){}
+    lv.play().catch(()=>{});
+  } else {
+    try{ lv.pause(); }catch(e){}
+    li.src = url;
+  }
+  const nm = dlName || lbFileNameFromUrl(url) || title || (isV ? 'video.mp4' : 'image.png');
+  lbCur = { url: url, name: nm };
+  document.getElementById('lbName').textContent = title || nm;
+  document.getElementById('lbMeta').textContent = meta || '';
+  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = '';
+  document.getElementById('lightbox').style.display = 'flex';
+  try{ hideHover(); }catch(e){}
+}
 function openLB(im){
   // 图片已加载失败（本机没有这个文件）时不要弹出空白灯箱
   if(im && im.tagName === 'IMG' && im.complete && !im.naturalWidth){
-    toast('该输出文件不在本机（可能来自远程 ComfyUI 或已删除），无法打开'); return;
+    toast('这张图片打不开（文件可能已删除或不可访问）'); return;
   }
   const isV = im.dataset.kind === 'video' || im.tagName === 'VIDEO';
-  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
-  li.style.display = isV ? 'none' : 'block';
-  lv.style.display = isV ? 'block' : 'none';
-  const src = im.dataset.src || im.currentSrc || im.src;
-  if(isV){ if(lv.getAttribute('src') !== src) lv.src = src; lv.play().catch(()=>{}); }
-  else li.src = src;
-  const title = im.dataset.title || '';
-  lbCur = { url: src, name: lbFileNameFromUrl(src) || title || (isV ? 'video.mp4' : 'image.png') };
-  document.getElementById('lbName').textContent = title;
-  document.getElementById('lbMeta').textContent = im.dataset.meta || '';
-  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = src ? '' : 'none';
-  document.getElementById('lightbox').style.display = 'flex';
-  hideHover();
+  lbOpen(im.dataset.src || im.currentSrc || im.src, isV ? 'video' : 'image', im.dataset.title || '', im.dataset.meta || '');
 }
-function openLBUrl(url,title,meta){
-  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
-  li.style.display = 'block'; lv.style.display = 'none';
-  li.src = url;
-  lbCur = { url: url, name: lbFileNameFromUrl(url) || title || 'image.png' };
-  document.getElementById('lbName').textContent = title || '';
-  document.getElementById('lbMeta').textContent = meta || '';
-  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = url ? '' : 'none';
-  document.getElementById('lightbox').style.display = 'flex';
-  hideHover();
-}
+function openLBUrl(url, title, meta){ lbOpen(url, 'image', title || '', meta || ''); }
 function downloadLbCurrent(){
   if(!lbCur || !lbCur.url){ toast('没有可下载的内容'); return; }
-  if(String(lbCur.url).indexOf('/api/story/asset') >= 0){ stDlMedia(lbCur.url, lbCur.name); return; }
-  dlItemDownload(lbCur.url, lbCur.name);
+  dlBrowserDownload(lbCur.url, lbCur.name);
 }
 function closeLB(){
   document.getElementById('lightbox').style.display = 'none';
@@ -7390,11 +7320,6 @@ function stGotoShotCanvas(){
     if(typeof cvOpen === 'function'){ setView('canvas'); cvOpen('cv_img2flf_video'); toast('已打开画布「图生首尾帧 → 5s 视频」，可在节点里选原型图 / 动作'); }
     else toast('画布功能未加载');
   }catch(e){ toast('打开画布失败：' + e.message); }
-}
-function stGenHint(what){
-  toast(stComfyOnline()
-    ? ('「' + what + '」生成接口下一步接入（先把角色、分镜整理好）')
-    : ('「' + what + '」需要 ComfyUI 连上后再生成，当前先把角色、分镜整理好'));
 }
 /* ---------- 生成队列（长视频：角色三视图 / 镜头首尾帧 / 5s 视频） ---------- */
 function stViewOn(){
@@ -7479,18 +7404,9 @@ function stTryStrip(scope, slot, item){
     `</div></div>`;
 }
 function stZoomImg(u){
+  // 角色图 / 候选图放大：统一走全局灯箱（自动带「⬇ 下载」按钮）
   if(!u) return;
-  let m = document.getElementById('stZoom');
-  if(!m){
-    m = document.createElement('div'); m.id = 'stZoom'; m.className = 'modal'; m.style.zIndex = '9999';
-    m.onclick = () => { m.style.display = 'none'; };
-    m.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px" onclick="event.stopPropagation()"><img id="stZoomImg" style="max-width:92vw;max-height:84vh;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);background:#fff;display:block;margin:auto"><div style="display:flex;gap:8px"><button type="button" id="stZoomDl" class="btn pri" style="padding:6px 14px;font-size:12.5px">⬇ 下载图片</button><button type="button" class="btn sec" style="padding:6px 14px;font-size:12.5px" onclick="document.getElementById(\'stZoom\').style.display=\'none\'">关闭</button></div></div>';
-    document.body.appendChild(m);
-  }
-  document.getElementById('stZoomImg').src = u; m.style.display = 'flex';
-  m.style.alignItems = 'center'; m.style.justifyContent = 'center';
-  const d = document.getElementById('stZoomDl');
-  if(d) d.onclick = () => stDlMedia(u, stMediaName(u, '角色图'));
+  lbOpen(u, /\.(mp4|webm|mov)(\?|$)/i.test(String(u)) ? 'video' : 'image', '', '', stMediaName(u, '角色图'));
 }
 async function stConfirmFront(scope, slot, ref){
   if(scope === 'lib'){
@@ -7535,8 +7451,9 @@ function stRenderQueueBox(){
     el.innerHTML = `<div class="card" style="padding:10px 12px"><div class="st-qhd"><b style="font-size:13px">🎬 生成队列</b><span class="tip"><span class="st-qspin"></span>${esc(ST_Q_BUSY)}</span></div></div>`;
     return;
   }
-  const cnt = { running: 0, queued: 0, done: 0, error: 0 };
+  const cnt = { running: 0, queued: 0, done: 0, error: 0, cancelled: 0 };
   q.forEach(t => { if(cnt[t.status] !== undefined) cnt[t.status]++; });
+  const nFin = cnt.done + cnt.error + cnt.cancelled;
   const order = { running: 0, queued: 1, error: 2, done: 3, cancelled: 4 };
   const ts = q.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || String(a.created || '').localeCompare(String(b.created || '')));
   const rows = ts.map(t => {
@@ -7590,7 +7507,8 @@ function stRenderQueueBox(){
     <div class="st-qhd"><b style="font-size:13px">${(cnt.running || cnt.queued) ? '<span class="st-qdot"></span>' : ''}🎬 生成队列</b>
       <span class="tip">运行中 <b>${cnt.running}</b> · 等待 <b>${cnt.queued}</b> · 完成 <b>${cnt.done}</b>${cnt.error ? ' · 失败 <b style="color:var(--err)">' + cnt.error + '</b>' : ''} · ${ST_Q_BUSY ? '<span class="st-qspin"></span>' + esc(ST_Q_BUSY) : act}</span>
       <span style="flex:1"></span>
-      ${cnt.queued ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClear()">清空等待</button>` : ''}
+      ${cnt.queued ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClear()">取消等待</button>` : ''}
+      ${nFin ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClearDone()" title="移除已完成 / 失败的历史记录（不删除已生成的图片和视频）">清空已完成</button>` : ''}
     </div>
     <div class="st-qlist">${rows}</div>
   </div>`;
@@ -7599,6 +7517,7 @@ function stQSyncSigs(){
   ST_Q_SIG_DONE = (ST_Q || []).filter(t => t.status === 'done').map(t => t.id).join(',');
   ST_Q_SIG_ERR = (ST_Q || []).filter(t => t.status === 'error').map(t => t.id).join(',');
 }
+let ST_Q_SNAP = '';
 async function stQPoll(){
   if(!stViewOn()) return;
   try{
@@ -7606,8 +7525,12 @@ async function stQPoll(){
     if(!r || !r.ok) return;
     ST_Q = r.tasks || [];
   }catch(e){ return; }
-  stRenderQueueBox();
-  try{ stQUpdateButtons(); }catch(e){}
+  const snap = JSON.stringify((ST_Q || []).map(t => [t.id, t.status, t.progress || 0, t.message || '']));
+  if(snap !== ST_Q_SNAP){
+    ST_Q_SNAP = snap;
+    stRenderQueueBox();
+    try{ stQUpdateButtons(); }catch(e){}
+  }
   const d = (ST_Q || []).filter(t => t.status === 'done').map(t => t.id).join(',');
   const e = (ST_Q || []).filter(t => t.status === 'error').map(t => t.id).join(',');
   if(ST_Q_SIG_DONE === null){ ST_Q_SIG_DONE = d; ST_Q_SIG_ERR = e; return; }
@@ -7758,6 +7681,12 @@ async function stQClear(){
     if(r && r.queue){ ST_Q = r.queue.tasks || []; stQSyncSigs(); stRenderQueueBox(); stRenderAll(); toast('已取消 ' + (r.cancelled || 0) + ' 个等待中的任务'); }
   }catch(e){ toast('取消失败：' + e.message); }
 }
+async function stQClearDone(){
+  try{
+    const r = await stPost('/api/story/queue/clear_done', {});
+    if(r && r.queue){ ST_Q = r.queue.tasks || []; stQSyncSigs(); stRenderQueueBox(); toast('已清理 ' + (r.removed || 0) + ' 条已完成记录（生成结果文件不受影响）'); }
+  }catch(e){ toast('清理失败：' + e.message); }
+}
 function stImgUrl(ref){
   const v = String(ref || '').trim(); if(!v) return '';
   if(v.startsWith('story_asset:')) return '/api/story/asset?name=' + encodeURIComponent(v.slice(12));
@@ -7783,26 +7712,8 @@ function stDlMedia(url, name){
 }
 function stOpenMedia(url, kind, title, dlname){
   if(!url){ toast('还没有生成结果'); return; }
-  const isV = kind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(String(url));
-  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
-  if(!li || !lv) return;
-  li.style.display = isV ? 'none' : 'block';
-  lv.style.display = isV ? 'block' : 'none';
-  if(isV){
-    if(lv.getAttribute('src') !== url) lv.src = url;
-    try{ lv.currentTime = 0; }catch(e){}
-    lv.play().catch(()=>{});
-  } else {
-    try{ lv.pause(); }catch(e){}
-    li.src = url;
-  }
-  const nm = dlname || stMediaName(url, title || '');
-  lbCur = {url: url, name: nm};
-  document.getElementById('lbName').textContent = title || nm;
-  document.getElementById('lbMeta').textContent = isV ? '视频 · 点击下方「⬇ 下载」保存到本地' : '图片 · 点击下方「⬇ 下载」保存到本地';
-  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = '';
-  document.getElementById('lightbox').style.display = 'flex';
-  try{ hideHover(); }catch(e){}
+  const isV = kind === 'video' || /\.(mp4|webm|mov|mkv|m4v|avi)(\?|$)/i.test(String(url));
+  lbOpen(url, isV ? 'video' : 'image', title || '', isV ? '视频 · 点击下方「⬇ 下载」保存到本地' : '图片 · 点击下方「⬇ 下载」保存到本地', dlname || stMediaName(url, title || ''));
 }
 
 /* ---------- 角色库 / 映射 取值助手 ---------- */

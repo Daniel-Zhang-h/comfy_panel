@@ -8,6 +8,9 @@ import os, sys, json, copy, base64, urllib.request, urllib.error, urllib.parse, 
 import socket, struct, threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+# 全局统一的视频 / 图片扩展名（避免各处各写一份）
+VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+
 # 跨平台默认目录：Windows 沿用本机 ComfyUI 路径；Linux/macOS 默认 ~/ComfyUI
 # 可用环境变量覆盖：COMFYUI_ROOT（ComfyUI 安装目录）、COMFY_PANEL_WORKSPACE（样例工作区）
 _DEF_ROOT = r"C:\soft\ComfyUI-aki-v3\ComfyUI" if os.name == "nt" else os.path.join(os.path.expanduser("~"), "ComfyUI")
@@ -1654,11 +1657,8 @@ def scan_models():
         result[d] = items
     return result
 
-def model_exists(d, name):
-    return os.path.isfile(os.path.join(dl_models_root(), d, name))
-
 _IMG_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
-_VID_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+_VID_EXTS = VIDEO_EXTS
 
 def _vid_dir_files(base_dir, recursive=True, limit=300):
     """扫描视频目录：返回 [(相对路径, mtime)]，按修改时间倒序"""
@@ -3503,7 +3503,7 @@ def canvas_clean(c):
             if not u or (not u.startswith("/") and not u.startswith("http")): continue
             kd = str(_o.get("kind") or "")
             if kd not in ("image", "video"):
-                kd = "video" if nm.lower().endswith((".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")) else "image"
+                kd = "video" if nm.lower().endswith(VIDEO_EXTS) else "image"
             _lo = {"kind": kd, "name": nm[:260], "url": u[:600]}
             _slot = str(_o.get("slot") or "")
             if _slot in ("start", "end"):
@@ -3552,16 +3552,6 @@ def canvas_delete(body):
     save_canvases(left)
     return {"ok": True, "items": left}
 
-def check_group(group):
-    missing, ok = [], []
-    for d, name, role, hint in group["models"]:
-        (ok if model_exists(d, name) else missing).append(
-            {"dir": d, "name": name, "role": role, "hint": hint, "status": "ok" if model_exists(d, name) else "missing"})
-    opt = []
-    for d, name, role, hint in group.get("optional", []):
-        opt.append({"dir": d, "name": name, "role": role, "hint": hint,
-                    "status": "ok" if model_exists(d, name) else "optional_missing"})
-    return ok, missing, opt
 
 # ---------------------------------------------------------------------------
 # 模型架构与组合推导：回答「这个模型能和哪些模型一起用」
@@ -4614,12 +4604,6 @@ FLF_PAIR_ACTIONS_EN = (
      "walking forward, natural stride, clothes gently moving"),
 )
 
-def _flf_is_en(text):
-    s = str(text or "")
-    if not s: return False
-    cjk = sum(1 for c in s if "\u4e00" <= c <= "\u9fff")
-    latin = sum(1 for c in s if ("a" <= c.lower() <= "z"))
-    return cjk * 3 < latin
 
 def _flf_split_subject_action(text, lang):
     """拆出「主体」和「动作词」。中文按空格/标点切；英文找第一个动作动词前作为主体。"""
@@ -5382,7 +5366,7 @@ def _png_text_chunks(path):
         i += 12 + ln
     return out
 
-_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+_VIDEO_EXTS = VIDEO_EXTS
 
 
 def _hist_fields_from_api(api, known, out_kind="image"):
@@ -5909,7 +5893,7 @@ def prepare_video_inputs(api):
         raw = raw.replace("\\", "/").lstrip("/")
         base = os.path.basename(raw)
         sub = "/".join(raw.split("/")[:-1])
-        if not base.lower().endswith((".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")):
+        if not base.lower().endswith(VIDEO_EXTS):
             continue
         # 已经是 input 目录的纯文件名（不带 [output] 且无子目录）：不处理
         if raw == base and not s.endswith(" [output]"):
@@ -7417,92 +7401,6 @@ def dl_run_task_sftp(tid):
         except Exception: pass
 
 
-def dl_start_remote(body):
-    """远程 ComfyUI 资源下载：
-    - kind=output：远程出图/视频（走远端 /view 接口）保存到 <WORKSPACE>/downloads/remote/images
-    - kind=model：远端模型（走 SSH/SFTP，用已保存的 SSH 配置）保存到本地 models 对应目录
-    本机 ComfyUI 模式直接拒绝（文件已在本机，不用下载）。"""
-    if is_local_comfy():
-        return {"error": "当前连接的是本机 ComfyUI，图片和模型已在本机，无需下载"}
-    kind = str(body.get("kind") or "output").strip()
-    with DL_LOCK:
-        if kind in ("output", "image", "video"):
-            raw_url = str(body.get("url") or "").strip()
-            if not raw_url:
-                return {"error": "缺少输出文件地址"}
-            if raw_url.startswith("/api/view"):
-                q = raw_url.split("?", 1)[1] if "?" in raw_url else ""
-                url = COMFY + "/view" + ("?" + q if q else "")
-            elif raw_url.startswith("/file/"):
-                return {"error": "这是本地文件地址，无需远程下载"}
-            elif raw_url.startswith("http://") or raw_url.startswith("https://"):
-                url = raw_url
-            else:
-                return {"error": "无法识别的输出地址"}
-            filename = os.path.basename(str(body.get("filename") or "").strip().replace("\\", "/"))
-            if not filename:
-                try:
-                    filename = os.path.basename(urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("filename", [""])[0])
-                except Exception:
-                    filename = ""
-            filename = re.sub(r'[\\/:*?"<>|]+', "_", filename or ("output_" + str(int(time.time())) + ".png"))
-            base = os.path.join(dl_downloads_root(), "images")
-            os.makedirs(base, exist_ok=True)
-            dest = os.path.join(base, filename)
-            overwrite = bool(body.get("overwrite"))
-            if os.path.isfile(dest) and not overwrite:
-                stem, ext = os.path.splitext(filename); i = 1
-                while os.path.isfile(os.path.join(base, "%s (%d)%s" % (stem, i, ext))): i += 1
-                filename = "%s (%d)%s" % (stem, i, ext); dest = os.path.join(base, filename)
-            for t in DL_TASKS:
-                if t.get("dest") == dest and t.get("status") in ("queued", "downloading"):
-                    return {"ok": True, "task": dl_task_public(t), "reused": True}
-            task = {"id": "dl_" + uuid.uuid4().hex[:10], "kind": "remote_image", "url": url,
-                    "filename": filename, "folder": "远程图片", "rel": "images/" + filename, "dest": dest,
-                    "size": int(body.get("size") or 0), "downloaded": 0, "status": "queued", "speed": 0,
-                    "error": "", "source": "remote_comfy", "type": "远程输出", "why": str(body.get("title") or ""),
-                    "overwrite": False, "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
-        elif kind == "model":
-            folder = str(body.get("folder") or "").strip()
-            filename = str(body.get("filename") or "").strip().replace("\\", "/")
-            if folder not in DL_FOLDER_KEYS or not filename or filename.startswith("/") or ".." in filename.split("/"):
-                return {"error": "模型路径不合法"}
-            if not dl_has_paramiko():
-                return {"error": "未安装 paramiko，无法经 SSH 下载远端模型（pip install paramiko）"}
-            cfg = dl_ssh_config()
-            if not (cfg.get("host") and cfg.get("user") and (cfg.get("password") or cfg.get("key_path"))):
-                return {"error": "下载远端模型需要先在本页「项目位置 & SSH 远端上传」里填好 SSH 主机、用户名和密码/私钥并保存"}
-            rdir = str(cfg.get("remote_dir") or "").strip()
-            if not rdir:
-                return {"error": "请先填写「远端 models 目录」，例如 /root/ComfyUI/models 并保存"}
-            remote_path = posixpath.join(rdir.replace("\\", "/").rstrip("/") or "/", folder, filename)
-            root = dl_models_root()
-            dest = os.path.abspath(os.path.join(root, folder, *filename.split("/")))
-            if not dest.lower().startswith(os.path.abspath(root).lower() + os.sep):
-                return {"error": "路径超出 models 目录"}
-            overwrite = bool(body.get("overwrite"))
-            if os.path.isfile(dest) and not overwrite:
-                return {"error": "本地已有同名模型：" + folder + "/" + filename + "（如需覆盖请确认覆盖）", "exists": True}
-            for t in DL_TASKS:
-                if t.get("dest") == dest and t.get("status") in ("queued", "downloading"):
-                    return {"ok": True, "task": dl_task_public(t), "reused": True}
-            task = {"id": "dl_" + uuid.uuid4().hex[:10], "kind": "remote_model", "proto": "sftp",
-                    "url": "sftp://" + remote_path, "remote_path": remote_path,
-                    "filename": filename, "folder": folder, "rel": folder + "/" + filename, "dest": dest,
-                    "size": 0, "downloaded": 0, "status": "queued", "speed": 0,
-                    "error": "", "source": "remote_comfy", "type": "远端模型", "why": "远端 ComfyUI 模型下载到本地",
-                    "overwrite": overwrite, "created_at": time.time(), "updated_at": time.time(), "finished_at": 0}
-        else:
-            return {"error": "未知的下载类型"}
-        DL_TASKS.insert(0, task)
-        del DL_TASKS[60:]
-        if task["id"] not in DL_QUEUE: DL_QUEUE.append(task["id"])
-        DL_PAUSE.discard(task["id"]); DL_CANCEL.discard(task["id"])
-        out = dl_task_public(task)
-    dl_save_state()
-    dl_ensure_worker()
-    return {"ok": True, "task": out}
-
 
 def dl_start_task(body):
     url = str(body.get("url") or "").strip()
@@ -8709,7 +8607,7 @@ dl_load_state()
 # ---------------------------------------------------------------------------
 # 生成记录：删除记录时同时删除对应的输出文件（本机 output 目录 + 远端 ComfyUI 经 SSH）
 # ---------------------------------------------------------------------------
-_HIST_OUT_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+_HIST_OUT_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp") + VIDEO_EXTS
 
 def _hist_safe_rel(rel):
     rel = str(rel or "").replace("\\", "/").strip().lstrip("/")
@@ -10117,7 +10015,9 @@ ST_Q_LOCK = threading.Lock()
 ST_Q_COND = threading.Condition(ST_Q_LOCK)
 ST_Q_WORKER = [None]
 ST_Q_SEQ = [0]
-ST_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+ST_Q_HIST_FILE = os.path.join(PROJECTS_DIR, "queue_history.json")   # 队列持久化：面板重启后仍能看到已完成结果（可预览/下载）
+ST_Q_HIST_MAX = 60                                                 # 最多保留最近 N 条已结束记录
+ST_VIDEO_EXTS = VIDEO_EXTS
 
 _ST_TV_STYLE_PROMPT = {
     "anime": {
@@ -10201,6 +10101,71 @@ def st_q_list():
         return [st_q_public(t) for t in ST_Q]
 
 
+def _st_q_dump():
+    """把队列写入磁盘（调用方需持有 ST_Q_LOCK）。排队中的任务会保留以便重启后继续；已完成记录保留最近 ST_Q_HIST_MAX 条。"""
+    try:
+        os.makedirs(PROJECTS_DIR, exist_ok=True)
+        active = [t for t in ST_Q if t.get("status") in ("queued", "running")]
+        fin = [t for t in ST_Q if t.get("status") not in ("queued", "running")][-ST_Q_HIST_MAX:]
+        rows = []
+        for t in active + fin:
+            r = st_q_public(t)
+            if t.get("_key"):
+                r["key"] = t.get("_key")
+            rows.append(r)
+        tmp = ST_Q_HIST_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"saved": _st_now(), "tasks": rows}, f, ensure_ascii=False)
+        os.replace(tmp, ST_Q_HIST_FILE)
+    except Exception:
+        pass
+
+
+def st_q_load():
+    """面板启动时恢复队列：排队中的继续排队；上次运行中被重启打断的任务标记为失败（可重新入队）。"""
+    try:
+        with open(ST_Q_HIST_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return
+    rows = d.get("tasks") if isinstance(d, dict) else d
+    if not isinstance(rows, list):
+        return
+    mx = 0
+    with ST_Q_LOCK:
+        ST_Q[:] = []
+        for r in rows:
+            if not isinstance(r, dict) or not r.get("id"):
+                continue
+            t = {k: r.get(k) for k in ("id", "kind", "status", "label", "scope", "slot", "project_id", "chapter_id",
+                                       "shot_id", "shot_no", "progress", "message", "error", "created", "started",
+                                       "finished", "result")}
+            if not isinstance(t.get("result"), dict):
+                t["result"] = {}
+            t["_key"] = str(r.get("key") or "")
+            if t.get("status") == "running":
+                t["status"] = "error"; t["message"] = "已中断"
+                t["error"] = "面板重启时任务被中断，请重新加入队列"
+                t["finished"] = t.get("finished") or _st_now()
+            elif t.get("status") == "queued":
+                t["message"] = t.get("message") or "排队中"
+            m = re.match(r"sq(\d+)_", str(t.get("id") or ""))
+            if m:
+                mx = max(mx, int(m.group(1)))
+            ST_Q.append(t)
+        ST_Q_SEQ[0] = max(ST_Q_SEQ[0], mx)
+
+
+def st_q_clear_done():
+    """清掉队列里已结束（完成 / 失败 / 取消）的记录；不影响排队中 / 运行中的任务，也不删除生成结果文件。"""
+    with ST_Q_LOCK:
+        before = len(ST_Q)
+        ST_Q[:] = [t for t in ST_Q if t.get("status") in ("queued", "running")]
+        removed = before - len(ST_Q)
+        _st_q_dump()
+    return {"ok": True, "removed": removed, "queue": st_q_summary()}
+
+
 def st_q_summary():
     tasks = st_q_list()
     return {"ok": True, "tasks": tasks,
@@ -10223,6 +10188,7 @@ def st_q_add(kind, label, key="", **fields):
              "created": _st_now(), "started": "", "finished": "", "result": {}, "_key": key}
         t.update(fields)
         ST_Q.append(t)
+        _st_q_dump()
     st_q_kick()
     return t
 
@@ -10233,6 +10199,7 @@ def st_q_clear():
         for t in ST_Q:
             if t["status"] == "queued":
                 t["status"] = "cancelled"; t["finished"] = _st_now(); t["message"] = "已取消"; n += 1
+        _st_q_dump()
     return {"ok": True, "cancelled": n, "queue": st_q_summary()}
 
 
@@ -10267,6 +10234,7 @@ def _st_q_worker():
                 with ST_Q_LOCK:
                     task["status"] = "done"; task["finished"] = _st_now(); task["progress"] = 100
                     task["message"] = "完成"; task["result"] = res or {}; task["error"] = ""
+                    _st_q_dump()
                 break
             except Exception as ex:
                 # 远程 ComfyUI 链路抖动（502 / 连接被重置 / 超时）：自动退避重试，别把整条队列打断
@@ -10282,13 +10250,15 @@ def _st_q_worker():
                     with ST_Q_LOCK:
                         task["status"] = "error"; task["finished"] = _st_now()
                         task["error"] = _st_friendly_err(ex)[:600]; task["message"] = "失败"
+                        _st_q_dump()
                     break
-        # 只保留最近 40 条已结束的历史
+        # 只保留最近 ST_Q_HIST_MAX+10 条已结束的历史（内存）
         with ST_Q_LOCK:
             hist = [t for t in ST_Q if t["status"] not in ("queued", "running")]
-            if len(hist) > 40:
-                drop = set(id(t) for t in hist[:-40])
+            if len(hist) > ST_Q_HIST_MAX + 10:
+                drop = set(id(t) for t in hist[:-(ST_Q_HIST_MAX + 10)])
                 ST_Q[:] = [t for t in ST_Q if id(t) not in drop]
+                _st_q_dump()
 
 
 def _st_q_ensure_worker():
@@ -11393,7 +11363,7 @@ class Handler(BaseHTTPRequestHandler):
                     entry = hist.get(pid, {})
                     outputs = []
                     _seen_out = set()
-                    _vid_ext = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+                    _vid_ext = VIDEO_EXTS
                     def _add_out(fn, sub, dkind):
                         if not fn: return
                         is_vid = dkind == "video" or str(fn).lower().endswith(_vid_ext)
@@ -11527,6 +11497,12 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/story/queue/clear":
                 try:
                     self.send_json(st_q_clear())
+                except Exception as ex:
+                    self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
+                return
+            if path == "/api/story/queue/clear_done":
+                try:
+                    self.send_json(st_q_clear_done())
                 except Exception as ex:
                     self.send_json({"ok": False, "error": str(ex)[:300]}, 400)
                 return
@@ -11746,12 +11722,6 @@ class Handler(BaseHTTPRequestHandler):
                     res = dl_start_task(body)
                 except Exception as ex:
                     res = {"error": "创建下载任务失败：" + str(ex)[:200]}
-                self.send_json(res, 400 if res.get("error") else 200); return
-            if path == "/api/dl/remote_start":
-                try:
-                    res = dl_start_remote(body if isinstance(body, dict) else {})
-                except Exception as ex:
-                    res = {"error": "创建远程下载任务失败：" + str(ex)[:200]}
                 self.send_json(res, 400 if res.get("error") else 200); return
             if path == "/api/dl/control":
                 res = dl_control_task(body)
@@ -12306,6 +12276,7 @@ if __name__ == "__main__":
     if _mig: print(f"已归档 {_mig} 个 API 副本到 wf_api/（从 ComfyUI 工作流列表移出）")
     print("流水线跳转钩子: " + ensure_jump_hook())
     try:
+        st_q_load()
         st_q_kick()
     except Exception:
         pass
