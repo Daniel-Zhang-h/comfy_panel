@@ -11002,14 +11002,53 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"error": "文件不存在"}, 404); return
         ctype = mimetypes.guess_type(path)[0] or "application/octet-stream"
         if ctype.startswith("text/"): ctype += "; charset=utf-8"
-        body = open(path, "rb").read()
-        self.send_response(200)
+        try:
+            size = os.path.getsize(path)
+        except OSError:
+            self.send_json({"error": "文件不存在"}, 404); return
+        rng = (self.headers.get("Range") or "").strip()
+        start, end, status = 0, max(0, size - 1), 200
+        if rng.startswith("bytes=") and size > 0:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng)
+            if m and (m.group(1) or m.group(2)):
+                try:
+                    if m.group(1):
+                        start = int(m.group(1))
+                        end = int(m.group(2)) if m.group(2) else size - 1
+                    else:
+                        n = int(m.group(2))
+                        start = max(0, size - n)
+                        end = size - 1
+                except ValueError:
+                    start, end = 0, size - 1
+                if start >= size:
+                    self.send_response(416)
+                    self.send_header("Content-Range", "bytes */%d" % size)
+                    self.end_headers(); return
+                end = min(end, size - 1)
+                status = 206
+        length = max(0, end - start + 1)
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Accept-Ranges", "bytes")
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-cache")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        if not getattr(self, "head_only", False): self.wfile.write(body)
+        if getattr(self, "head_only", False): return
+        try:
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    chunk = f.read(min(262144, left))
+                    if not chunk: break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionError, OSError):
+            pass
 
     def send_raw(self, body, ctype="application/octet-stream"):
         self.send_response(200)

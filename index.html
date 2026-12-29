@@ -689,6 +689,12 @@ input[type=file]{display:none}
 .st-frame{border:1px dashed var(--line);border-radius:7px;background:var(--card);aspect-ratio:3/4;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--tx3);gap:2px;overflow:hidden;position:relative}
 .st-frame img,.st-frame video{width:100%;height:100%;object-fit:cover;display:block}
 .st-frame .cap,.st-3v-box .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(15,20,32,.55);color:#fff;font-size:10px;text-align:center;padding:1px 0}
+.st-frame.hasmedia{border-style:solid;cursor:zoom-in}
+.st-frame.hasmedia video{cursor:pointer}
+.st-frame .st-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;background:rgba(15,20,32,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;pointer-events:none}
+.st-media-ops{position:absolute;top:4px;right:4px;z-index:4;display:flex;gap:3px}
+.st-media-ops button{border:0;border-radius:50%;width:21px;height:21px;line-height:21px;text-align:center;padding:0;font-size:11px;background:rgba(15,20,32,.68);color:#fff;cursor:pointer}
+.st-media-ops button:hover{background:var(--pri)}
 .st-pipe-desc{font-size:12px;color:var(--tx2);line-height:1.5}
 .st-pipe-acts{display:flex;gap:6px;flex-wrap:wrap}
 .st-empty{border:1px dashed var(--line);border-radius:9px;padding:26px 16px;text-align:center;color:var(--tx3);font-size:12px;line-height:1.8}
@@ -748,6 +754,11 @@ input[type=file]{display:none}
 @keyframes stqmove{0%{left:-35%}100%{left:100%}}
 .st-qrow .pct{font-variant-numeric:tabular-nums;color:var(--tx2);width:38px;text-align:right;flex:none}
 .st-qrow .th{width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line);background:#fff}
+.st-qrow .th-click{cursor:zoom-in;transition:transform .12s}
+.st-qrow .th-click:hover{transform:scale(1.08);border-color:var(--pri)}
+.st-qrow .th-play{display:inline-flex;align-items:center;justify-content:center;padding:0;color:#fff;background:rgba(15,20,32,.72);border:0;cursor:pointer;font-size:13px}
+.st-qrow .th-play:hover{background:var(--pri)}
+.st-qacts{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .st-soon[disabled]{opacity:.65;cursor:default}
 .st-qbtn.st-busy{opacity:.75;cursor:wait;background:var(--pri-bg,#eef3ff);border-color:var(--pri)}
 .st-qbox.flash{animation:stqflash 1s ease-out}
@@ -7190,7 +7201,7 @@ function moveHover(e){
 function hideHover(){ hb.style.display = 'none'; hbv.pause(); }
 let lbCur = null;   // 当前预览的资源 {url, name}
 function lbFileNameFromUrl(u){
-  try{ const x = new URL(u, location.href); const fn = x.searchParams.get('filename'); if(fn) return fn; return decodeURIComponent((x.pathname.split('/').pop() || '').split('?')[0]) || ''; }
+  try{ const x = new URL(u, location.href); const fn = x.searchParams.get('filename'); if(fn) return fn; const nm = x.searchParams.get('name'); if(nm) return decodeURIComponent(nm); return decodeURIComponent((x.pathname.split('/').pop() || '').split('?')[0]) || ''; }
   catch(e){ return ''; }
 }
 function openLB(im){
@@ -7226,6 +7237,7 @@ function openLBUrl(url,title,meta){
 }
 function downloadLbCurrent(){
   if(!lbCur || !lbCur.url){ toast('没有可下载的内容'); return; }
+  if(String(lbCur.url).indexOf('/api/story/asset') >= 0){ stDlMedia(lbCur.url, lbCur.name); return; }
   dlItemDownload(lbCur.url, lbCur.name);
 }
 function closeLB(){
@@ -7393,11 +7405,13 @@ function stZoomImg(u){
   if(!m){
     m = document.createElement('div'); m.id = 'stZoom'; m.className = 'modal'; m.style.zIndex = '9999';
     m.onclick = () => { m.style.display = 'none'; };
-    m.innerHTML = '<img id="stZoomImg" style="max-width:92vw;max-height:92vh;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);background:#fff;display:block;margin:auto">';
+    m.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;gap:10px" onclick="event.stopPropagation()"><img id="stZoomImg" style="max-width:92vw;max-height:84vh;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.4);background:#fff;display:block;margin:auto"><div style="display:flex;gap:8px"><button type="button" id="stZoomDl" class="btn pri" style="padding:6px 14px;font-size:12.5px">⬇ 下载图片</button><button type="button" class="btn sec" style="padding:6px 14px;font-size:12.5px" onclick="document.getElementById(\'stZoom\').style.display=\'none\'">关闭</button></div></div>';
     document.body.appendChild(m);
   }
   document.getElementById('stZoomImg').src = u; m.style.display = 'flex';
   m.style.alignItems = 'center'; m.style.justifyContent = 'center';
+  const d = document.getElementById('stZoomDl');
+  if(d) d.onclick = () => stDlMedia(u, stMediaName(u, '角色图'));
 }
 async function stConfirmFront(scope, slot, ref){
   if(scope === 'lib'){
@@ -7464,12 +7478,33 @@ function stRenderQueueBox(){
       return `<div class="st-qrow"><span class="pill idle">已取消</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span></div>`;
     }
     const r = t.result || {};
-    let thumb = '';
-    const isVid = !!(r.video || (r.url && /\.(mp4|webm|mov)$/i.test(String(r.url))) || (r.video && /mp4/i.test(String(r.video))));
-    const anyImg = r.ref || r.sheet || r.front || r.start_image || '';
-    if(isVid) thumb = `<span class="th" title="视频已保存" style="display:inline-flex;align-items:center;justify-content:center">🎞</span>`;
-    else if(anyImg) thumb = `<img class="th" src="${esc(stImgUrl(anyImg))}" alt="">`;
-    return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span><span class="msg">${esc(t.finished || '')}</span>${thumb}</div>`;
+    const lab = String(t.label || '生成结果');
+    const base = lab.replace(/[\\/:*?"<>|\s]+/g, '_');
+    const prevBtn = (u, kind, tt, nm) => `<button type="button" class="st-mini" onclick="stOpenMedia('${escJs(u)}','${kind}','${escJs(tt)}','${escJs(nm || '')}')" title="打开预览${kind === 'video' ? '视频' : '图片'}">⤢ 预览</button>`;
+    const dlBtn = (u, nm) => `<button type="button" class="st-mini" onclick="stDlMedia('${escJs(u)}','${escJs(nm)}')" title="下载到本地电脑">⬇ 下载</button>`;
+    const vidUrl = r.url || (r.video ? stVideoUrl(r.video) : '');
+    const isVid = !!(r.video || (r.url && /\.(mp4|webm|mov)(\?|$)/i.test(String(r.url))));
+    let thumb = '', acts = '';
+    if(isVid && vidUrl){
+      const vnm = stMediaName(vidUrl, base);
+      thumb = `<button type="button" class="th th-play" onclick="stOpenMedia('${escJs(vidUrl)}','video','${escJs(lab)}','${escJs(vnm)}')" title="点击播放预览视频">▶</button>`;
+      acts = prevBtn(vidUrl, 'video', lab, vnm) + dlBtn(vidUrl, vnm);
+    } else {
+      const items = [];
+      if(r.start_url || r.start_image) items.push({u: r.start_url || stImgUrl(r.start_image), lb: '首帧'});
+      if(r.end_url || r.end_image) items.push({u: r.end_url || stImgUrl(r.end_image), lb: '尾帧'});
+      if(!items.length){
+        const ref = r.ref || r.url || r.sheet || r.front || '';
+        if(ref){ const u = String(ref).startsWith('/api/') ? String(ref) : stImgUrl(ref); if(u) items.push({u: u, lb: ''}); }
+      }
+      items.forEach(it => {
+        const tt = lab + (it.lb ? ' · ' + it.lb : '');
+        const inm = stMediaName(it.u, base + (it.lb ? '_' + it.lb : ''));
+        thumb += `<img class="th th-click" src="${esc(it.u)}" alt="${esc(it.lb)}" title="点击放大预览" onclick="stOpenMedia('${escJs(it.u)}','image','${escJs(tt)}','${escJs(inm)}')">`;
+        acts += prevBtn(it.u, 'image', tt, inm) + dlBtn(it.u, inm);
+      });
+    }
+    return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(lab)}">${esc(lab)}</span><span class="msg">${esc(t.finished || '')}</span>${thumb}<span class="st-qacts">${acts}</span></div>`;
   }).join('');
   const act = cnt.running ? '单个后台线程串行提交 ComfyUI（同一时间只跑一张）' : '空闲';
   el.innerHTML = `<div class="card" style="padding:10px 12px">
@@ -7655,6 +7690,44 @@ function stImgUrl(ref){
   return '/api/view?filename=' + encodeURIComponent(name) + (sub ? '&subfolder=' + encodeURIComponent(sub) : '') + '&type=output';
 }
 function stVideoUrl(ref){ return stImgUrl(ref); }
+/* ---------- 生成结果（图片/视频）预览与下载 ---------- */
+function stMediaName(url, base){
+  const fn = lbFileNameFromUrl(url) || '';
+  const m = fn.match(/\.[A-Za-z0-9]{2,5}$/);
+  const ext = m ? m[0] : '';
+  const b = String(base || (fn ? fn.replace(/\.[A-Za-z0-9]{2,5}$/, '') : 'file')).replace(/[\\/:*?"<>|\s]+/g, '_');
+  return (b || 'file') + ext;
+}
+function stDlMedia(url, name){
+  if(!url){ toast('没有可下载的内容'); return; }
+  const a = document.createElement('a');
+  a.href = url; a.download = name || stMediaName(url, '');
+  a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
+  toast('已开始下载：' + a.download);
+}
+function stOpenMedia(url, kind, title, dlname){
+  if(!url){ toast('还没有生成结果'); return; }
+  const isV = kind === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(String(url));
+  const li = document.getElementById('lbImg'), lv = document.getElementById('lbVid');
+  if(!li || !lv) return;
+  li.style.display = isV ? 'none' : 'block';
+  lv.style.display = isV ? 'block' : 'none';
+  if(isV){
+    if(lv.getAttribute('src') !== url) lv.src = url;
+    try{ lv.currentTime = 0; }catch(e){}
+    lv.play().catch(()=>{});
+  } else {
+    try{ lv.pause(); }catch(e){}
+    li.src = url;
+  }
+  const nm = dlname || stMediaName(url, title || '');
+  lbCur = {url: url, name: nm};
+  document.getElementById('lbName').textContent = title || nm;
+  document.getElementById('lbMeta').textContent = isV ? '视频 · 点击下方「⬇ 下载」保存到本地' : '图片 · 点击下方「⬇ 下载」保存到本地';
+  const dl = document.getElementById('lbDl'); if(dl) dl.style.display = '';
+  document.getElementById('lightbox').style.display = 'flex';
+  try{ hideHover(); }catch(e){}
+}
 
 /* ---------- 角色库 / 映射 取值助手 ---------- */
 function stLibSlot(id){ return (ST_LIB || []).find(x => x.id === id) || null; }
@@ -8258,13 +8331,22 @@ function stPipeHtml(){
   if(!shots.length) return h + `<div class="st-empty"><b>本章还没有镜头</b><br>先在「② 分镜表」里拆解、导入或添加镜头。</div>`;
   h += '<div class="st-pipe-grid">' + shots.map((s, i) => {
     const stt = ST_STATUS[s.status] || ST_STATUS.pending;
+    const mtitle = '镜头 ' + (i + 1) + ' · ';
+    const safeBase = '镜头' + String(i + 1).padStart(2, '0') + '_';
+    const ops = (u, label) => `<span class="st-media-ops">` +
+      `<button type="button" onclick="event.stopPropagation();stOpenMedia('${escJs(u)}','${/\.(mp4|webm|mov)(\?|$)/i.test(String(u)) ? 'video' : 'image'}','${escJs(mtitle + label)}','${escJs(stMediaName(u, safeBase + label.replace(/\s+/g, '')))}')" title="预览${label}">⤢</button>` +
+      `<button type="button" onclick="event.stopPropagation();stDlMedia('${escJs(u)}','${escJs(stMediaName(u, safeBase + label.replace(/\s+/g, '')))}')" title="下载${label}到本地">⬇</button></span>`;
     const cell = (kind, ref, label) => {
       if(kind === 'video' && ref){
         const vu = stVideoUrl(ref);
-        return `<div class="st-frame"><video src="${esc(vu)}" muted preload="metadata" data-src="${esc(vu)}" data-kind="video" data-title="${esc('镜头 ' + (i + 1) + ' · ' + label)}"></video><span class="cap">${label}</span></div>`;
+        const vnm = stMediaName(vu, safeBase + label.replace(/\s+/g, ''));
+        return `<div class="st-frame hasmedia" title="点击预览视频"><video src="${esc(vu)}" muted preload="metadata" playsinline data-src="${esc(vu)}" data-kind="video" data-title="${esc(mtitle + label)}" onclick="stOpenMedia('${escJs(vu)}','video','${escJs(mtitle + label)}','${escJs(vnm)}')"></video><span class="st-play">▶</span>${ops(vu, label)}<span class="cap">${label}</span></div>`;
       }
       const u = stImgUrl(ref);
-      if(u) return `<div class="st-frame"><img src="${esc(u)}" alt="${label}" data-src="${esc(u)}" data-kind="image" data-title="${esc('镜头 ' + (i + 1) + ' · ' + label)}"><span class="cap">${label}</span></div>`;
+      if(u){
+        const inm = stMediaName(u, safeBase + label.replace(/\s+/g, ''));
+        return `<div class="st-frame hasmedia" title="点击放大预览"><img src="${esc(u)}" alt="${label}" data-src="${esc(u)}" data-kind="image" data-title="${esc(mtitle + label)}" onclick="stOpenMedia('${escJs(u)}','image','${escJs(mtitle + label)}','${escJs(inm)}')">${ops(u, label)}<span class="cap">${label}</span></div>`;
+      }
       return `<div class="st-frame"><span>${label}</span><span style="color:var(--tx3)">待生成</span></div>`;
     };
     return `<div class="st-pipe">
