@@ -749,6 +749,13 @@ input[type=file]{display:none}
 .st-qrow .pct{font-variant-numeric:tabular-nums;color:var(--tx2);width:38px;text-align:right;flex:none}
 .st-qrow .th{width:36px;height:36px;border-radius:6px;object-fit:cover;flex:none;border:1px solid var(--line);background:#fff}
 .st-soon[disabled]{opacity:.65;cursor:default}
+.st-qbtn.st-busy{opacity:.75;cursor:wait;background:var(--pri-bg,#eef3ff);border-color:var(--pri)}
+.st-qbox.flash{animation:stqflash 1s ease-out}
+@keyframes stqflash{0%{box-shadow:0 0 0 3px rgba(64,120,255,.35)}100%{box-shadow:none}}
+.st-qdot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block;animation:stqblink 1.2s ease-in-out infinite;margin-right:2px}
+@keyframes stqblink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.7)}}
+.st-qspin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:stqrot .8s linear infinite;vertical-align:-2px;margin-right:5px}
+@keyframes stqrot{to{transform:rotate(360deg)}}
 .st-try{margin-top:8px;border-top:1px dashed var(--line);padding-top:7px}
 .st-try-hd{font-size:11.5px;color:var(--tx2);margin-bottom:5px;font-weight:600;line-height:1.45}
 .st-try-list{display:flex;gap:8px;flex-wrap:wrap}
@@ -7320,7 +7327,7 @@ function stQCharBtn(scope, slot, field, label, o){
     return `<button type="button" class="st-soon st-qbtn" disabled ${attrs}>${esc(txt)}</button>`;
   }
   const fn = scope === 'lib' ? 'stGenCharLib' : 'stGenCharCast';
-  return `<button type="button" class="st-soon st-qbtn"${dis} ${attrs} onclick="${fn}('${escJs(slot)}','${field}')" title="${esc(o.title || '')}">${esc(label)}</button>`;
+  return `<button type="button" class="st-soon st-qbtn"${dis} ${attrs} onclick="${fn}('${escJs(slot)}','${field}',this)" title="${esc(o.title || '')}">${esc(label)}</button>`;
 }
 function stQShotTask(kind, shotId){
   const pid = (ST && ST.id) || '';
@@ -7337,12 +7344,13 @@ function stQShotBtn(kind, shotId){
     const txt = t.status === 'running' ? (ico + ' 生成中 ' + (pct > 0 ? pct + '%' : '…')) : (ico + ' 队列中');
     return `<button type="button" class="st-soon st-qbtn" disabled ${attrs}>${esc(txt)}</button>`;
   }
-  if(kind === 'video') return `<button type="button" class="st-soon st-qbtn" ${attrs} onclick="stGenVideo('${escJs(shotId)}')" title="用本镜首尾帧生成 5 秒视频（约 8 分钟一条）">${esc(label)}</button>`;
-  return `<button type="button" class="st-soon st-qbtn" ${attrs} onclick="stGenFrames('${escJs(shotId)}')" title="用角色定妆照当原型生成这个镜头的首尾帧（约 1 分钟）">${esc(label)}</button>`;
+  if(kind === 'video') return `<button type="button" class="st-soon st-qbtn" ${attrs} onclick="stGenVideo('${escJs(shotId)}',this)" title="用本镜首尾帧生成 5 秒视频（约 8 分钟一条）">${esc(label)}</button>`;
+  return `<button type="button" class="st-soon st-qbtn" ${attrs} onclick="stGenFrames('${escJs(shotId)}',this)" title="用角色定妆照当原型生成这个镜头的首尾帧（约 1 分钟）">${esc(label)}</button>`;
 }
 function stQUpdateButtons(){
   const pid = (ST && ST.id) || '';
   document.querySelectorAll('.st-qbtn').forEach(btn => {
+    if(btn.classList.contains('st-busy')) return;
     const kind = btn.getAttribute('data-qkind');
     let t = null;
     if(kind === 'char'){
@@ -7429,7 +7437,11 @@ async function stDelTry(scope, slot, ref){
 function stRenderQueueBox(){
   const el = document.getElementById('stQueueBox'); if(!el) return;
   const q = ST_Q || [];
-  if(!q.length){ el.innerHTML = ''; return; }
+  if(!q.length && !ST_Q_BUSY){ el.innerHTML = ''; return; }
+  if(!q.length){
+    el.innerHTML = `<div class="card" style="padding:10px 12px"><div class="st-qhd"><b style="font-size:13px">🎬 生成队列</b><span class="tip"><span class="st-qspin"></span>${esc(ST_Q_BUSY)}</span></div></div>`;
+    return;
+  }
   const cnt = { running: 0, queued: 0, done: 0, error: 0 };
   q.forEach(t => { if(cnt[t.status] !== undefined) cnt[t.status]++; });
   const order = { running: 0, queued: 1, error: 2, done: 3, cancelled: 4 };
@@ -7461,8 +7473,8 @@ function stRenderQueueBox(){
   }).join('');
   const act = cnt.running ? '单个后台线程串行提交 ComfyUI（同一时间只跑一张）' : '空闲';
   el.innerHTML = `<div class="card" style="padding:10px 12px">
-    <div class="st-qhd"><b style="font-size:13px">🎬 生成队列</b>
-      <span class="tip">运行中 <b>${cnt.running}</b> · 等待 <b>${cnt.queued}</b> · 完成 <b>${cnt.done}</b>${cnt.error ? ' · 失败 <b style="color:var(--err)">' + cnt.error + '</b>' : ''} · ${act}</span>
+    <div class="st-qhd"><b style="font-size:13px">${(cnt.running || cnt.queued) ? '<span class="st-qdot"></span>' : ''}🎬 生成队列</b>
+      <span class="tip">运行中 <b>${cnt.running}</b> · 等待 <b>${cnt.queued}</b> · 完成 <b>${cnt.done}</b>${cnt.error ? ' · 失败 <b style="color:var(--err)">' + cnt.error + '</b>' : ''} · ${ST_Q_BUSY ? '<span class="st-qspin"></span>' + esc(ST_Q_BUSY) : act}</span>
       <span style="flex:1"></span>
       ${cnt.queued ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClear()">清空等待</button>` : ''}
     </div>
@@ -7509,24 +7521,48 @@ async function stQAfterChange(){
   }
   stRenderAll();
 }
-async function stQEnqueue(url, body, okMsg){
+let ST_Q_BUSY = '';
+function stQBusy(msg){ ST_Q_BUSY = msg || ''; stRenderQueueBox(); }
+function stFlashQueue(){
+  const el = document.getElementById('stQueueBox'); if(!el) return;
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  try{ el.scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
+}
+function stQBtnBusy(btn, on, txt){
+  if(!btn) return;
+  if(on){
+    if(btn.dataset.qOrig === undefined) btn.dataset.qOrig = btn.textContent;
+    btn.disabled = true; btn.classList.add('st-busy');
+    btn.innerHTML = '<span class="st-qspin"></span>' + esc(txt || '提交中…');
+  }else{
+    btn.classList.remove('st-busy');
+    if(btn.dataset.qOrig !== undefined){ btn.textContent = btn.dataset.qOrig; delete btn.dataset.qOrig; }
+    try{ stQUpdateButtons(); }catch(e){}
+  }
+}
+async function stQEnqueue(url, body, okMsg, btn, busyTxt){
+  stQBtnBusy(btn, true, busyTxt || '提交中…');
+  stQBusy(busyTxt || '正在提交到队列…');
   try{
     const r = await stPost(url, body);
     if(!r || !r.ok) throw new Error((r && r.error) || '入队失败');
     if(r.queue){ ST_Q = r.queue.tasks || ST_Q; stQSyncSigs(); }
-    stRenderQueueBox(); stRenderAll();
-    toast(r.added > 0 ? (okMsg + '（已加入队列 ' + r.added + ' 个）') : '这些任务已经在队列里了');
+    stQBusy('');
+    stRenderQueueBox(); stRenderAll(); stQUpdateButtons(); stFlashQueue();
+    const n = r.added || 0, sk = r.skipped || 0;
+    toast(n > 0 ? (okMsg + '（已加入队列 ' + n + ' 个' + (sk ? '，已在队列 / 已生成的 ' + sk + ' 个自动跳过' : '') + '）')
+                : (sk ? ('已在队列或已生成，未重复加入（' + sk + ' 个）') : '这些任务已经在队列里了'));
     stQueueStart();
     return r;
-  }catch(e){ toast(e.message || '入队失败'); return null; }
+  }catch(e){ stQBusy(''); stQBtnBusy(btn, false); toast(e.message || '入队失败'); return null; }
 }
-async function stGenCharLib(slot, field){
+async function stGenCharLib(slot, field, btn){
   field = field || 'front';
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
   const s = stLibSlot(slot) || {};
-  await stQEnqueue('/api/story/char_sheet', {scope: 'lib', slots: [slot], field, style: s.model || 'anime'}, '已加入『' + stCharFieldName(field) + '』');
+  await stQEnqueue('/api/story/char_sheet', {scope: 'lib', slots: [slot], field, style: s.model || 'anime'}, '已加入『' + stCharFieldName(field) + '』', btn);
 }
-async function stFillBlankAssets(){
+async function stFillBlankAssets(btn){
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
   const lib = ST_LIB || [];
   if(!lib.length){ toast('角色库还是空的'); return; }
@@ -7541,55 +7577,66 @@ async function stFillBlankAssets(){
   });
   if(!nFront && !nParts){
     toast(nWait ? ('这 ' + nWait + ' 个角色已有正面候选，先点「✔ 用这张」确认后再补齐三视图') : '所有角色的正面 / 三视图 / 侧面 / 背面都已齐全 🎉');
+    stFlashQueue();
     return;
   }
-  const msg = '按队列一张张生成：\n'
-    + (nFront ? '· 还没正面的角色：抽卡正面全身照 × ' + nFront + '\n' : '')
-    + (nParts ? '· 已有正面的角色：补三视图 / 侧面 / 背面 × ' + nParts + ' 张\n' : '')
-    + (nWait ? '· 另有 ' + nWait + ' 个角色已有正面候选，需先点「✔ 用这张」确认才能生成后续视图（本次先跳过）\n' : '')
-    + '\n现在加入队列？';
-  if(!confirm(msg)) return;
+  stQBtnBusy(btn, true, '扫描中…');
+  stQBusy('正在扫描空白角色资源并加入队列…');
   try{
     const r = await stPost('/api/story/char_fill', {scope: 'lib'});
     if(!r || !r.ok) throw new Error((r && r.error) || '入队失败');
     if(r.queue){ ST_Q = r.queue.tasks || ST_Q; stQSyncSigs(); }
-    stRenderQueueBox(); stRenderAll(); stQueueStart();
+    stQBusy(''); stQBtnBusy(btn, false);
+    stRenderQueueBox(); stRenderAll(); stQueueStart(); stFlashQueue();
     toast('已加入队列 ' + (r.added || 0) + ' 个任务' + ((r.waiting_confirm || []).length ? ('；' + r.waiting_confirm.length + ' 个角色有候选待确认：' + r.waiting_confirm.join('、')) : ''));
-  }catch(e){ toast(e.message || '入队失败'); }
+  }catch(e){ stQBusy(''); stQBtnBusy(btn, false); toast(e.message || '入队失败'); }
 }
-async function stGenCharCast(slot, field){
+async function stGenCharCast(slot, field, btn){
   field = field || 'front';
   if(!ST || !ST.id){ toast('项目还没保存，请先点「💾 保存」'); return; }
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
+  stQBtnBusy(btn, true, '提交中…');
   const ok = await stSave(false);
-  if(!ok) return;
-  await stQEnqueue('/api/story/char_sheet', {scope: 'cast', slots: [slot], field, project_id: ST.id}, '已加入『' + stCharFieldName(field) + '』');
+  if(!ok){ stQBtnBusy(btn, false); return; }
+  await stQEnqueue('/api/story/char_sheet', {scope: 'cast', slots: [slot], field, project_id: ST.id}, '已加入『' + stCharFieldName(field) + '』', btn);
 }
-async function stGenFrames(shotId){
+async function stGenFrames(shotId, btn){
   if(!ST || !ST.id){ toast('项目还没保存，请先点「💾 保存」'); return; }
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
+  stQBtnBusy(btn, true, '提交中…');
   const ch = stCurChapter();
   const ok = await stSave(false);
-  if(!ok) return;
-  await stQEnqueue('/api/story/shot_frames', {project_id: ST.id, chapter_id: ch ? ch.id : '', shot_ids: shotId ? [shotId] : []}, '已加入『生成首尾帧』');
+  if(!ok){ stQBtnBusy(btn, false); return; }
+  await stQEnqueue('/api/story/shot_frames', {project_id: ST.id, chapter_id: ch ? ch.id : '', shot_ids: shotId ? [shotId] : [], force: !!shotId}, '已加入『生成首尾帧』', btn);
 }
-async function stGenVideo(shotId){
+async function stGenVideo(shotId, btn){
   if(!ST || !ST.id){ toast('项目还没保存，请先点「💾 保存」'); return; }
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
+  stQBtnBusy(btn, true, '提交中…');
   const ch = stCurChapter();
   const ok = await stSave(false);
-  if(!ok) return;
-  await stQEnqueue('/api/story/shot_video', {project_id: ST.id, chapter_id: ch ? ch.id : '', shot_ids: shotId ? [shotId] : []}, '已加入『生成 5s 视频』');
+  if(!ok){ stQBtnBusy(btn, false); return; }
+  await stQEnqueue('/api/story/shot_video', {project_id: ST.id, chapter_id: ch ? ch.id : '', shot_ids: shotId ? [shotId] : [], force: !!shotId}, '已加入『生成 5s 视频』', btn);
 }
-async function stGenChapterAll(){
+async function stGenChapterAll(btn){
   if(!ST || !ST.id){ toast('项目还没保存，请先点「💾 保存」'); return; }
   if(!stComfyOnline()){ toast('ComfyUI 还没连上，连上后再生成'); return; }
   const ch = stCurChapter();
   if(!ch || !(ch.shots || []).length){ toast('当前章节还没有镜头'); return; }
+  const pid = ST.id, cs = (ch.shots || []).filter(s => s && s.id);
+  const qd = (ST_Q || []).filter(t => t.project_id === pid && ['queued','running','done'].indexOf(t.status) >= 0);
+  const has = (kind, sid) => qd.some(t => t.kind === kind && t.shot_id === sid);
+  const nFrames = cs.filter(s => has('frames', s.id)).length;
+  const nVideos = cs.filter(s => has('video', s.id)).length;
+  if(nFrames + nVideos >= cs.length * 2){
+    toast('本章 ' + cs.length + ' 个镜头的首尾帧与 5s 视频都已在队列 / 已完成，不会重复加入');
+    stFlashQueue(); stQueueStart(); return;
+  }
+  stQBtnBusy(btn, true, '提交中…');
+  stQBusy('正在把「' + (ch.title || '本章') + '」加入队列…');
   const ok = await stSave(false);
-  if(!ok) return;
-  if(!confirm('把「' + (ch.title || '本章') + '」的 ' + ch.shots.length + ' 个镜头按顺序加入队列：每个镜头先出首尾帧、再出 5s 视频（单条视频约 8 分钟，串行一张张生成）？')) return;
-  await stQEnqueue('/api/story/run', {project_id: ST.id, chapter_id: ch.id, mode: 'all'}, '已把本章全部镜头加入队列');
+  if(!ok){ stQBtnBusy(btn, false); stQBusy(''); return; }
+  await stQEnqueue('/api/story/run', {project_id: ST.id, chapter_id: ch.id, mode: 'all'}, '已把本章镜头加入队列', btn, '提交中…');
 }
 async function stQClear(){
   try{
@@ -7886,7 +7933,7 @@ function stCharsLibHtml(){
       <b style="font-size:13.5px">角色配置 · 默认角色库</b>
       <span class="tip">${lib.length} 个槽位 · 每个角色绑定自己的出图模型（动漫 / 真人）；先生成<b>正面全身照</b>抽卡确认，再按需单独生成三视图 / 侧面 / 背面</span>
       <span class="sp"></span>
-      <button type="button" class="btn pri" style="padding:6px 12px;font-size:12px" onclick="stFillBlankAssets()" title="扫描所有角色槽位：没确认正面的先抽卡正面（有候选的跳过等你确认）；已有正面的把缺的三视图 / 侧面 / 背面全部入队，一张张生成">⚡ 一键抽取空白角色资源</button>
+      <button type="button" class="btn pri" style="padding:6px 12px;font-size:12px" onclick="stFillBlankAssets(this)" title="扫描所有角色槽位：没确认正面的先抽卡正面（有候选的跳过等你确认）；已有正面的把缺的三视图 / 侧面 / 背面全部入队，一张张生成">⚡ 一键抽取空白角色资源</button>
       <button type="button" class="ghost" onclick="stEditLibSlot('', true)">＋ 新槽位</button>
       <button type="button" class="ghost" onclick="stLibReset('')" title="12 个默认槽位的描述恢复默认（图片保留）">⟲ 恢复默认描述</button>
     </div>
@@ -8206,7 +8253,7 @@ function stPipeHtml(){
   const shots = ch.shots || [];
   let h = `<div class="st-toolbar"><b style="font-size:13px">${esc(ch.title || '')} · 镜头流水线</b><span class="tip">每一镜：角色定妆照 → 首帧 / 尾帧 → 5 秒视频；点按钮加入队列，一张张串行生成，进度看页面顶部「生成队列」</span>
     <span class="sp"></span>
-    <button type="button" class="btn pri" style="padding:5px 11px;font-size:12px" onclick="stGenChapterAll()" title="本章全部镜头按顺序入队：每镜先首尾帧、再 5s 视频">▶ 生成本章全部（首尾帧 → 5s 视频）</button>
+    <button type="button" class="btn pri st-qbtn" data-qkind="chapter" data-qlabel="▶ 生成本章全部（首尾帧 → 5s 视频）" data-qico="▶" style="padding:5px 11px;font-size:12px" onclick="stGenChapterAll(this)" title="本章全部镜头按顺序入队：每镜先首尾帧、再 5s 视频；已在队列 / 已生成的自动跳过，不会重复加入">▶ 生成本章全部（首尾帧 → 5s 视频）</button>
   </div>`;
   if(!shots.length) return h + `<div class="st-empty"><b>本章还没有镜头</b><br>先在「② 分镜表」里拆解、导入或添加镜头。</div>`;
   h += '<div class="st-pipe-grid">' + shots.map((s, i) => {

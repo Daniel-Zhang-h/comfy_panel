@@ -10862,7 +10862,9 @@ def story_enqueue_fill_char_assets(body=None):
             "complete": complete, "queue": st_q_summary()}
 
 
-def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds):
+def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds, force=False):
+    """镜头入队；默认连「已完成」也去重，避免重复点「生成本章全部」时反复重跑。
+    单镜头显式重做时传 force=True（仍去重排队中/运行中）。"""
     pid = _st_safe_id(pid)
     p = story_load_project(pid)
     if not p:
@@ -10871,7 +10873,12 @@ def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds):
     if chapter_id:
         chs = [c for c in chs if c.get("id") == chapter_id] or chs
     want = set(_st_safe_id(x) for x in (shot_ids or []) if _st_safe_id(x)) if shot_ids else None
+    dup_status = ("queued", "running") if force else ("queued", "running", "done")
+    def _exists(key):
+        with ST_Q_LOCK:
+            return any(t.get("_key") == key and t.get("status") in dup_status for t in ST_Q)
     added = []
+    skipped = 0
     seen = set()
     for ch in chs:
         for s in (ch.get("shots") or []):
@@ -10883,18 +10890,24 @@ def _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds):
             seen.add(sid)
             no = s.get("no") or 0
             if "frames" in kinds:
-                label = "镜头 #%02d 首尾帧" % no
-                t = st_q_add("frames", label, key="frames:%s:%s" % (pid, sid), project_id=pid,
-                             chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
-                if t:
-                    added.append(t["id"])
+                key = "frames:%s:%s" % (pid, sid)
+                if _exists(key):
+                    skipped += 1
+                else:
+                    t = st_q_add("frames", "镜头 #%02d 首尾帧" % no, key=key, project_id=pid,
+                                 chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
+                    if t: added.append(t["id"])
+                    else: skipped += 1
             if "video" in kinds:
-                label = "镜头 #%02d 5s 视频" % no
-                t = st_q_add("video", label, key="video:%s:%s" % (pid, sid), project_id=pid,
-                             chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
-                if t:
-                    added.append(t["id"])
-    return {"ok": True, "added": len(added), "ids": added, "queue": st_q_summary()}
+                key = "video:%s:%s" % (pid, sid)
+                if _exists(key):
+                    skipped += 1
+                else:
+                    t = st_q_add("video", "镜头 #%02d 5s 视频" % no, key=key, project_id=pid,
+                                 chapter_id=ch.get("id") or "", shot_id=sid, shot_no=no)
+                    if t: added.append(t["id"])
+                    else: skipped += 1
+    return {"ok": True, "added": len(added), "skipped": skipped, "ids": added, "queue": st_q_summary()}
 
 
 def story_enqueue_shots(body):
@@ -10913,7 +10926,7 @@ def story_enqueue_shots(body):
         raise ValueError("mode 只支持 frames / videos / all")
     if isinstance(body.get("slot_type"), str) and body.get("slot_type") == "video":
         kinds = ["video"]
-    return _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds)
+    return _st_enq_shot_tasks(pid, chapter_id, shot_ids, kinds, force=bool(body.get("force")))
 
 
 class Handler(BaseHTTPRequestHandler):
