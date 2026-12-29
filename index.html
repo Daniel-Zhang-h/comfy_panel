@@ -759,6 +759,21 @@ input[type=file]{display:none}
 .st-qrow .th-play{display:inline-flex;align-items:center;justify-content:center;padding:0;color:#fff;background:rgba(15,20,32,.72);border:0;cursor:pointer;font-size:13px}
 .st-qrow .th-play:hover{background:var(--pri)}
 .st-qacts{display:flex;gap:4px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+/* 页面内下载进度浮层（右下角） */
+#dlFloat{position:fixed;right:16px;bottom:16px;z-index:99999;display:none;flex-direction:column;gap:8px;width:min(340px,calc(100vw - 32px));max-height:62vh;overflow:auto;pointer-events:none}
+#dlFloat .dlf-row{pointer-events:auto;background:var(--card,#fff);border:1px solid var(--line,#dfe4ee);border-radius:10px;box-shadow:0 8px 26px rgba(15,20,32,.22);padding:9px 11px;font-size:12px}
+#dlFloat .dlf-hd{display:flex;align-items:center;gap:6px}
+#dlFloat .dlf-ic{color:var(--pri);flex:none}
+#dlFloat .dlf-name{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dlFloat .dlf-pct{font-variant-numeric:tabular-nums;color:var(--pri);font-weight:700;flex:none}
+#dlFloat .dlf-x{border:0;background:transparent;color:var(--tx3);cursor:pointer;font-size:12px;padding:0 2px;flex:none}
+#dlFloat .dlf-bar{height:7px;border-radius:6px;background:#e8edf7;overflow:hidden;margin:7px 0 5px}
+#dlFloat .dlf-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f7cff,#3bb3ff);border-radius:6px;transition:width .15s linear}
+#dlFloat .dlf-sub{font-size:11px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dlFloat .dlf-row.ok .dlf-bar i{background:linear-gradient(90deg,#1ea672,#4fd39a)}
+#dlFloat .dlf-row.ok .dlf-pct,#dlFloat .dlf-row.ok .dlf-ic{color:var(--ok,#1ea672)}
+#dlFloat .dlf-row.err .dlf-bar i{background:var(--err,#e04b4b)}
+#dlFloat .dlf-row.err .dlf-pct,#dlFloat .dlf-row.err .dlf-sub{color:var(--err,#e04b4b)}
 .st-soon[disabled]{opacity:.65;cursor:default}
 .st-qbtn.st-busy{opacity:.75;cursor:wait;background:var(--pri-bg,#eef3ff);border-color:var(--pri)}
 .st-qbox.flash{animation:stqflash 1s ease-out}
@@ -6368,7 +6383,85 @@ async function dlResetAllModelNames(){
 }
 function isRemoteComfy(){ return !!(D && D.is_local === false); }
 
-/* ---------- 统一下载入口：本地直接下载；远程走下载任务（可暂停/继续/删除） ---------- */
+/* ---------- 浏览器下载（页面内进度条：fetch 流式读取 → 完成自动保存到浏览器下载目录） ---------- */
+function _dlBox(){
+  let box = document.getElementById('dlFloat');
+  if(!box){ box = document.createElement('div'); box.id = 'dlFloat'; document.body.appendChild(box); }
+  box.style.display = 'flex';
+  return box;
+}
+function dlBrowserDownload(url, name){
+  if(!url){ toast('没有可下载的内容'); return; }
+  const nm = name || lbFileNameFromUrl(url) || ('download_' + Date.now());
+  const box = _dlBox();
+  const row = document.createElement('div');
+  row.className = 'dlf-row';
+  row.innerHTML = `<div class="dlf-hd"><span class="dlf-ic">⬇</span><span class="dlf-name" title="${esc(nm)}">${esc(nm)}</span><span class="dlf-pct">0%</span><button type="button" class="dlf-x" title="取消下载">✕</button></div><div class="dlf-bar"><i></i></div><div class="dlf-sub">正在连接…</div>`;
+  box.appendChild(row);
+  const pctEl = row.querySelector('.dlf-pct'), barEl = row.querySelector('.dlf-bar i'), subEl = row.querySelector('.dlf-sub'), xEl = row.querySelector('.dlf-x');
+  const ctrl = new AbortController();
+  let done = false;
+  const fmt = (n) => (typeof dlSize === 'function' ? dlSize(n) : (Math.round(n / 1024) + ' KB'));
+  const finish = (ok, msg) => {
+    if(done) return; done = true;
+    row.classList.add(ok ? 'ok' : 'err');
+    xEl.textContent = ok ? '✓' : '✕'; xEl.title = '移除';
+    xEl.onclick = () => { row.remove(); if(!box.children.length) box.style.display = 'none'; };
+    if(ok){ pctEl.textContent = '100%'; barEl.style.width = '100%'; }
+    if(msg) subEl.textContent = msg;
+    if(ok) setTimeout(() => { if(row.parentNode) row.remove(); if(!box.children.length) box.style.display = 'none'; }, 4500);
+  };
+  xEl.onclick = () => {
+    if(done){ row.remove(); if(!box.children.length) box.style.display = 'none'; return; }
+    try{ ctrl.abort(); }catch(e){}
+    finish(false, '已取消下载');
+  };
+  (async () => {
+    try{
+      const resp = await fetch(url, {signal: ctrl.signal, cache: 'no-store'});
+      if(!resp.ok) throw new Error('服务器返回 ' + resp.status);
+      const total = Number(resp.headers.get('Content-Length') || 0);
+      const ctype = resp.headers.get('Content-Type') || 'application/octet-stream';
+      let loaded = 0; const chunks = []; const t0 = performance.now();
+      const tick = () => {
+        const sec = Math.max(0.1, (performance.now() - t0) / 1000);
+        const sp = loaded / sec;
+        if(total > 0){
+          const pct = Math.min(100, Math.round(loaded * 100 / total));
+          pctEl.textContent = pct + '%'; barEl.style.width = pct + '%';
+          subEl.textContent = fmt(loaded) + ' / ' + fmt(total) + ' · ' + fmt(sp) + '/s';
+        } else {
+          pctEl.textContent = '…';
+          barEl.style.width = Math.min(95, Math.max(8, loaded / 262144)) + '%';
+          subEl.textContent = fmt(loaded) + ' · ' + fmt(sp) + '/s';
+        }
+      };
+      if(resp.body && resp.body.getReader){
+        const reader = resp.body.getReader();
+        for(;;){
+          const {done: d, value} = await reader.read();
+          if(d) break;
+          chunks.push(value); loaded += value.length; tick();
+        }
+      } else {
+        const ab = await resp.arrayBuffer(); chunks.push(new Uint8Array(ab)); loaded = ab.byteLength; tick();
+      }
+      if(loaded <= 0) throw new Error('下载内容为空');
+      const blob = new Blob(chunks, {type: ctype});
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl; a.download = nm; a.style.display = 'none';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 60000);
+      finish(true, '已保存 ' + fmt(loaded) + ' → 浏览器下载目录');
+    }catch(e){
+      if(e && String(e.name) === 'AbortError'){ return; }
+      finish(false, '下载失败：' + ((e && e.message) || '网络错误'));
+      toast('下载失败：' + ((e && e.message) || '网络错误'));
+    }
+  })();
+}
+/* ---------- 统一下载入口：全部走浏览器下载（带进度条），完成后保存到用户电脑 ---------- */
 async function downloadOne(url, name){
   if(!url) return null;
   if(isRemoteComfy()){
@@ -6386,16 +6479,9 @@ async function downloadOne(url, name){
   return true;
 }
 async function dlItemDownload(url, name){
-  try{
-    if(isRemoteComfy()){
-      const r = await downloadOne(url, name);
-      if(r && r.reused) toast('该文件已在下载队列里：' + (r.task && r.task.filename || name || ''));
-      else toast('已开始下载到本地：' + ((r && r.task && r.task.filename) || name || '') + '（可在「模型下载 → 下载任务」暂停/继续/删除）');
-    } else {
-      await downloadOne(url, name);
-      toast('已开始下载：' + (name || ''));
-    }
-  }catch(e){ toast('下载失败：' + e.message); }
+  // 图片/视频输出下载：一律在浏览器里流式下载（右下角有进度条），完成后保存到用户电脑的浏览器下载目录
+  if(!url){ toast('没有可下载的内容'); return; }
+  try{ dlBrowserDownload(url, name || lbFileNameFromUrl(url) || ''); }catch(e){ toast('下载失败：' + e.message); }
 }
 async function downloadHistSelected(){
   if(!histSel.size){ toast('请先勾选要下载的记录'); return; }
@@ -6403,26 +6489,8 @@ async function downloadHistSelected(){
   const outs = [];
   for(const x of picked) for(const o of (x.outputs || [])) if(o && o.url) outs.push(o);
   if(!outs.length){ toast('所选记录没有可下载的图片/视频'); return; }
-  if(isRemoteComfy()){
-    let ok = 0, bad = 0;
-    for(const o of outs){
-      try{
-        const r = await (await fetch('/api/dl/remote_start',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({kind:'output', url:o.url, filename:o.name||''})})).json();
-        if(r.error) bad++; else ok++;
-      }catch(e){ bad++; }
-    }
-    dlRefreshLight();
-    toast('已加入远程下载 ' + ok + ' 个文件' + (bad ? '（失败 ' + bad + ' 个）' : '') + '，可在「模型下载 → 下载任务」查看');
-    return;
-  }
-  // 本地：逐个触发浏览器下载（间隔 250ms，避免被浏览器合并/拦截）
-  let n = 0, bad = 0;
-  for(const o of outs){
-    try{ await downloadOne(o.url, o.name || ''); n++; }catch(e){ bad++; }
-    await new Promise(r => setTimeout(r, 250));
-  }
-  toast('已开始下载 ' + n + ' 个文件' + (bad ? '（失败 ' + bad + ' 个）' : '') + '；若浏览器拦截多个下载请点击允许');
+  outs.forEach((o, i) => setTimeout(() => dlBrowserDownload(o.url, o.name || ''), i * 120));
+  toast('已开始下载 ' + outs.length + ' 个文件（右下角看进度，完成后保存到浏览器下载目录）');
 }
 
 /* ---------- 远程 ComfyUI 资源下载（图片/视频/模型 → 本地，支持暂停/继续/删除） ---------- */
@@ -6785,9 +6853,16 @@ function saveHistory(h){
 }
 function mergeHistoryLists(local, extra){
   const seen = new Set(local.map(x=>x && x.id).filter(Boolean));
+  const seenUrl = new Set();
+  local.forEach(x => ((x && x.outputs) || []).forEach(o => { if(o && o.url) seenUrl.add(o.url); }));
   const merged = local.slice(); let added = 0;
   const adds = [];
-  for(const it of extra){ if(it && it.id && !seen.has(it.id)){ adds.push(it); seen.add(it.id); added++; } }
+  for(const it of extra){
+    if(!it || !it.id || seen.has(it.id)) continue;
+    const u = (it.outputs && it.outputs[0] && it.outputs[0].url) || '';
+    if(u && seenUrl.has(u)){ seen.add(it.id); continue; }
+    adds.push(it); seen.add(it.id); if(u) seenUrl.add(u); added++;
+  }
   // 新增记录按时间插到正确位置；早期直接 push 到末尾会让「最近 20 条」看不到新生成的图
   if(adds.length){
     adds.sort((a,b)=>histTimeNum(a)-histTimeNum(b));
@@ -6801,16 +6876,20 @@ function mergeHistoryLists(local, extra){
   return {merged, added};
 }
 async function recoverHistoryFromOutput(silent){
-  // 从 ComfyUI 输出目录的 PNG 元数据重建记录（浏览器存储被清空后的兜底恢复）
+  // 从 ComfyUI /history 与本机输出目录重建记录（图片 + 视频都能恢复；浏览器存储被清空后的兜底恢复）
   try{
-    if(!silent) toast('正在扫描输出目录恢复历史记录…');
+    if(!silent) toast('正在扫描输出目录与 ComfyUI 历史，恢复图片 / 视频记录…');
     const r = await (await fetch('/api/history/rebuild?limit=150')).json();
     const arr = Array.isArray(r.items) ? r.items : [];
-    if(!arr.length){ if(!silent) toast('输出目录里没有可恢复的图片记录'); return 0; }
+    if(!arr.length){ if(!silent) toast('没有可恢复的图片或视频记录'); return 0; }
     const {merged, added} = mergeHistoryLists(getHistory(), arr);
     histQuiet = true; saveHistory(merged); histQuiet = false;
     await fetch('/api/history',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:merged.slice(0,300)})}).catch(()=>{});
-    if(added || !silent) toast('已从输出目录恢复 '+added+' 条生成记录');
+    if(added || !silent){
+      const all = getHistory();
+      const nv = all.filter(x => (((x.outputs || [])[0] || {}).kind === 'video')).length;
+      toast('已从输出目录恢复 ' + added + ' 条生成记录（当前共 ' + all.length + ' 条：图片 ' + (all.length - nv) + ' · 视频 ' + nv + '）');
+    }
     const at = document.getElementById('atab-history');
     if(at && at.classList.contains('on')) renderAsset();
     return added;
@@ -7026,7 +7105,7 @@ function viewHistory(){
         <option value="100" ${histLimit===100?'selected':''}>最近 100 条</option>
       </select></div>
       <button class="ghost" onclick="clearHistSel()">取消多选</button>
-      <button class="ghost" onclick="recoverHistoryFromOutput()" title="扫描 ComfyUI 输出目录里的图片元数据，把历史记录补回来">从输出目录恢复记录</button>
+      <button class="ghost" onclick="recoverHistoryFromOutput()" title="扫描 ComfyUI 历史 / 输出目录，把图片和视频记录都补回来">从输出目录恢复记录</button>
       <button class="ghost" style="color:var(--err)" onclick="clearAllHistory()" title="清空全部生成记录，并删除服务器上 output 目录里的输出文件（不可恢复）">🗑 清空所有（删服务器文件）</button>
     </div>
     <div class="hist-count" id="histCount">${totalHits > shown.length ? ('当前筛选命中 <b>' + totalHits + '</b> 条，按时间显示最近 <b>' + shown.length + '</b> 条（共 ' + h.length + ' 条记录）· 可在上方「显示条数」切换或搜索筛选') : ('共 <b>' + totalHits + '</b> 条' + (histQuery.trim() || histSheet !== 'ALL' ? '（筛选后）' : '') + ' · 默认展示最近 ' + histLimit + ' 条')}</div>
@@ -7700,10 +7779,7 @@ function stMediaName(url, base){
 }
 function stDlMedia(url, name){
   if(!url){ toast('没有可下载的内容'); return; }
-  const a = document.createElement('a');
-  a.href = url; a.download = name || stMediaName(url, '');
-  a.style.display = 'none'; document.body.appendChild(a); a.click(); a.remove();
-  toast('已开始下载：' + a.download);
+  dlBrowserDownload(url, name || stMediaName(url, ''));
 }
 function stOpenMedia(url, kind, title, dlname){
   if(!url){ toast('还没有生成结果'); return; }

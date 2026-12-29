@@ -5382,84 +5382,217 @@ def _png_text_chunks(path):
         i += 12 + ln
     return out
 
+_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
+
+
+def _hist_fields_from_api(api, known, out_kind="image"):
+    """从 ComfyUI API 工作流图反推 提示词 / 参数 / 模型组 / 配方；图片与视频（无 KSampler）工作流都兼容。"""
+    if not isinstance(api, dict) or not api:
+        return None
+    samplers = [e for e in api.values() if isinstance(e, dict) and e.get("class_type") in ("KSampler", "KSamplerAdvanced")]
+    fields = {}
+
+    def put(k, v):
+        if v not in (None, ""):
+            fields[k] = v
+
+    def follow_text(link):
+        seen, cur = set(), link
+        while isinstance(cur, list) and len(cur) == 2 and cur[0] not in seen:
+            seen.add(cur[0]); node = api.get(str(cur[0]))
+            if not isinstance(node, dict): return ""
+            ni = node.get("inputs") or {}
+            if node.get("class_type") in ("CLIPTextEncode", "CLIPTextEncodeSDXL"):
+                return str(ni.get("text") or "")
+            cur = next((ni[k] for k in ("conditioning", "conditioning_to", "positive", "text") if isinstance(ni.get(k), list)), None)
+        return ""
+
+    if samplers:
+        ins = samplers[0].get("inputs") or {}
+        put("prompt", follow_text(ins.get("positive")))
+        put("negative", follow_text(ins.get("negative")))
+        put("seed", ins.get("seed") if ins.get("seed") is not None else ins.get("noise_seed"))
+        put("steps", ins.get("steps")); put("cfg", ins.get("cfg"))
+        if "denoise" in ins and ins.get("denoise") not in (0, 1):
+            fields["denoise"] = ins.get("denoise")
+    else:
+        texts = []
+        for e in api.values():
+            if not isinstance(e, dict): continue
+            if e.get("class_type") in ("CLIPTextEncode", "CLIPTextEncodeSDXL", "WanVideoTextEncode", "TextEncodeQwenImageEdit"):
+                ni = e.get("inputs") or {}
+                t = ni.get("text")
+                if t is None: t = ni.get("positive_prompt") or ""
+                t = str(t).strip() if isinstance(t, str) else ""
+                if t and t not in texts: texts.append(t)
+        negs = [t for t in texts if re.search(r"lowres|worst quality|worst_quality|色调艳丽|静态|模糊|水印|字幕|deformed|blurry|watermark|nsfw", t, re.I)]
+        poss = [t for t in texts if t not in negs]
+        if poss: put("prompt", max(poss, key=len))
+        if negs: put("negative", max(negs, key=len))
+        for e in api.values():
+            if not isinstance(e, dict): continue
+            ni = e.get("inputs") or {}
+            if "seed" not in fields:
+                sd = ni.get("seed") if isinstance(ni.get("seed"), int) else (ni.get("noise_seed") if isinstance(ni.get("noise_seed"), int) else None)
+                if sd is not None: fields["seed"] = sd
+            if "steps" not in fields and isinstance(ni.get("steps"), int):
+                fields["steps"] = ni.get("steps")
+            if "cfg" not in fields and isinstance(ni.get("cfg"), (int, float)):
+                fields["cfg"] = ni.get("cfg")
+
+    wh = {"w": None, "h": None}
+
+    def find_latent(v, depth=0):
+        if depth > 6: return False
+        if isinstance(v, list) and len(v) == 2:
+            node = api.get(str(v[0]))
+            if isinstance(node, dict):
+                ni = node.get("inputs") or {}
+                if isinstance(ni.get("width"), int) and isinstance(ni.get("height"), int):
+                    wh["w"], wh["h"] = ni.get("width"), ni.get("height"); return True
+                for k2 in ("samples", "latent_image", "latent", "positive", "negative"):
+                    if find_latent(ni.get(k2), depth + 1): return True
+        return False
+
+    if samplers:
+        find_latent((samplers[0].get("inputs") or {}).get("latent_image"))
+    if wh["w"] is None:
+        for e in api.values():
+            if not isinstance(e, dict): continue
+            ni = e.get("inputs") or {}
+            if isinstance(ni.get("width"), int) and isinstance(ni.get("height"), int) and ni.get("width") >= 64 and ni.get("height") >= 64:
+                wh["w"], wh["h"] = ni.get("width"), ni.get("height"); break
+    put("width", wh["w"]); put("height", wh["h"])
+
+    found = set()
+    for e in api.values():
+        if not isinstance(e, dict): continue
+        for v in (e.get("inputs") or {}).values():
+            if isinstance(v, str) and v in known: found.add((known[v], v))
+    best_g, best = None, 0
+    for g in GROUPS:
+        gm = {(d, n) for d, n, _, _ in g["models"]}
+        score = sum(2 if d in ("checkpoints", "unet", "diffusion_models", "text_encoders", "vae") else 1
+                    for (d, n) in found if (d, n) in gm)
+        if score > best: best, best_g = score, g
+    is_i2i = any(isinstance(e, dict) and e.get("class_type") == "VAEEncode" for e in api.values())
+    rlist = [next((x for x in RECIPES if x["id"] == rid), None) for rid in (best_g["recipes"] if best_g else [])]
+    rlist = [x for x in rlist if x]
+    vcats = ("i2v", "flf2v", "v2v", "t2v")
+    if out_kind == "video":
+        vr = [x for x in rlist if str(x.get("category") or "") in vcats]
+        pick = vr[0] if vr else None
+    else:
+        ir = [x for x in rlist if str(x.get("category") or "") not in vcats or x.get("i2i_from")]
+        pick = next((x for x in ir if bool(x.get("i2i_from")) == is_i2i), ir[0]) if ir else (rlist[0] if rlist else None)
+    cat = (pick.get("category") if pick else None) or ("i2v" if out_kind == "video" else "t2i")
+    return {"fields": fields, "cat": cat,
+            "group": best_g["id"] if best_g else "",
+            "recipe": pick["id"] if pick else ""}
+
+
 def rebuild_history_from_output(limit=150):
+    """从 ComfyUI /history（当前连接，含远端）+ 本机 output 目录恢复历史记录：图片与视频（mp4/webm/mov）都能恢复。"""
     known = all_known_models()
+    try:
+        limit = max(1, min(500, int(limit)))
+    except Exception:
+        limit = 150
+    items, seen = [], set()
+
+    def _push(url, o):
+        if not url or url in seen: return
+        seen.add(url); items.append(o)
+
+    # 1) ComfyUI /history：图片 + 视频（animated 或视频扩展名），并能从工作流图反推提示词 / 参数 / 模型组
+    try:
+        hist = comfy_get("/history?max_items=%d" % max(limit * 2, 300), 15)
+    except Exception:
+        hist = {}
+    if isinstance(hist, dict):
+        for pid, entry in hist.items():
+            if not isinstance(entry, dict): continue
+            status = entry.get("status") or {}
+            if status.get("status_str") not in (None, "", "success"): continue
+            prompt = entry.get("prompt")
+            api = None
+            if isinstance(prompt, list) and len(prompt) >= 3 and isinstance(prompt[2], dict): api = prompt[2]
+            elif isinstance(prompt, dict) and isinstance(prompt.get("prompt"), dict): api = prompt.get("prompt")
+            ts = None
+            for m in (status.get("messages") or []):
+                if isinstance(m, list) and len(m) >= 2 and isinstance(m[1], dict) and m[1].get("timestamp"):
+                    ts = m[1].get("timestamp"); break
+            mtime = (float(ts) / 1000.0) if ts else time.time()
+            outs = []
+            for node in (entry.get("outputs") or {}).values():
+                if not isinstance(node, dict): continue
+                animated = bool(node.get("animated"))
+                for im in (node.get("images") or []):
+                    if not isinstance(im, dict) or not im.get("filename"): continue
+                    fn, sub = str(im.get("filename")), str(im.get("subfolder") or "")
+                    typ = str(im.get("type") or "output")
+                    if typ == "temp": continue
+                    kind = "video" if (animated or fn.lower().endswith(_VIDEO_EXTS)) else "image"
+                    outs.append((kind, fn, sub, typ))
+                for kv in ("videos", "gifs"):
+                    for vd in (node.get(kv) or []):
+                        if not isinstance(vd, dict) or not vd.get("filename"): continue
+                        typ = str(vd.get("type") or "output")
+                        if typ == "temp": continue
+                        outs.append(("video", str(vd.get("filename")), str(vd.get("subfolder") or ""), typ))
+            if not outs: continue
+            has_video = any(k == "video" for k, _, _, _ in outs)
+            parsed = _hist_fields_from_api(api, known, "video" if has_video else "image") if api else None
+            fields = (parsed or {}).get("fields") or {}
+            cat = (parsed or {}).get("cat") or ("i2v" if has_video else "t2i")
+            gid = (parsed or {}).get("group") or ""
+            rid = (parsed or {}).get("recipe") or ""
+            tstr = time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime))
+            for kind, fn, sub, typ in outs:
+                u = remote_output_url(os.path.basename(fn), sub if typ == "output" else "", "output" if typ != "input" else typ)
+                if not u or u in seen: continue
+                _push(u, {"id": "r_" + hashlib.md5(u.encode("utf-8")).hexdigest()[:12],
+                          "time": tstr, "cat": cat, "group": gid, "recipe": rid, "fields": dict(fields),
+                          "outputs": [{"kind": kind, "name": os.path.basename(fn), "url": u}],
+                          "prompt_id": str(pid or ""), "recovered": True})
+
+    # 2) 本机 OUTPUT_DIR 扫描：带元数据的 PNG + 目录里的视频文件（视频没有内嵌元数据也按文件名 / 时间恢复）
     files = []
     for root, _, fs in os.walk(OUTPUT_DIR):
         for f in fs:
-            if f.lower().endswith(".png"):
+            low = f.lower()
+            if low.endswith(".png") or low.endswith(_VIDEO_EXTS):
                 full = os.path.join(root, f)
                 try: files.append((os.path.getmtime(full), full))
                 except OSError: pass
     files.sort(reverse=True)
-    items = []
-    for mtime, full in files[:max(1, min(500, int(limit)))]:
-        try:
-            txt = _png_text_chunks(full).get("prompt")
-            if not txt: continue
-            api = json.loads(txt)
-        except Exception:
-            continue
-        if not isinstance(api, dict): continue
-        samplers = [e for e in api.values() if isinstance(e, dict) and e.get("class_type") in ("KSampler", "KSamplerAdvanced")]
-        if not samplers: continue
-        ins = samplers[0].get("inputs") or {}
-        def follow_text(link):
-            seen, cur = set(), link
-            while isinstance(cur, list) and len(cur) == 2 and cur[0] not in seen:
-                seen.add(cur[0]); node = api.get(str(cur[0]))
-                if not isinstance(node, dict): return ""
-                ni = node.get("inputs") or {}
-                if node.get("class_type") in ("CLIPTextEncode", "CLIPTextEncodeSDXL"):
-                    return str(ni.get("text") or "")
-                cur = next((ni[k] for k in ("conditioning", "conditioning_to", "positive", "text") if isinstance(ni.get(k), list)), None)
-            return ""
-        prompt, negative = follow_text(ins.get("positive")), follow_text(ins.get("negative"))
-        wh = {"w": None, "h": None}
-        def find_latent(v):
-            if isinstance(v, list) and len(v) == 2:
-                node = api.get(str(v[0]))
-                if isinstance(node, dict):
-                    ni = node.get("inputs") or {}
-                    if "width" in ni and "height" in ni:
-                        wh["w"], wh["h"] = ni.get("width"), ni.get("height"); return True
-                    for k2 in ("samples", "latent_image", "latent"):
-                        if find_latent(ni.get(k2)): return True
-            return False
-        find_latent(ins.get("latent_image"))
-        found = set()
-        for e in api.values():
-            if not isinstance(e, dict): continue
-            for v in (e.get("inputs") or {}).values():
-                if isinstance(v, str) and v in known: found.add((known[v], v))
-        best_g, best = None, 0
-        for g in GROUPS:
-            gm = {(d, n) for d, n, _, _ in g["models"]}
-            score = sum(2 if d in ("checkpoints", "unet", "diffusion_models", "text_encoders", "vae") else 1
-                        for (d, n) in found if (d, n) in gm)
-            if score > best: best, best_g = score, g
-        is_i2i = any(isinstance(e, dict) and e.get("class_type") == "VAEEncode" for e in api.values())
-        rlist = [next((x for x in RECIPES if x["id"] == rid), None) for rid in (best_g["recipes"] if best_g else [])]
-        rlist = [x for x in rlist if x]
-        pick = next((x for x in rlist if bool(x.get("i2i_from")) == is_i2i), rlist[0]) if rlist else None
-        fields = {}
-        def put(k, v):
-            if v not in (None, ""): fields[k] = v
-        put("prompt", prompt); put("negative", negative)
-        put("seed", ins.get("seed")); put("steps", ins.get("steps")); put("cfg", ins.get("cfg"))
-        put("width", wh["w"]); put("height", wh["h"])
-        if "denoise" in ins and ins.get("denoise") not in (0, 1): fields["denoise"] = ins.get("denoise")
+    for mtime, full in files[:max(limit * 2, 300)]:
         rel = os.path.relpath(full, OUTPUT_DIR).replace("\\", "/")
         url = "/file/output/" + "/".join(urllib.parse.quote(seg) for seg in rel.split("/"))
-        items.append({"id": "r_" + hashlib.md5(rel.encode("utf-8")).hexdigest()[:12],
-                      "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime)),
-                      "cat": pick["category"] if pick else "t2i",
-                      "group": best_g["id"] if best_g else "",
-                      "recipe": pick["id"] if pick else "",
-                      "fields": fields,
-                      "outputs": [{"kind": "image", "name": os.path.basename(full), "url": url}],
-                      "prompt_id": "", "recovered": True})
-    return items
+        if url in seen: continue
+        tstr = time.strftime("%Y-%m-%d %H:%M", time.localtime(mtime))
+        if full.lower().endswith(".png"):
+            try:
+                txt = _png_text_chunks(full).get("prompt")
+                if not txt: continue
+                api = json.loads(txt)
+            except Exception:
+                continue
+            parsed = _hist_fields_from_api(api, known, "image")
+            if not parsed: continue
+            _push(url, {"id": "r_" + hashlib.md5(rel.encode("utf-8")).hexdigest()[:12],
+                        "time": tstr, "cat": parsed["cat"], "group": parsed["group"], "recipe": parsed["recipe"],
+                        "fields": parsed["fields"],
+                        "outputs": [{"kind": "image", "name": os.path.basename(full), "url": url}],
+                        "prompt_id": "", "recovered": True})
+        else:
+            _push(url, {"id": "r_" + hashlib.md5(rel.encode("utf-8")).hexdigest()[:12],
+                        "time": tstr, "cat": "i2v", "group": "", "recipe": "", "fields": {},
+                        "outputs": [{"kind": "video", "name": os.path.basename(full), "url": url}],
+                        "prompt_id": "", "recovered": True})
+
+    items.sort(key=lambda x: str(x.get("time") or ""), reverse=True)
+    return items[:limit]
 
 # ---------------------------------------------------------------------------
 # 远程 ComfyUI 适配：接口同步（模型/工作流/系统信息）、远端保存/上传/输出地址
