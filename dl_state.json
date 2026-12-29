@@ -1,6 +1,29 @@
 {
   "tasks": [
     {
+      "id": "dl_6161cdc230",
+      "url": "https://modelscope.cn/models/AI-ModelScope/IP-Adapter/resolve/master/sdxl_models/ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "filename": "ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "folder": "ipadapter",
+      "rel": "ipadapter/ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "dest": "C:\\soft\\ComfyUI-aki-v3\\ComfyUI\\models\\ipadapter\\ip-adapter-plus-face_sdxl_vit-h.safetensors",
+      "size": 847517512,
+      "downloaded": 847517512,
+      "status": "done",
+      "speed": 0,
+      "error": "",
+      "source": "ipadapter",
+      "type": "IPAdapter Plus Face（SDXL）",
+      "why": "夜明 SDXL 脸部参考 / 角色三视图 侧面/背面 必需",
+      "overwrite": false,
+      "created_at": 1798462124.3764713,
+      "updated_at": 1798462158.1213825,
+      "finished_at": 1798462158.1213627,
+      "size_text": "808.26 MB",
+      "downloaded_text": "808.26 MB",
+      "pct": 100
+    },
+    {
       "id": "dl_3cc29d439b",
       "kind": "remote_image",
       "url": "http://100.99.220.50:8188/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00005_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output",

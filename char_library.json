@@ -6,17 +6,21 @@
    "label": "男主",
    "kind": "main",
    "gender": "m",
-   "desc_cn": "22 岁左右的清俊青年，黑色短碎发，剑眉杏眼，鼻梁挺直，白色衬衫外搭深蓝短款夹克，黑色长裤，干净利落带少年感",
-   "desc_en": "1boy, young man, short messy black hair, sharp eyebrows, handsome, white shirt, navy jacket, black pants, clean sharp look",
+   "desc_cn": "高精度3D半写实国漫，男生，十八至二十岁的清冷美少年气质，精致立体的建模五官，流畅优越的骨相，偏窄鹅蛋脸、小V脸、心形脸与清秀方圆脸，清晰利落的下颌线、清澈杏眼，眼神灵动冷冽，眼睑带淡淡灰粉色晕染，高挺窄直鼻梁，湿润自然的蜜桃杏色薄唇，冷调象牙白瓷感肌肤，降低真人毛孔质感。高颅顶凌乱蓬松碎发，发丝轻盈柔软，层次自然，CG发束细腻，黑色、蓝黑色、深棕色、酒红棕色、银灰色与铂金白发色。身材高挑纤细，九头身模特比例，肩宽腰窄，头部小巧，腰线修长，双腿笔直修长。",
+   "desc_en": "bishounen, handsome young man, 18-20 years old, aloof and cold expression, cool piercing gaze, sharp defined jawline, narrow oval face, clear almond eyes, high narrow straight nose bridge, thin natural lips, pale cool-toned skin, messy fluffy black short hair, tousled layered hair, soft light strands, tall slender body, broad shoulders, narrow waist, long straight legs, simple white long-sleeve shirt, black trousers, black boots",
    "seed": 1101,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
     "sheet": "",
     "front": "",
     "side": "",
     "back": ""
-   }
+   },
+   "front_try": [
+    "story_asset:20261229_101032_321065.png"
+   ]
   },
   {
    "id": "female_lead",
@@ -27,13 +31,18 @@
    "desc_en": "1girl, young woman, long straight black hair, bangs, bright eyes, white knit cardigan, light blue dress, silver necklace, slender, gentle",
    "seed": 1202,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
+    "sheet": "story_asset:20261229_101242_532783.png",
+    "front": "story_asset:20261228_203552_ad4139.png",
     "side": "",
     "back": ""
-   }
+   },
+   "front_try": [
+    "story_asset:20261228_203552_ad4139.png",
+    "story_asset:20261228_204604_55241b.png"
+   ]
   },
   {
    "id": "male_second",
@@ -44,30 +53,40 @@
    "desc_en": "1boy, mature man, wavy brown hair, gold-rimmed glasses, gentle smile, dark grey three-piece suit, white shirt, tie, wristwatch, refined",
    "seed": 1303,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_101528_d56bb2.png",
+    "front": "story_asset:20261228_203904_98894c.png",
+    "side": "story_asset:20261229_101622_3f7f2e.png",
+    "back": "story_asset:20261229_092556_15cd6e.png"
+   },
+   "front_try": [
+    "story_asset:20261228_203904_98894c.png",
+    "story_asset:20261228_204644_336191.png"
+   ]
   },
   {
    "id": "female_second",
    "label": "女二",
    "kind": "main",
    "gender": "f",
-   "desc_cn": "24 岁左右的明艳职场女性，酒红色大波浪长发，红唇，黑色修身西装裙，金色耳环，踩着高跟鞋，气场强势",
+   "desc_cn": "24 岁左右的明艳职场女性，酒红色大波浪长发，红唇，黑色修身西装裙，金色耳环，踩着高跟鞋，气场强势，精瘦，干练",
    "desc_en": "1girl, mature woman, long wavy wine-red hair, red lips, black fitted blazer dress, gold earrings, high heels, confident glamorous",
-   "seed": 1404,
+   "seed": -1,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_092706_607f65.png",
+    "front": "story_asset:20261228_204725_2fd85a.png",
+    "side": "story_asset:20261229_092800_7a460e.png",
+    "back": "story_asset:20261229_092855_2d386e.png"
+   },
+   "front_try": [
+    "story_asset:20261228_203951_38c09f.png",
+    "story_asset:20261228_204725_2fd85a.png"
+   ]
   },
   {
    "id": "extra_m_a",
@@ -78,13 +97,17 @@
    "desc_en": "1boy, ordinary man, short buzz cut, plain face, grey t-shirt, dark jeans, sneakers, average build, office worker",
    "seed": 1505,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_092950_6be84a.png",
+    "front": "story_asset:20261228_204037_2ca2c9.png",
+    "side": "story_asset:20261229_093044_3fb9a2.png",
+    "back": "story_asset:20261229_093139_fc1187.png"
+   },
+   "front_try": [
+    "story_asset:20261228_204037_2ca2c9.png"
+   ]
   },
   {
    "id": "extra_m_b",
@@ -95,13 +118,18 @@
    "desc_en": "1boy, middle-aged man, slightly chubby, short greying hair, round face, plaid shirt, black casual pants, plastic bag, townsman",
    "seed": 1606,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
+    "sheet": "story_asset:20261229_093235_9bd8e6.png",
+    "front": "story_asset:20261228_204119_28fa22.png",
     "side": "",
-    "back": ""
-   }
+    "back": "story_asset:20261229_093429_c7c4e6.png"
+   },
+   "front_try": [
+    "story_asset:20261228_204119_28fa22.png",
+    "story_asset:20261228_204804_608ce0.png"
+   ]
   },
   {
    "id": "extra_m_c",
@@ -112,13 +140,17 @@
    "desc_en": "1boy, teenage student, short black hair, black-framed glasses, black hoodie, grey sweatpants, backpack, youthful",
    "seed": 1707,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_101717_412082.png",
+    "front": "story_asset:20261228_204202_fc383b.png",
+    "side": "story_asset:20261229_101812_25ca73.png",
+    "back": "story_asset:20261229_101906_64f8a6.png"
+   },
+   "front_try": [
+    "story_asset:20261228_204202_fc383b.png"
+   ]
   },
   {
    "id": "extra_m_d",
@@ -129,13 +161,17 @@
    "desc_en": "1boy, burly man, tanned skin, short hair, dark blue work jacket, khaki pants, work boots, hands in pockets, serious",
    "seed": 1808,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
     "sheet": "",
     "front": "",
     "side": "",
     "back": ""
-   }
+   },
+   "front_try": [
+    "story_asset:20261228_204244_7b646c.png"
+   ]
   },
   {
    "id": "extra_f_a",
@@ -146,13 +182,17 @@
    "desc_en": "1girl, young woman, brown high ponytail, round face, smiling eyes, white t-shirt, light blue jeans, canvas tote bag, fresh natural",
    "seed": 1909,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_101959_019599.png",
+    "front": "story_asset:20261228_204325_d53c7f.png",
+    "side": "story_asset:20261229_102053_3922ad.png",
+    "back": "story_asset:20261229_102145_16c1b3.png"
+   },
+   "front_try": [
+    "story_asset:20261228_204325_d53c7f.png"
+   ]
   },
   {
    "id": "extra_f_b",
@@ -163,13 +203,17 @@
    "desc_en": "1girl, middle-aged woman, short curly hair, slightly plump, floral dress, beige knit cardigan, handbag, kind warm",
    "seed": 2010,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
-   }
+    "sheet": "story_asset:20261229_102239_752bdb.png",
+    "front": "story_asset:20261228_204406_39e822.png",
+    "side": "story_asset:20261229_102332_e0d3db.png",
+    "back": "story_asset:20261229_102424_3ba914.png"
+   },
+   "front_try": [
+    "story_asset:20261228_204406_39e822.png"
+   ]
   },
   {
    "id": "extra_f_c",
@@ -180,13 +224,17 @@
    "desc_en": "1girl, teenage girl, black twin tails, pink ribbon, pink hoodie, pleated skirt, white socks, energetic cute",
    "seed": 2111,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
+    "sheet": "story_asset:20261229_102515_657926.png",
+    "front": "story_asset:20261228_204445_983481.png",
     "side": "",
     "back": ""
-   }
+   },
+   "front_try": [
+    "story_asset:20261228_204445_983481.png"
+   ]
   },
   {
    "id": "extra_f_d",
@@ -197,13 +245,17 @@
    "desc_en": "1girl, office lady, shoulder-length black hair, white shirt, black pencil skirt, id badge, holding folder, professional",
    "seed": 2212,
    "voice": "",
+   "model": "anime",
    "custom": false,
    "three_view": {
     "sheet": "",
-    "front": "",
+    "front": "story_asset:20261228_204525_6a19ca.png",
     "side": "",
     "back": ""
-   }
+   },
+   "front_try": [
+    "story_asset:20261228_204525_6a19ca.png"
+   ]
   }
  ]
 }

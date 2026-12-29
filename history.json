@@ -1,6 +1,85 @@
 {
   "items": [
     {
+      "time": "2026/12/29 10:03:40",
+      "cat": "t2i",
+      "group": "grp_zimage",
+      "recipe": "zimage_gufeng",
+      "promptId": "",
+      "fields": {
+        "prompt": "高精度3D半写实国漫，男生，十八至二十岁的清冷美少年气质，精致立体的建模五官，流畅优越的骨相，偏窄鹅蛋脸、小V脸、心形脸与清秀方圆脸，清晰利落的下颌线、清澈杏眼，眼神灵动冷冽，眼睑带淡淡灰粉色晕染，高挺窄直鼻梁，湿润自然的蜜桃杏色薄唇，冷调象牙白瓷感肌肤，降低真人毛孔质感。高颅顶凌乱蓬松碎发，发丝轻盈柔软，层次自然，CG发束细腻，黑色、蓝黑色、深棕色、酒红棕色、银灰色与铂金白发色。身材高挑纤细，九头身模特比例，肩宽腰窄，头部小巧，腰线修长，双腿笔直修长。",
+        "steps": "8",
+        "cfg": "1",
+        "width": "720",
+        "height": "1280"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "Z-Image-Turbo_00036_.png",
+          "url": "/file/output/Z-Image-Turbo_00036_.png"
+        }
+      ],
+      "prompt_id": "21183ac6-d876-4bce-872f-046187373b6e",
+      "id": "h_my82b7d3_7ndpg"
+    },
+    {
+      "time": "2026/12/28 17:12:04",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "脸部参考出图 · 真人 / 夜明动漫 · 真人写实 · 脸部参考出图",
+      "recipe": "face_ref_real",
+      "fields": {
+        "prompt": "masterpiece, best quality, photorealistic, raw photo, 1girl, solo, portrait, looking at viewer, gentle smile, soft natural lighting, detailed skin texture, 85mm lens",
+        "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, multiple girls, deformed face",
+        "seed": "123456789",
+        "steps": "25",
+        "cfg": "6.5",
+        "width": "512",
+        "height": "768",
+        "ip_weight": "0.9",
+        "ref_image": "ComfyUI_00055_.png",
+        "workflow": "真人写实 · 脸部参考出图"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "真人脸参考_00002_.png",
+          "url": "/api/view?filename=%E7%9C%9F%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83_00002_.png&subfolder=%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83&type=output"
+        }
+      ],
+      "prompt_id": "23e282ff-50d6-4315-b01d-57c6468900f3",
+      "id": "h_my726a1x_6975c"
+    },
+    {
+      "time": "2026/12/28 17:10:53",
+      "cat": "canvas",
+      "group": "工作流画布",
+      "title": "真人转动漫 · 夜明 SDXL · ② 真人转动漫 · 夜明 SDXL",
+      "recipe": "real2anime_sdxl",
+      "fields": {
+        "prompt": "masterpiece, best quality, newest, absurdres, very aesthetic, anime style, 2d anime illustration, cel shading, clean lineart, detailed anime eyes, 1girl, solo, looking at viewer, detailed face, soft shading, clean composition",
+        "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, photorealistic, realistic, 3d render, photo, deformed face",
+        "seed": "-1",
+        "steps": "28",
+        "cfg": "6",
+        "denoise": "0.72",
+        "width": "832",
+        "height": "1216",
+        "image": "1.png",
+        "workflow": "② 真人转动漫 · 夜明 SDXL"
+      },
+      "outputs": [
+        {
+          "kind": "image",
+          "name": "动漫化_00005_.png",
+          "url": "/api/view?filename=%E5%8A%A8%E6%BC%AB%E5%8C%96_00005_.png&subfolder=%E7%9C%9F%E4%BA%BA%E8%BD%AC%E5%8A%A8%E6%BC%AB&type=output"
+        }
+      ],
+      "prompt_id": "cfa1deb0-5240-4ca4-8301-9da7adc5b839",
+      "id": "h_my724ra5_fcme1"
+    },
+    {
       "time": "2026/12/28 16:25:24",
       "cat": "canvas",
       "group": "工作流画布",
