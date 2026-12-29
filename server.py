@@ -7054,6 +7054,8 @@ def dl_load_state():
     for t in (d.get("tasks") if isinstance(d, dict) else []) or []:
         if not isinstance(t, dict) or not t.get("id"):
             continue
+        if t.get("kind") == "remote_image":
+            continue   # 旧架构遗留的「远程图片」下载任务（图片/视频现已由浏览器直接下载），不再加载
         if t.get("status") in ("downloading", "queued", "paused"):
             if t.get("status") in ("downloading", "queued"):
                 DL_RESUME_ON_BOOT.append(t["id"])

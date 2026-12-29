@@ -791,6 +791,55 @@ input[type=file]{display:none}
 .st-try-it .st-mini{font-size:10.5px;padding:2px 4px;width:100%;text-align:center}
 .st-try-x{position:absolute;top:-5px;right:-5px;border:0;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;padding:0;font-size:10px;background:rgba(15,20,32,.62);color:#fff;cursor:pointer}
 .st-try-x:hover{background:var(--err)}
+/* ---------- 响应式：顶栏与侧栏在窄屏自动收拢，页面不再整页横向滚动 ---------- */
+.qclear:not(.busy){display:none}
+@media (max-width:1480px){
+  .topbar{gap:8px;padding:0 12px}
+  .tabs{margin-left:4px}
+  .tabs button{padding:6px 9px}
+  .syscopy{display:none}
+  .status{max-width:240px}
+  .status .stxt{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
+}
+@media (max-width:1200px){
+  .topbar{position:static;height:auto;min-height:52px;flex-wrap:wrap;white-space:normal;padding:6px 12px;row-gap:2px}
+  .topbar .spacer{display:none}
+  .tabs{order:6;flex:1 1 100%;margin-left:0;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:none}
+  .statusdd{margin-left:auto}
+  .side{position:static;height:auto;min-height:0}
+  .main{padding:16px 16px 48px}
+}
+@media (max-width:980px){
+  .wrap{display:block}
+  .side{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}
+  .side-head,.side h4,.side .nav.quick{display:none}
+  .side .nav{flex-direction:row;flex-wrap:wrap;gap:4px}
+  .side .nav button{padding:6px 10px;font-size:12.5px}
+  .side .nav .cnt{display:none}
+  .main{padding:12px 12px 44px}
+  .st-wrap{grid-template-columns:1fr}
+  .st-menu{position:static}
+  .st-grid{grid-template-columns:1fr}
+  .hd{flex-wrap:wrap;gap:4px 12px}
+  .hd h2{font-size:18px}
+}
+/* 角色卡片：完成度徽章 / 可折叠英文提示词 */
+.st-en{margin-top:2px;font-size:11px;color:var(--tx3)}
+.st-en summary{cursor:pointer;user-select:none;color:var(--tx3);outline:none}
+.st-en summary:hover{color:var(--pri)}
+.st-en .st-slot-en{margin-top:4px}
+.st-done{font-size:10.5px;padding:1px 7px;border-radius:10px;background:var(--soft);color:var(--tx3);white-space:nowrap}
+.st-done.ok{background:var(--ok-bg);color:var(--ok);font-weight:600}
+.st-done.part{background:var(--pri-bg);color:var(--pri)}
+/* 模型下载页：高级设置折叠 */
+.dl-adv-btn{margin-left:auto;font-size:11.5px;padding:4px 10px}
+#dlCfgCard.collapsed #dlCfgBody{display:none}
+/* 队列折叠行 */
+.st-qfold .st-qhd{min-height:28px}
+.st-qmore{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:6px 10px;font-size:12px;color:var(--tx2);cursor:pointer;text-align:center;width:100%}
+.st-qmore:hover{border-color:var(--pri);color:var(--pri);background:var(--pri-bg)}
 
 </style>
 </head>
@@ -825,7 +874,7 @@ input[type=file]{display:none}
     <h4>功能类型</h4>
     <div id="nav" class="nav"></div>
     <h4 style="margin-top:22px">快捷</h4>
-    <div class="nav">
+    <div class="nav quick">
       <button id="navMyBtn" onclick="setView('my')"><span class="ico">⧉</span>我的工作流</button>
       <button id="navCanvasBtn" onclick="setView('canvas')"><span class="ico">⇆</span>工作流画布</button>
       <button id="navStoryBtn" onclick="setView('story')"><span class="ico">▤</span>长视频</button>
@@ -1025,8 +1074,9 @@ input[type=file]{display:none}
     <section id="view-dl" style="display:none">
       <div class="hd"><h2>模型下载</h2><p>粘贴模型链接自动识别类型并归入对应模型目录；下载到本地后可经 SSH 上传到远端 ComfyUI</p></div>
 
-      <div class="card">
-        <h3 id="dlCfgH3">⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small></h3>
+      <div class="card collapsed" id="dlCfgCard">
+        <h3 id="dlCfgH3">⚙ 项目位置 &amp; SSH 远端上传 <small>下载目录 = 项目位置 / models / 对应类型子目录</small><button type="button" class="ghost dl-adv-btn" id="dlCfgToggle" onclick="dlToggleCfg()">展开设置 ▾</button></h3>
+        <div id="dlCfgBody">
         <div class="dlcfg" id="dlLocalCfgRow">
           <div class="fld" style="flex:2;min-width:260px"><label>ComfyUI 项目位置</label><input id="dlProjectRoot" type="text" placeholder="C://soft//ComfyUI-aki-v3//ComfyUI" spellcheck="false"></div>
           <div class="fld" style="flex:2;min-width:260px"><label>models 目录 <span class="fhint">留空 = 项目位置\models</span></label><input id="dlModelsRoot" type="text" placeholder="留空则用 项目位置\models" spellcheck="false"></div>
@@ -1045,6 +1095,7 @@ input[type=file]{display:none}
           <div class="fld" style="flex:none"><label>&nbsp;</label><div style="display:flex;gap:6px"><button class="btn sec" onclick="dlSaveSsh()">保存 SSH</button><button class="btn sec" onclick="dlTestSsh()">测试连接</button></div></div>
         </div>
         <div class="combo-tip">密码只保存在本机 <code>comfy_panel/settings.json</code>，页面不回显；留空表示沿用已保存的密码。远端上传依赖 paramiko（SFTP）。</div>
+        </div>
       </div>
 
       <div class="card" id="dlParseCard">
@@ -5694,10 +5745,17 @@ async function dlLoad(force){
   }catch(e){ toast('下载中心加载失败：' + e.message); }
 }
 
+function dlCfgOpen(){ const c = document.getElementById('dlCfgCard'); return !!(c && !c.classList.contains('collapsed')); }
+function dlToggleCfg(force){
+  const c = document.getElementById('dlCfgCard'); if(!c) return;
+  const open = force !== undefined ? !!force : c.classList.contains('collapsed');
+  c.classList.toggle('collapsed', !open);
+  const b = document.getElementById('dlCfgToggle'); if(b) b.textContent = open ? '收起设置 ▴' : '展开设置 ▾';
+}
 function applyRemoteDlUI(c){
   // 下载永远保存到「配置台所在机器」的项目位置 / models 目录；ComfyUI 地址只决定工作流在哪里执行
   const h3 = document.getElementById('dlCfgH3');
-  if(h3) h3.innerHTML = '⚙ 项目位置 &amp; SSH 上传配置 <small>下载目录 = 项目位置 / models / 类型子目录（本机模型清单也按这个目录扫描）</small>';
+  if(h3) h3.innerHTML = '⚙ 项目位置 &amp; SSH 上传配置 <small>下载目录 = 项目位置 / models / 类型子目录</small><button type="button" class="ghost dl-adv-btn" id="dlCfgToggle" onclick="dlToggleCfg()">' + (dlCfgOpen() ? '收起设置 ▴' : '展开设置 ▾') + '</button>';
   const lr = document.getElementById('dlLocalCfgRow'); if(lr) lr.style.display = '';
   const mr = document.getElementById('dlMirrorRow'); if(mr) mr.style.display = '';
   const st = document.getElementById('dlSshSub');
@@ -6122,7 +6180,8 @@ async function dlStart(payload){
 /* ---------- ② 下载任务 & 上传 ---------- */
 function renderDLTasks(){
   const box = document.getElementById('dlTasksBox'); if(!box || !DL) return;
-  const tasks = DL.tasks || [], ups = DL.uploads || [];
+  // 过滤旧架构遗留的「远程图片」任务（现在图片/视频都由浏览器直接下载）
+  const tasks = (DL.tasks || []).filter(t => t.kind !== 'remote_image'), ups = DL.uploads || [];
   const active = tasks.filter(t => t.status === 'queued' || t.status === 'downloading').length;
   const sum = document.getElementById('dlTaskSummary');
   const compTasks = (typeof dlCompState === 'object' && dlCompState && dlCompState.tasks) || [];
@@ -6455,7 +6514,7 @@ async function downloadHistSelected(){
 
 function dlUpdateTabBadge(){
   const tb = document.getElementById('tab-dl'); if(!tb) return;
-  const tasks = (DL && DL.tasks) || [], ups = (DL && DL.uploads) || [];
+  const tasks = ((DL && DL.tasks) || []).filter(t => t.kind !== 'remote_image'), ups = (DL && DL.uploads) || [];
   const act = tasks.find(t => t.status === 'downloading' || t.status === 'queued');
   const up = ups.find(u => u.status === 'uploading');
   let txt = '⤓ 模型下载';
@@ -6509,7 +6568,7 @@ function dlEnsurePoll(){
 function DDlActive(){
   try{ if(typeof dlCompHasActive === 'function' && dlCompHasActive()) return true; }catch(e){}
   if(!DL) return false;
-  return (DL.tasks || []).some(t => t.status === 'queued' || t.status === 'downloading')
+  return ((DL && DL.tasks) || []).some(t => t.kind !== 'remote_image' && (t.status === 'queued' || t.status === 'downloading'))
       || (DL.uploads || []).some(u => u.status === 'uploading');
 }
 
@@ -7443,6 +7502,60 @@ async function stDelTry(scope, slot, ref){
     toast('已删掉这张候选');
   }
 }
+let ST_Q_OPEN = false;   // 队列历史是否展开（默认折叠成一行摘要，不占首屏）
+function stQToggleOpen(v){
+  ST_Q_OPEN = (v === undefined) ? !ST_Q_OPEN : !!v;
+  stRenderQueueBox();
+}
+function stQRowHtml(t){
+  if(t.status === 'running'){
+    const pct = Math.max(0, Math.min(100, Number(t.progress) || 0));
+    const indet = pct <= 0;
+    return `<div class="st-qrow"><span class="pill warn">运行中</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span>` +
+      `<span class="msg">${esc(t.message || '生成中…')}</span>` +
+      `<span class="st-qbar run"><i class="${indet ? 'indet' : ''}" style="width:${indet ? 35 : pct}%"></i></span><span class="pct">${indet ? '…' : pct + '%'}</span></div>`;
+  }
+  if(t.status === 'queued'){
+    return `<div class="st-qrow"><span class="pill info">排队中</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span><span class="msg">等待前面的任务完成（一张张生成）</span></div>`;
+  }
+  if(t.status === 'error'){
+    return `<div class="st-qrow"><span class="pill miss">失败</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span><span class="err" title="${esc(t.error || '')}">${esc(t.error || '生成失败')}</span></div>`;
+  }
+  if(t.status === 'cancelled'){
+    return `<div class="st-qrow"><span class="pill idle">已取消</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span></div>`;
+  }
+  // 已完成：缩略图点开预览，整行只保留一个下载按钮（首尾帧一次下载两张）
+  const r = t.result || {};
+  const lab = String(t.label || '生成结果');
+  const base = lab.replace(/[\\/:*?"<>|\s]+/g, '_');
+  const dlBtn = (list) => {
+    const arr = list.map(([u, n]) => `['${escJs(u)}','${escJs(n)}']`).join(',');
+    return `<button type="button" class="st-mini" onclick="stDlMany([${arr}])" title="下载到本地电脑">⬇ 下载</button>`;
+  };
+  const vidUrl = r.url || (r.video ? stVideoUrl(r.video) : '');
+  const isVid = !!(r.video || (r.url && /\.(mp4|webm|mov|mkv|m4v)(\?|$)/i.test(String(r.url))));
+  if(isVid && vidUrl){
+    const vnm = stMediaName(vidUrl, base);
+    const thumb = `<button type="button" class="th th-play" onclick="stOpenMedia('${escJs(vidUrl)}','video','${escJs(lab)}','${escJs(vnm)}')" title="点击播放预览视频">▶</button>`;
+    return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(lab)}">${esc(lab)}</span><span class="msg">${esc(t.finished || '')}</span>${thumb}<span class="st-qacts">${dlBtn([[vidUrl, vnm]])}</span></div>`;
+  }
+  const items = [];
+  if(r.start_url || r.start_image) items.push({u: r.start_url || stImgUrl(r.start_image), lb: '首帧'});
+  if(r.end_url || r.end_image) items.push({u: r.end_url || stImgUrl(r.end_image), lb: '尾帧'});
+  if(!items.length){
+    const ref = r.ref || r.url || r.sheet || r.front || '';
+    if(ref){ const u = String(ref).startsWith('/api/') ? String(ref) : stImgUrl(ref); if(u) items.push({u: u, lb: ''}); }
+  }
+  if(!items.length) return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(lab)}">${esc(lab)}</span><span class="msg">${esc(t.finished || '')}</span></div>`;
+  let thumb = ''; const dls = [];
+  items.forEach(it => {
+    const tt = lab + (it.lb ? ' · ' + it.lb : '');
+    const inm = stMediaName(it.u, base + (it.lb ? '_' + it.lb : ''));
+    thumb += `<img class="th th-click" src="${esc(it.u)}" alt="${esc(it.lb)}" title="点击预览${esc(it.lb)}" onclick="stOpenMedia('${escJs(it.u)}','image','${escJs(tt)}','${escJs(inm)}')">`;
+    dls.push([it.u, inm]);
+  });
+  return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(lab)}">${esc(lab)}</span><span class="msg">${esc(t.finished || '')}</span>${thumb}<span class="st-qacts">${dlBtn(dls)}</span></div>`;
+}
 function stRenderQueueBox(){
   const el = document.getElementById('stQueueBox'); if(!el) return;
   const q = ST_Q || [];
@@ -7453,64 +7566,31 @@ function stRenderQueueBox(){
   }
   const cnt = { running: 0, queued: 0, done: 0, error: 0, cancelled: 0 };
   q.forEach(t => { if(cnt[t.status] !== undefined) cnt[t.status]++; });
-  const nFin = cnt.done + cnt.error + cnt.cancelled;
+  const active = q.filter(t => t.status === 'running' || t.status === 'queued');
+  const fin = q.filter(t => t.status !== 'running' && t.status !== 'queued');
+  const nFin = fin.length;
+  const summary = `完成 <b>${cnt.done}</b>` + (cnt.error ? ` · 失败 <b style="color:var(--err)">${cnt.error}</b>` : '') + (cnt.cancelled ? ` · 取消 ${cnt.cancelled}` : '');
+  // 空闲 / 全部完成且未展开：折叠成一行摘要，把首屏让给项目内容
+  if(!active.length && !ST_Q_OPEN && !ST_Q_BUSY){
+    el.innerHTML = `<div class="card st-qfold" style="padding:8px 12px;margin-bottom:12px"><div class="st-qhd"><b style="font-size:13px">🎬 生成队列</b><span class="tip">✓ ${summary}（历史已保留）</span><span style="flex:1"></span><button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQToggleOpen(true)">展开历史 ▾</button></div></div>`;
+    return;
+  }
   const order = { running: 0, queued: 1, error: 2, done: 3, cancelled: 4 };
-  const ts = q.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || String(a.created || '').localeCompare(String(b.created || '')));
-  const rows = ts.map(t => {
-    if(t.status === 'running'){
-      const pct = Math.max(0, Math.min(100, Number(t.progress) || 0));
-      const indet = pct <= 0;
-      return `<div class="st-qrow"><span class="pill warn">运行中</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span>` +
-        `<span class="msg">${esc(t.message || '生成中…')}</span>` +
-        `<span class="st-qbar run"><i class="${indet ? 'indet' : ''}" style="width:${indet ? 35 : pct}%"></i></span><span class="pct">${indet ? '…' : pct + '%'}</span></div>`;
-    }
-    if(t.status === 'queued'){
-      return `<div class="st-qrow"><span class="pill info">排队中</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span><span class="msg">等待前面的任务完成（一张张生成）</span></div>`;
-    }
-    if(t.status === 'error'){
-      return `<div class="st-qrow"><span class="pill miss">失败</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span><span class="err" title="${esc(t.error || '')}">${esc(t.error || '生成失败')}</span></div>`;
-    }
-    if(t.status === 'cancelled'){
-      return `<div class="st-qrow"><span class="pill idle">已取消</span><span class="lb" title="${esc(t.label)}">${esc(t.label)}</span></div>`;
-    }
-    const r = t.result || {};
-    const lab = String(t.label || '生成结果');
-    const base = lab.replace(/[\\/:*?"<>|\s]+/g, '_');
-    const prevBtn = (u, kind, tt, nm) => `<button type="button" class="st-mini" onclick="stOpenMedia('${escJs(u)}','${kind}','${escJs(tt)}','${escJs(nm || '')}')" title="打开预览${kind === 'video' ? '视频' : '图片'}">⤢ 预览</button>`;
-    const dlBtn = (u, nm) => `<button type="button" class="st-mini" onclick="stDlMedia('${escJs(u)}','${escJs(nm)}')" title="下载到本地电脑">⬇ 下载</button>`;
-    const vidUrl = r.url || (r.video ? stVideoUrl(r.video) : '');
-    const isVid = !!(r.video || (r.url && /\.(mp4|webm|mov)(\?|$)/i.test(String(r.url))));
-    let thumb = '', acts = '';
-    if(isVid && vidUrl){
-      const vnm = stMediaName(vidUrl, base);
-      thumb = `<button type="button" class="th th-play" onclick="stOpenMedia('${escJs(vidUrl)}','video','${escJs(lab)}','${escJs(vnm)}')" title="点击播放预览视频">▶</button>`;
-      acts = prevBtn(vidUrl, 'video', lab, vnm) + dlBtn(vidUrl, vnm);
-    } else {
-      const items = [];
-      if(r.start_url || r.start_image) items.push({u: r.start_url || stImgUrl(r.start_image), lb: '首帧'});
-      if(r.end_url || r.end_image) items.push({u: r.end_url || stImgUrl(r.end_image), lb: '尾帧'});
-      if(!items.length){
-        const ref = r.ref || r.url || r.sheet || r.front || '';
-        if(ref){ const u = String(ref).startsWith('/api/') ? String(ref) : stImgUrl(ref); if(u) items.push({u: u, lb: ''}); }
-      }
-      items.forEach(it => {
-        const tt = lab + (it.lb ? ' · ' + it.lb : '');
-        const inm = stMediaName(it.u, base + (it.lb ? '_' + it.lb : ''));
-        thumb += `<img class="th th-click" src="${esc(it.u)}" alt="${esc(it.lb)}" title="点击放大预览" onclick="stOpenMedia('${escJs(it.u)}','image','${escJs(tt)}','${escJs(inm)}')">`;
-        acts += prevBtn(it.u, 'image', tt, inm) + dlBtn(it.u, inm);
-      });
-    }
-    return `<div class="st-qrow"><span class="pill ok">✓ 完成</span><span class="lb" title="${esc(lab)}">${esc(lab)}</span><span class="msg">${esc(t.finished || '')}</span>${thumb}<span class="st-qacts">${acts}</span></div>`;
-  }).join('');
-  const act = cnt.running ? '单个后台线程串行提交 ComfyUI（同一时间只跑一张）' : '空闲';
-  el.innerHTML = `<div class="card" style="padding:10px 12px">
-    <div class="st-qhd"><b style="font-size:13px">${(cnt.running || cnt.queued) ? '<span class="st-qdot"></span>' : ''}🎬 生成队列</b>
-      <span class="tip">运行中 <b>${cnt.running}</b> · 等待 <b>${cnt.queued}</b> · 完成 <b>${cnt.done}</b>${cnt.error ? ' · 失败 <b style="color:var(--err)">' + cnt.error + '</b>' : ''} · ${ST_Q_BUSY ? '<span class="st-qspin"></span>' + esc(ST_Q_BUSY) : act}</span>
+  const actSorted = active.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || String(a.created || '').localeCompare(String(b.created || '')));
+  const finSorted = ST_Q_OPEN ? fin.slice().sort((a, b) => String(b.finished || '').localeCompare(String(a.finished || ''))) : [];
+  const rows = actSorted.concat(finSorted).map(stQRowHtml).join('');
+  const more = (nFin && !ST_Q_OPEN) ? `<button type="button" class="st-qmore" onclick="stQToggleOpen(true)" title="查看已完成的历史记录、预览与下载">✓ 另有 ${nFin} 条已完成 · 展开 ▾</button>` : '';
+  const foldBtn = (ST_Q_OPEN && !active.length) ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQToggleOpen(false)">收起 ▴</button>` : '';
+  const busyTip = ST_Q_BUSY ? ` · <span class="st-qspin"></span>${esc(ST_Q_BUSY)}` : '';
+  el.innerHTML = `<div class="card" style="padding:10px 12px;margin-bottom:12px">
+    <div class="st-qhd"><b style="font-size:13px">${active.length ? '<span class="st-qdot"></span>' : ''}🎬 生成队列</b>
+      <span class="tip">运行中 <b>${cnt.running}</b> · 等待 <b>${cnt.queued}</b> · ${summary}${active.length ? ' · 一条条串行生成' : ''}${busyTip}</span>
       <span style="flex:1"></span>
       ${cnt.queued ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClear()">取消等待</button>` : ''}
-      ${nFin ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClearDone()" title="移除已完成 / 失败的历史记录（不删除已生成的图片和视频）">清空已完成</button>` : ''}
+      ${foldBtn}
+      ${(nFin && ST_Q_OPEN && !active.length) ? `<button type="button" class="ghost" style="font-size:12px;padding:4px 10px" onclick="stQClearDone()" title="移除已完成 / 失败的历史记录（不删除已生成的图片和视频）">清空已完成</button>` : ''}
     </div>
-    <div class="st-qlist">${rows}</div>
+    <div class="st-qlist">${rows}${more}</div>
   </div>`;
 }
 function stQSyncSigs(){
@@ -7684,7 +7764,7 @@ async function stQClear(){
 async function stQClearDone(){
   try{
     const r = await stPost('/api/story/queue/clear_done', {});
-    if(r && r.queue){ ST_Q = r.queue.tasks || []; stQSyncSigs(); stRenderQueueBox(); toast('已清理 ' + (r.removed || 0) + ' 条已完成记录（生成结果文件不受影响）'); }
+    if(r && r.queue){ ST_Q_OPEN = false; ST_Q = r.queue.tasks || []; stQSyncSigs(); stRenderQueueBox(); toast('已清理 ' + (r.removed || 0) + ' 条已完成记录（生成结果文件不受影响）'); }
   }catch(e){ toast('清理失败：' + e.message); }
 }
 function stImgUrl(ref){
@@ -7709,6 +7789,10 @@ function stMediaName(url, base){
 function stDlMedia(url, name){
   if(!url){ toast('没有可下载的内容'); return; }
   dlBrowserDownload(url, name || stMediaName(url, ''));
+}
+function stDlMany(list){
+  if(!Array.isArray(list) || !list.length){ toast('没有可下载的内容'); return; }
+  list.forEach(it => { if(it && it[0]) dlBrowserDownload(it[0], it[1] || stMediaName(it[0], '')); });
 }
 function stOpenMedia(url, kind, title, dlname){
   if(!url){ toast('还没有生成结果'); return; }
@@ -7879,7 +7963,7 @@ function stRenderBar(){
     const secs = shots.reduce((a, s) => a + (Number(s.duration) || 5), 0);
     note.innerHTML = `${chs.length} 章 · <b>${shots.length}</b> 镜 · 约 <b>${secs}</b> 秒 · 角色映射 <b>${(ST.cast || []).length}</b>` +
       ` · ComfyUI <b style="color:${on ? 'var(--ok)' : 'var(--err)'}">${on ? '已连接' : '未连接'}</b>` +
-      (ST_DIRTY ? ' · <span style="color:var(--warn)">保存中…</span>' : ' · 已保存') +
+      (ST_DIRTY ? ' · <span style="color:var(--warn)">保存中…</span>' : ' · 已自动保存') +
       (on ? '' : '（页面编辑 / 导入导出 / 角色库都可用；三视图、首尾帧、视频生成需连上 ComfyUI）');
   }
   stRenderMenu();
@@ -7985,6 +8069,21 @@ function stImgCell(scope, slot, key, label, u, cls, emptyHtml, rmTitle){
     <span class="cap">${cap}</span></div>`;
 }
 
+function stTvDoneHtml(tv){
+  tv = tv || {};
+  const keys = ['front', 'sheet', 'side', 'back'];
+  const done = keys.filter(k => !!tv[k]);
+  const n = done.length;
+  const cls = n >= 4 ? 'ok' : (n ? 'part' : '');
+  const txt = n >= 4 ? '图 4/4 齐' : ('图 ' + n + '/4');
+  const missing = keys.filter(k => !tv[k]).map(k => ST_TV_KEYS[k]).join('、');
+  const tip = (n ? '已完成：' + done.map(k => ST_TV_KEYS[k]).join('、') : '还没有任何角色图') + (missing ? ' · 未完成：' + missing : '');
+  return `<span class="st-done ${cls}" title="${esc(tip)}">${txt}</span>`;
+}
+function stEnFoldHtml(en, emptyText){
+  if(!en) return `<div class="st-slot-en">${esc(emptyText || '')}</div>`;
+  return `<details class="st-en"><summary>英文提示词（点击展开）</summary><div class="st-slot-en">${esc(en)}</div></details>`;
+}
 /* ---------- 角色配置（默认角色库） ---------- */
 function stCharsLibHtml(){
   const lib = ST_LIB || [];
@@ -8008,12 +8107,12 @@ function stCharsLibHtml(){
     const hasFront = !!tv.front;
     const ft = '先抽卡并确认「正面全身照」，再生成';
     return `<div class="st-slot">
-      <div class="st-slot-hd"><span class="st-badge ${s.kind === 'main' ? '' : 'ex'}">${esc(s.label)}</span><span class="st-slot-id">${esc(s.id)}</span>${s.custom ? '<span class="pill idle">自定义</span>' : ''}<span class="pill info" title="这个角色生成时绑定的模型（✎ 编辑里可改）">${esc(stModelLabel(s.model || 'anime'))}</span><span style="flex:1"></span>
+      <div class="st-slot-hd"><span class="st-badge ${s.kind === 'main' ? '' : 'ex'}">${esc(s.label)}</span><span class="st-slot-id">${esc(s.id)}</span>${s.custom ? '<span class="pill idle">自定义</span>' : ''}<span class="pill info" title="这个角色生成时绑定的模型（✎ 编辑里可改）">${esc(stModelLabel(s.model || 'anime'))}</span>${stTvDoneHtml(tv)}${(!hasFront && (s.front_try || []).length) ? '<span class="pill warn" title="正面候选已生成：在下方候选条点「✔ 用这张」确认">候选待确认</span>' : ''}<span style="flex:1"></span>
         <button type="button" class="st-mini" onclick="stEditLibSlot('${sid}')" title="编辑默认描述 / 模型绑定 / 种子 / 音色">✎ 编辑</button>
         ${s.custom ? `<button type="button" class="st-mini del" onclick="stLibDel('${sid}')" title="删除自定义槽位">✕</button>` : `<button type="button" class="st-mini" onclick="stLibReset('${sid}')" title="恢复这个槽位的默认描述（图片保留）">⟲</button>`}
       </div>
       <div class="st-slot-desc">${s.desc_cn ? esc(s.desc_cn) : '<span style="color:var(--tx3)">（还没写默认描述）</span>'}</div>
-      <div class="st-slot-en">${s.desc_en ? 'EN: ' + esc(s.desc_en) : 'EN:（空，生成时自动翻译）'}</div>
+      ${stEnFoldHtml(s.desc_en, '英文提示词：空（生成时自动翻译）')}
       ${stImgCell('lib', s.id, 'sheet', '三视图', sh, 'st-sheet', '<span>＋ 导入三视图设定图（整张）</span>', '移除设定图')}
       <div class="st-3v">${box('front', '正面')}${box('side', '侧面')}${box('back', '背面')}</div>
       ${stTryStrip('lib', s.id, s)}
@@ -8077,14 +8176,13 @@ function stRenderProj(el){
       <div class="fld" style="flex:none"><label>画幅</label><select id="stRatio" onchange="stOnMeta()"><option value="9:16">9:16 竖屏</option><option value="16:9">16:9 横屏</option><option value="1:1">1:1 方形</option></select></div>
     </div>
     <div class="row" style="margin-top:10px;gap:8px;align-items:center">
-      <button type="button" class="btn pri" style="padding:7px 14px;font-size:12.5px" onclick="stSave(true)">💾 保存</button>
       <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stNewProject()">＋ 新建</button>
       <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stImportClick()" title="导入外部生成的 JSON 分镜（格式见「⬇ 格式模板」/「⬇ 外部生成 Skill」）">⇩ 导入 JSON</button>
       <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stExport()" title="把当前项目导出成 JSON 文件">⇧ 导出 JSON</button>
       <span style="flex:1"></span>
       <a class="btn sec" style="padding:7px 12px;font-size:12.5px;text-decoration:none" href="/api/story/template" download="长视频分镜-导入模板.json" title="下载导入格式模板（示例 JSON）">⬇ 格式模板</a>
       <a class="btn sec" style="padding:7px 12px;font-size:12.5px;text-decoration:none" href="/api/story/skill" download="长视频分镜生成-SKILL.md" title="下载可直接交给外部 AI 的 Skill（按本格式生成分镜 JSON）">⬇ 外部生成 Skill</a>
-      <button type="button" class="ghost" onclick="stDeleteProject()" title="删除当前项目（不动角色库，不删已生成的图片视频）">删除项目</button>
+      <button type="button" class="ghost" style="color:var(--err)" onclick="stDeleteProject()" title="删除当前项目（不动角色库，不删已生成的图片视频）">删除项目</button>
     </div>
     <div id="stBarNote" class="combo-tip" style="margin-top:9px"></div>
   </div>
@@ -8252,18 +8350,20 @@ function stCastHtml(){
     };
     const sh = stImgUrl(stCastTV(c.slot, 'sheet'));
     const hasFront = !!stCastTV(c.slot, 'front');
+    const tvC = {front: stCastTV(c.slot, 'front'), sheet: stCastTV(c.slot, 'sheet'), side: stCastTV(c.slot, 'side'), back: stCastTV(c.slot, 'back')};
+    const tryN = ((c.front_try && c.front_try.length) || (lib.front_try || []).length) || 0;
     const own = !!(c.desc_cn || c.desc_en || c.seed || c.voice || c.model || (c.three_view && (c.three_view.sheet || c.three_view.front || c.three_view.side || c.three_view.back)));
     const dc = stCastDesc(c.slot), de = stCastDesc(c.slot, true);
     const ft = '先抽卡并确认「正面全身照」，再生成';
     const ownTry = (c.front_try && c.front_try.length) ? c : null;
     return `<div class="st-slot">
-      <div class="st-slot-hd"><span class="st-badge ${lib.kind === 'main' ? '' : 'ex'}">${esc(label)}</span><span class="st-slot-id">${esc(c.slot)}</span>${own ? '<span class="pill idle" title="本项目单独改写过">本项目单独</span>' : '<span class="pill idle" title="描述与图片跟随角色库">跟随角色库</span>'}<span class="pill info" title="生成时使用的模型（✎ 编辑里可改）">${esc(stModelLabel(stCastModel(c)))}</span><span style="flex:1"></span>
+      <div class="st-slot-hd"><span class="st-badge ${lib.kind === 'main' ? '' : 'ex'}">${esc(label)}</span><span class="st-slot-id">${esc(c.slot)}</span>${own ? '<span class="pill idle" title="本项目单独改写过">本项目单独</span>' : '<span class="pill idle" title="描述与图片跟随角色库">跟随角色库</span>'}<span class="pill info" title="生成时使用的模型（✎ 编辑里可改）">${esc(stModelLabel(stCastModel(c)))}</span>${stTvDoneHtml(tvC)}${(!hasFront && tryN) ? '<span class="pill warn" title="正面候选已生成：在下方候选条点「✔ 用这张」确认">候选待确认</span>' : ''}<span style="flex:1"></span>
         <button type="button" class="st-mini" onclick="stEditCast('${cid}')" title="编辑名字 / 模型绑定 / 本项目单独的描述">✎ 编辑</button>
         <button type="button" class="st-mini del" onclick="stDelCast('${cid}')" title="从本项目移除这个角色（分镜里的引用会清掉）">移除</button>
       </div>
       <div class="fld"><label>映射名字（剧本 / 台词里用它）</label><input type="text" value="${esc(c.name || '')}" placeholder="未填则显示为「${esc(label)}」" oninput="stSetCastName('${cid}', this.value)"></div>
       <div class="st-slot-desc">${dc ? esc(dc) : '<span style="color:var(--tx3)">（角色库里这个槽位还没写描述）</span>'}</div>
-      <div class="st-slot-en">${de ? 'EN: ' + esc(de) : ''}</div>
+      ${de ? stEnFoldHtml(de) : ''}
       ${stImgCell('cast', c.slot, 'sheet', '三视图', sh, 'st-sheet', '<span>＋ 导入三视图设定图</span>', (c.three_view && c.three_view.sheet) ? '移除本项目单独的三视图（恢复跟随角色库）' : '移除角色库里的三视图')}
       <div class="st-3v">${box('front', '正面')}${box('side', '侧面')}${box('back', '背面')}</div>
       ${ownTry ? stTryStrip('cast', c.slot, c) : stTryStrip('lib', c.slot, lib)}
