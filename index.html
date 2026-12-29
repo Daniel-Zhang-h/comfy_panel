@@ -642,10 +642,26 @@ input[type=file]{display:none}
 .st-grid{display:grid;grid-template-columns:292px minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:1100px){.st-grid{grid-template-columns:1fr}}
 .st-left textarea{min-height:230px;font-size:12.5px}
-.st-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.st-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 .st-tabs button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 13px;font-size:12.5px;color:var(--tx2);font-weight:500}
 .st-tabs button.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .st-tabs button .cnt{opacity:.75;margin-left:5px;font-size:11px}
+/* 长视频：三步引导 + 剧本面板显隐 + 导航精简（进入长视频后隐藏外层侧栏） */
+.st-steps{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.st-steparrow{color:var(--tx3);font-size:12px;user-select:none}
+.st-stepno{display:inline-flex;width:17px;height:17px;border-radius:50%;border:1px solid currentColor;align-items:center;justify-content:center;font-size:11px;font-style:normal;margin-right:5px;font-weight:600;opacity:.85}
+.st-tabs .st-left-toggle{margin-left:auto;border-style:dashed;font-weight:400;font-size:12px;padding:6px 10px}
+.st-grid.no-left{grid-template-columns:minmax(0,1fr)}
+.st-grid.no-left .st-left{display:none}
+body.story-on .side,body.story-on #sideToggleBtn{display:none}
+/* 项目工具条下拉分组（导入/模板、更多） */
+.st-menu-dd{position:relative;display:inline-block}
+.st-menu-dd>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.st-menu-dd>summary::-webkit-details-marker{display:none}
+.st-dd-body{position:absolute;top:calc(100% + 5px);left:0;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 10px 28px rgba(15,20,32,.16);padding:6px;display:flex;flex-direction:column;gap:2px;min-width:180px}
+.st-dd-right .st-dd-body{left:auto;right:0}
+.st-dd-body button,.st-dd-body a{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;border-radius:6px;font-size:12.5px;color:var(--tx);text-decoration:none;cursor:pointer;white-space:nowrap}
+.st-dd-body button:hover,.st-dd-body a:hover{background:var(--soft)}
 .pill.idle{background:var(--soft);color:var(--tx2)}
 .st-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .st-toolbar .sp{flex:1}
@@ -1410,6 +1426,7 @@ function setView(v, tab){
   if(v==='my'){ if(mywfStale){ mywfStale = false; mywfLoad(true); } else { mywfLoad(false); } }
   if(v==='canvas'){ if(cvCur){ cvRenderList(); cvRenderAll(); cvAttachSession(); cvRenderRunPanel(); cvRenderDock(); } else { cvLoad(); } }
   if(v==='story'){ if(typeof stEnter === 'function') stEnter(); }
+  document.body.classList.toggle('story-on', v==='story');
   if(v==='asset' && tab) setAssetTab(tab); else if(v==='asset') renderAsset();
   if(v==='dl') dlLoad(true); else dlMissingTarget = null;
   if(D) renderNav();
@@ -3253,7 +3270,7 @@ async function mywfLoad(force){
   if(mywfLoading){ if(force) toast('正在读取中，请稍候…'); return; }
   mywfLoading = true;
   const el = document.getElementById('mywfList');
-  if(force && el) el.innerHTML = '<div class="combo-tip" style="padding:14px 0">正在重新读取工作流目录…</div>';
+  if(el && (force || !MYWF || !(MYWF.workflows || []).length)) el.innerHTML = '<div class="combo-tip" style="padding:14px 0"><span class="st-qspin"></span>' + (force ? '正在重新读取工作流目录…' : '正在读取工作流目录…') + '</div>';
   try{
     const r = await (await fetch('/api/user_workflows' + (force ? '?refresh=1' : ''))).json();
     MYWF = (r && !r.error) ? r : {workflows: [], dirs: [], errors: [(r && r.error) || '读取失败']};
@@ -8177,12 +8194,22 @@ function stRenderProj(el){
     </div>
     <div class="row" style="margin-top:10px;gap:8px;align-items:center">
       <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stNewProject()">＋ 新建</button>
-      <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stImportClick()" title="导入外部生成的 JSON 分镜（格式见「⬇ 格式模板」/「⬇ 外部生成 Skill」）">⇩ 导入 JSON</button>
+      <details class="st-menu-dd">
+        <summary class="btn sec" style="padding:7px 12px;font-size:12.5px" title="导入外部 JSON 分镜，或下载导入格式模板 / 外部生成 Skill">⇩ 导入 / 模板 ▾</summary>
+        <div class="st-dd-body">
+          <button type="button" onclick="this.closest('details').open=false;stImportClick()">⇩ 导入 JSON 分镜</button>
+          <a href="/api/story/template" download="长视频分镜-导入模板.json" onclick="this.closest('details').open=false" title="下载导入格式模板（示例 JSON）">⬇ 格式模板（示例 JSON）</a>
+          <a href="/api/story/skill" download="长视频分镜生成-SKILL.md" onclick="this.closest('details').open=false" title="下载可直接交给外部 AI 的 Skill（按本格式生成分镜 JSON）">⬇ 外部生成 Skill</a>
+        </div>
+      </details>
       <button type="button" class="btn sec" style="padding:7px 12px;font-size:12.5px" onclick="stExport()" title="把当前项目导出成 JSON 文件">⇧ 导出 JSON</button>
       <span style="flex:1"></span>
-      <a class="btn sec" style="padding:7px 12px;font-size:12.5px;text-decoration:none" href="/api/story/template" download="长视频分镜-导入模板.json" title="下载导入格式模板（示例 JSON）">⬇ 格式模板</a>
-      <a class="btn sec" style="padding:7px 12px;font-size:12.5px;text-decoration:none" href="/api/story/skill" download="长视频分镜生成-SKILL.md" title="下载可直接交给外部 AI 的 Skill（按本格式生成分镜 JSON）">⬇ 外部生成 Skill</a>
-      <button type="button" class="ghost" style="color:var(--err)" onclick="stDeleteProject()" title="删除当前项目（不动角色库，不删已生成的图片视频）">删除项目</button>
+      <details class="st-menu-dd st-dd-right">
+        <summary class="ghost" title="更多操作">更多 ▾</summary>
+        <div class="st-dd-body">
+          <button type="button" style="color:var(--err)" onclick="this.closest('details').open=false;stDeleteProject()" title="删除当前项目（不动角色库，不删已生成的图片视频）">删除当前项目</button>
+        </div>
+      </details>
     </div>
     <div id="stBarNote" class="combo-tip" style="margin-top:9px"></div>
   </div>
@@ -8198,7 +8225,7 @@ function stRenderProj(el){
     </div>
   </div>
 
-  <div class="st-grid">
+  <div class="st-grid" id="stGrid">
     <div class="card st-left">
       <h3>剧本 → 本章分镜 <small id="stBreakChap"></small></h3>
       <textarea id="stText" rows="11" placeholder="粘贴本章的小说 / 剧本 / 大纲，点下面「✨ 拆解分镜」只替换当前章节的场景和镜头……" oninput="stOnSynopsis(this.value)"></textarea>
@@ -8221,7 +8248,9 @@ function stRenderProj(el){
   stRenderChapterBar();
   stRenderTabs();
   stRenderPanel();
+  stSyncLeftPanel();
 }
+let ST_LEFT_OPEN = true;   // 左侧「剧本 → 分镜」面板是否展开（只在 ② 分镜步骤显示）
 function stOnSynopsis(v){ const ch = stCurChapter(); if(!ch) return; ch.synopsis = v; stTouch(); }
 function stRenderChapterBar(){
   const box = document.getElementById('stChapBar'); if(!box || !ST) return;
@@ -8265,15 +8294,23 @@ function stDelChapter(){
   stTouch(); stRenderAll();
 }
 
-/* ---------- 标签页 / 面板 ---------- */
+/* ---------- 步骤条 / 面板 ---------- */
 function stRenderTabs(){
   const box = document.getElementById('stTabs'); if(!box || !ST) return;
   const ch = stCurChapter();
-  const n = ch ? (ch.shots || []).length : 0, m = (ST.cast || []).length;
-  const tab = (k, label, count) => `<button type="button" class="${ST_TAB === k ? 'on' : ''}" onclick="stSetTab('${k}')">${label}<span class="cnt">${count}</span></button>`;
-  box.innerHTML = tab('shots', '② 分镜表', n) + tab('cast', '③ 角色映射', m) + tab('pipe', '④ 镜头流水线', n);
+  const shots = (ch && ch.shots) || [];
+  const n = shots.length, m = (ST.cast || []).length;
+  const ready = shots.filter(s => s.start_image && s.end_image && s.video).length;
+  const tab = (k, no, label, count) => `<button type="button" class="${ST_TAB === k ? 'on' : ''}" onclick="stSetTab('${k}')"><i class="st-stepno">${no}</i>${label}<span class="cnt">${count}</span></button>`;
+  const leftBtn = ST_TAB === 'shots' ? `<button type="button" class="st-left-toggle" onclick="stToggleLeft()" title="显示 / 隐藏左侧的剧本输入区">${ST_LEFT_OPEN ? '◀ 收起剧本' : '▶ 展开剧本'}</button>` : '';
+  box.innerHTML = `<div class="st-steps">${tab('cast', '1', '角色', m)}<span class="st-steparrow">→</span>${tab('shots', '2', '分镜', n)}<span class="st-steparrow">→</span>${tab('pipe', '3', '生成', ready + '/' + n)}</div>${leftBtn}`;
 }
-function stSetTab(k){ ST_TAB = k; stRenderTabs(); stRenderPanel(); }
+function stSyncLeftPanel(){
+  const g = document.getElementById('stGrid'); if(!g) return;
+  g.classList.toggle('no-left', ST_TAB !== 'shots' || !ST_LEFT_OPEN);
+}
+function stToggleLeft(){ ST_LEFT_OPEN = !ST_LEFT_OPEN; stSyncLeftPanel(); stRenderTabs(); }
+function stSetTab(k){ ST_TAB = k; stRenderTabs(); stRenderPanel(); stSyncLeftPanel(); }
 function stRenderPanel(){
   const el = document.getElementById('stPanel'); if(!el || !ST) return;
   if(ST_TAB === 'cast') el.innerHTML = stCastHtml();
