@@ -11,15 +11,16 @@
    "seed": 1101,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
-    "sheet": "",
-    "front": "",
-    "side": "",
-    "back": ""
+    "sheet": "story_asset:20261229_133822_8454f6.png",
+    "front": "story_asset:20261229_110357_19c02b.png",
+    "side": "story_asset:20261229_133859_254d3e.png",
+    "back": "story_asset:20261229_134740_910816.png"
    },
    "front_try": [
-    "story_asset:20261229_101032_321065.png"
+    "story_asset:20261229_110357_19c02b.png"
    ]
   },
   {
@@ -27,21 +28,21 @@
    "label": "女主",
    "kind": "main",
    "gender": "f",
-   "desc_cn": "20 岁左右的清丽女孩，及腰黑色长直发，空气刘海，明亮杏眼，白色针织开衫配浅蓝连衣裙，银色细项链，身姿纤细",
-   "desc_en": "1girl, young woman, long straight black hair, bangs, bright eyes, white knit cardigan, light blue dress, silver necklace, slender, gentle",
+   "desc_cn": "20 岁左右的清丽少女，及腰黑色长发，侧面编发配黑色蝴蝶结发饰，空气刘海，红棕色杏眼，柔和浅笑，白皙肤色，白色立领衬衫与白色连衣裙，领口红色细丝带，银色长耳坠，温柔沉静，身姿纤细",
+   "desc_en": "1girl, young woman, long straight black hair, side braid, black ribbon bow hair ornament, bangs, reddish-brown eyes, soft gentle smile, fair skin, white high-collar blouse, white dress, small red ribbon tie, silver drop earrings, slender, gentle",
    "seed": 1202,
    "voice": "",
    "model": "anime",
+   "ref_mode": "text",
    "custom": false,
    "three_view": {
-    "sheet": "story_asset:20261229_101242_532783.png",
-    "front": "story_asset:20261228_203552_ad4139.png",
-    "side": "",
-    "back": ""
+    "sheet": "story_asset:20261229_134323_57f92a.png",
+    "front": "story_asset:20261229_111200_fa1e2c.png",
+    "side": "story_asset:20261229_134206_957a8b.png",
+    "back": "story_asset:20261229_134234_1e8011.png"
    },
    "front_try": [
-    "story_asset:20261228_203552_ad4139.png",
-    "story_asset:20261228_204604_55241b.png"
+    "story_asset:20261229_111200_fa1e2c.png"
    ]
   },
   {
@@ -54,6 +55,7 @@
    "seed": 1303,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_101528_d56bb2.png",
@@ -76,6 +78,7 @@
    "seed": -1,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_092706_607f65.png",
@@ -98,6 +101,7 @@
    "seed": 1505,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_092950_6be84a.png",
@@ -119,11 +123,12 @@
    "seed": 1606,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_093235_9bd8e6.png",
     "front": "story_asset:20261228_204119_28fa22.png",
-    "side": "",
+    "side": "story_asset:20261229_104541_c60887.png",
     "back": "story_asset:20261229_093429_c7c4e6.png"
    },
    "front_try": [
@@ -141,6 +146,7 @@
    "seed": 1707,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_101717_412082.png",
@@ -162,6 +168,7 @@
    "seed": 1808,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "",
@@ -183,6 +190,7 @@
    "seed": 1909,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_101959_019599.png",
@@ -204,12 +212,13 @@
    "seed": 2010,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
-    "sheet": "story_asset:20261229_102239_752bdb.png",
+    "sheet": "story_asset:20261229_135838_feab8f.png",
     "front": "story_asset:20261228_204406_39e822.png",
-    "side": "story_asset:20261229_102332_e0d3db.png",
-    "back": "story_asset:20261229_102424_3ba914.png"
+    "side": "story_asset:20261229_112424_2fa54c.png",
+    "back": "story_asset:20261229_112501_416343.png"
    },
    "front_try": [
     "story_asset:20261228_204406_39e822.png"
@@ -225,12 +234,13 @@
    "seed": 2111,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
     "sheet": "story_asset:20261229_102515_657926.png",
     "front": "story_asset:20261228_204445_983481.png",
-    "side": "",
-    "back": ""
+    "side": "story_asset:20261229_104052_fa06d7.png",
+    "back": "story_asset:20261229_104612_ae148f.png"
    },
    "front_try": [
     "story_asset:20261228_204445_983481.png"
@@ -246,12 +256,13 @@
    "seed": 2212,
    "voice": "",
    "model": "anime",
+   "ref_mode": "ip",
    "custom": false,
    "three_view": {
-    "sheet": "",
+    "sheet": "story_asset:20261229_104643_3a6248.png",
     "front": "story_asset:20261228_204525_6a19ca.png",
-    "side": "",
-    "back": ""
+    "side": "story_asset:20261229_104713_0fdfd3.png",
+    "back": "story_asset:20261229_104743_a1cfc5.png"
    },
    "front_try": [
     "story_asset:20261228_204525_6a19ca.png"

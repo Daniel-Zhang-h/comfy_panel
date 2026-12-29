@@ -1,888 +1,893 @@
 {
- "items": [
-  {
-   "id": "cv_img2video",
-   "name": "图片生成视频",
-   "desc": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧，1024×1024 / 约2秒，实测约1分45秒。锁脸关键：起帧用中近景（脸占画面≥1/4），默认 start_closeup.png；全身远景会因512²下脸部像素太少而糊脸。对应工作流：图片生成视频-4步极速2秒.json。",
-   "nodes": [
+  "items": [
     {
-     "id": "n_i2v_fast",
-     "recipe_id": "wf_c8c8274e",
-     "x": 380,
-     "y": 26,
-     "title": "图片生成视频 · 高清一步出片（2秒）",
-     "fields": {
-      "seed": "-1",
-      "steps": "8",
-      "cfg": "2",
-      "denoise": "1",
-      "lora": "1.0",
-      "prompt": "古风仙侠写实风格，清冷绝美的东方女子微微抬眸，长发与白色薄纱长裙随风缓缓飘动，云雾在身侧轻柔流动，镜头缓慢向前推进并轻微环绕，逆光勾勒发丝与轮廓，晨雾与光斑自然流动，电影级运镜，流畅自然的动态，超高细节",
-      "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
-      "image": "start_closeup.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "video",
-       "name": "长视频动作_00002_.mp4",
-       "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00002_.mp4"
-      }
-     ]
+      "id": "cv_img2video",
+      "name": "图片生成视频",
+      "desc": "高清一步出片：等比留边 + 8步CFG2 + 2×RealESRGAN真超分 + RIFE 4×补帧，1024×1024 / 约2秒，实测约1分45秒。锁脸关键：起帧用中近景（脸占画面≥1/4），默认 start_closeup.png；全身远景会因512²下脸部像素太少而糊脸。对应工作流：图片生成视频-4步极速2秒.json。",
+      "nodes": [
+        {
+          "id": "n_i2v_fast",
+          "recipe_id": "wf_c8c8274e",
+          "x": 380,
+          "y": 26,
+          "title": "图片生成视频 · 高清一步出片（2秒）",
+          "fields": {
+            "seed": "-1",
+            "steps": "8",
+            "cfg": "2",
+            "denoise": "1",
+            "lora": "1.0",
+            "prompt": "古风仙侠写实风格，清冷绝美的东方女子微微抬眸，长发与白色薄纱长裙随风缓缓飘动，云雾在身侧轻柔流动，镜头缓慢向前推进并轻微环绕，逆光勾勒发丝与轮廓，晨雾与光斑自然流动，电影级运镜，流畅自然的动态，超高细节",
+            "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+            "image": "start_closeup.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "长视频动作_00002_.mp4",
+              "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00002_.mp4"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-27 10:58:31",
+      "updated_at": "2026-12-28 13:43:35"
+    },
+    {
+      "id": "cv_e2a1d133",
+      "name": "画布 3",
+      "desc": "",
+      "nodes": [],
+      "edges": [],
+      "created_at": "2026-12-27 10:54:09",
+      "updated_at": "2026-12-27 10:54:09"
+    },
+    {
+      "id": "cv_cf7e27f1",
+      "name": "z-image",
+      "desc": "",
+      "nodes": [
+        {
+          "id": "nmy2pz5unn0c",
+          "recipe_id": "wf_a29fa898",
+          "x": 0,
+          "y": 0,
+          "title": "z-image",
+          "fields": {
+            "seed": "-1",
+            "steps": "8",
+            "cfg": "1",
+            "denoise": "1",
+            "prompt": "金发、猫耳、蝴蝶结的迷人动漫角色，散发着俏皮天真的气息。人物的蓝色大眼睛富有表情，脸颊上有精致的腮红痕迹，增强了整体的青春活力感。该角色穿着剪裁考究、以音乐为主题的服装，将一个小物体靠近脸部，暗示着好奇或沉思的时刻。艺术作品中柔和的色调和对细节的细致关注营造出和谐而可爱的视觉体验。",
+            "width": "1280",
+            "height": "720"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "Z-Image-Turbo_00009_.png",
+              "url": "/api/view?filename=Z-Image-Turbo_00009_.png&subfolder=&type=output"
+            }
+          ]
+        },
+        {
+          "id": "nmy3vwnyqen0",
+          "recipe_id": "i2v_wan22_anime",
+          "x": 347,
+          "y": 0,
+          "title": "Wan2.2-5B 动漫图生视频",
+          "fields": {
+            "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。开心的跳起，捧腹大笑",
+            "negative": "realistic, photorealistic, live action, 3D render, CG, 真人，写实，static pose, deformed, bad anatomy, extra limbs, ugly, blurry, lowres",
+            "seed": "898471028164125",
+            "steps": "20",
+            "cfg": "5",
+            "width": "512",
+            "height": "512",
+            "length": "49",
+            "image": "example.png",
+            "lora": "0.8"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "emy3vxmjq9qc",
+          "from": "nmy2pz5unn0c",
+          "to": "nmy3vwnyqen0"
+        }
+      ],
+      "created_at": "2026-12-25 16:14:16",
+      "updated_at": "2026-12-28 10:05:16"
+    },
+    {
+      "id": "cv_b829a9d9",
+      "name": "画布 1",
+      "desc": "",
+      "nodes": [
+        {
+          "id": "nmy2phxifh6a",
+          "recipe_id": "yoake_anime",
+          "x": 40,
+          "y": 40,
+          "title": "夜明 Yoake 动漫画质",
+          "fields": {
+            "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+            "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+            "seed": "-1",
+            "steps": "20",
+            "cfg": "8",
+            "width": "1024",
+            "height": "576",
+            "lora": "1"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "ComfyUI_00094_.png",
+              "url": "/api/view?filename=ComfyUI_00094_.png&subfolder=&type=output"
+            }
+          ]
+        },
+        {
+          "id": "nmy2pjd2e2uo",
+          "recipe_id": "fix_eyes",
+          "x": 333,
+          "y": 37,
+          "title": "眼睛 / 面部优化 · 眼神 / 瞳孔修复",
+          "fields": {
+            "image": "1.png",
+            "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
+            "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
+            "seed": "123456",
+            "steps": "20",
+            "cfg": "5",
+            "denoise": "0.35"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {
+            "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+          },
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "眼睛面部修复_00008_.png",
+              "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00008_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+            }
+          ]
+        },
+        {
+          "id": "nmy2pkjfqot1",
+          "recipe_id": "fix_hands",
+          "x": 622,
+          "y": 35,
+          "title": "手部优化 · 手型 / 手指修复",
+          "fields": {
+            "image": "1.png",
+            "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
+            "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
+            "seed": "123456",
+            "steps": "20",
+            "cfg": "5",
+            "denoise": "0.45"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {
+            "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+          },
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "手部修复_00012_.png",
+              "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00012_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "emy2pkqh9idk",
+          "from": "nmy2pjd2e2uo",
+          "to": "nmy2pkjfqot1"
+        },
+        {
+          "id": "emy6n14rxd8t",
+          "from": "nmy2phxifh6a",
+          "to": "nmy2pjd2e2uo"
+        }
+      ],
+      "created_at": "2026-12-25 16:06:02",
+      "updated_at": "2026-12-28 10:10:09"
+    },
+    {
+      "id": "cv_long_video_action",
+      "name": "长视频 · 分段动作（10秒/15秒）",
+      "desc": "分段续接长视频：duration 填 10（8段）或 15（12段），pace 推荐紧凑，action 选 下蹲拔剑 / 通用动作，segments 可用 | 自定义。每段末帧先 2× 真超分再接续，1024×1024 / 约25.7fps；起帧务必用中近景（脸≥1/4画面）以锁住身份，全身远景会漂移糊脸。实测10秒约6分45秒。",
+      "nodes": [
+        {
+          "id": "n_long_action",
+          "recipe_id": "long_video_action",
+          "x": 40,
+          "y": 40,
+          "title": "长视频 · 10/15秒分镜动作（下蹲拔剑）",
+          "fields": {
+            "duration": "10",
+            "action": "下蹲拔剑",
+            "segments": "",
+            "seed": "-1",
+            "steps": "8",
+            "cfg": "2",
+            "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，下蹲，拔剑，逆光勾勒发丝，电影级光影，超高细节",
+            "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
+            "image": "start_closeup.png",
+            "pace": "紧凑"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "长视频动作_00004_.mp4",
+              "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00004_.mp4"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-27 13:18:00",
+      "updated_at": "2026-12-28 10:11:52"
+    },
+    {
+      "id": "cv_face_detailer",
+      "name": "人脸修复 · 逐帧精修（FaceDetailer）",
+      "desc": "社区标准保脸后处理：把任意视频（含全身糊脸版）逐帧检测人脸并用麦橘写实 SD1.5 低去噪重绘贴回，实测第12/24帧变形五官全部拉回一致。可接上游画布视频输出；49帧约 4–7 分钟。",
+      "nodes": [
+        {
+          "id": "n_fd",
+          "recipe_id": "wf_facedetailer",
+          "x": 40,
+          "y": 40,
+          "title": "逐帧 FaceDetailer 人脸修复",
+          "fields": {
+            "video": "cv_in.mp4",
+            "denoise": "0.4",
+            "steps": "8",
+            "guide_size": "512",
+            "positive": "detailed beautiful face, sharp eyes, natural skin texture, consistent identity, cinematic lighting",
+            "negative": "blurry, deformed, plastic skin, extra eyes, watermark, low quality"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "社区方案-FaceDetailer逐帧_00001_.mp4",
+              "url": "/api/view?filename=%E7%A4%BE%E5%8C%BA%E6%96%B9%E6%A1%88-FaceDetailer%E9%80%90%E5%B8%A7_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 10:35:00",
+      "updated_at": "2026-12-28 10:32:34"
+    },
+    {
+      "id": "cv_flf_face_lock",
+      "name": "首尾帧锁脸 · 14B 硬锚",
+      "desc": "社区公认锁脸方案（ModelScope 15秒实测）：首帧与尾帧双硬锚，五官全程稳定不漂移。同图首尾≈微动作；要下蹲拔剑等大动作，给首尾分别上传同一角色的起势图与收势图。4步 cfg1，实测 192 秒。",
+      "nodes": [
+        {
+          "id": "n_flf",
+          "recipe_id": "wf_flf_lock",
+          "x": 317,
+          "y": 0,
+          "title": "首尾帧硬锚 · 14B 锁脸",
+          "fields": {
+            "start_image": "start_closeup.png",
+            "end_image": "start_closeup.png",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "prompt": "镜头缓慢推进，人物微微抬眸，发丝与衣袂随清风轻动，电影级运镜，保持面部五官完全一致",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "首尾帧锁脸_00002_.mp4",
+              "url": "/api/view?filename=%E9%A6%96%E5%B0%BE%E5%B8%A7%E9%94%81%E8%84%B8_00002_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        },
+        {
+          "id": "amy6uqldlis8",
+          "recipe_id": "__asset__",
+          "x": 0,
+          "y": 5,
+          "title": "导入图片",
+          "fields": {
+            "kind": "image",
+            "value": "test_input_real.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "amy6ur45pexl",
+          "recipe_id": "__asset__",
+          "x": 0,
+          "y": 153,
+          "title": "导入图片",
+          "fields": {
+            "kind": "image",
+            "value": "start_square.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "emy6uqxaff7l",
+          "from": "amy6uqldlis8",
+          "to": "n_flf",
+          "to_field": ""
+        }
+      ],
+      "created_at": "2026-12-28 10:35:00",
+      "updated_at": "2026-12-28 13:46:42"
+    },
+    {
+      "id": "cv_14b_flf",
+      "name": "14B双专家 · 首尾帧锁脸",
+      "desc": "Wan2.2 14B I2V 双专家（高噪大动作+低噪五官精修）+ 首尾帧硬锚。8G显存+32G内存可跑，模型靠内存卸载较慢。首帧起势/尾帧收势给同一角色两张图可做大动作。",
+      "nodes": [
+        {
+          "id": "n_14b",
+          "recipe_id": "wf_14b_flf",
+          "x": 168,
+          "y": 88,
+          "title": "14B双专家 · 首尾帧硬锚",
+          "fields": {
+            "start_image": "Z-Image-Turbo_00017_.png [output]",
+            "end_image": "Z-Image-Turbo_00020_.png [output]",
+            "prompt": "穿上衣服开始颠勺做饭",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+            "seed": "-1",
+            "steps": "4",
+            "cfg": "1",
+            "width": "640",
+            "height": "640",
+            "length": "81"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "14B双专家首尾帧_00015_.mp4",
+              "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00015_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 11:06:05",
+      "updated_at": "2026-12-29 16:55:55"
+    },
+    {
+      "id": "cv_long_video_14b",
+      "name": "长视频14B · 下蹲拔剑（10s/15s）",
+      "desc": "Wan2.2 14B 双专家分段生成：10s=2段、15s=3段（每段640² 81帧≈5秒），末帧自动续接，最终2×超分+RIFE 4×。8G显存+32G内存靠内存卸载，较慢但保脸能力远超5B。",
+      "nodes": [
+        {
+          "id": "n_14bv",
+          "recipe_id": "long_video_14b_action",
+          "x": 40,
+          "y": 40,
+          "title": "14B双专家 · 10s/15s 下蹲拔剑",
+          "fields": {
+            "duration": "10",
+            "action": "下蹲拔剑",
+            "segments": "",
+            "seed": "-1",
+            "steps": "4",
+            "cfg": "1",
+            "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
+            "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸",
+            "image": "start_closeup.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 11:07:15",
+      "updated_at": "2026-12-28 12:46:05"
+    },
+    {
+      "id": "cv_flf_pair",
+      "name": "首尾帧图片生成 · 一句话出双图",
+      "desc": "输入一段话（如「一个女生 从凳子上坐起来」），自动生成主体一致的首帧图与尾帧图：尾帧以首帧为参考低 denoise 图生图，只改姿态不换人。可「重新生成两张」「重生成首帧（以尾帧为参考）」「重生成尾帧（以首帧为参考）」。右侧「输出首帧图/输出尾帧图」已连到 14B 双专家视频工作流的「首帧图/尾帧图」，生成后直接点视频节点单跑即可出视频。",
+      "nodes": [
+        {
+          "id": "n_pair",
+          "recipe_id": "flf_pair",
+          "x": 153,
+          "y": 7,
+          "title": "首尾帧双图生成 · 一句话出首尾帧（主体一致）",
+          "fields": {
+            "prompt": "A girl sat up from the stool，",
+            "start_pose": "",
+            "end_pose": "",
+            "identity": "1girl, cat ears, long brown hair, light blue dress with intricate lace detailing, floating donuts, pencils and cups of coffee, fluffy kittens, vibrant flowers, detailed anime illustration, rich shading, glossy coloring, cinematic lighting",
+            "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
+            "seed": "-1",
+            "steps": "8",
+            "cfg": "1",
+            "denoise": "0.55",
+            "width": "1024",
+            "height": "1024"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {
+            "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
+          },
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "首帧_00019_.png",
+              "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00019_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output",
+              "slot": "start"
+            },
+            {
+              "kind": "image",
+              "name": "尾帧_00016_.png",
+              "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00016_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output",
+              "slot": "end"
+            }
+          ]
+        },
+        {
+          "id": "n_14b",
+          "recipe_id": "wf_14b_flf",
+          "x": 600,
+          "y": 120,
+          "title": "14B双专家 · 首尾帧生成视频",
+          "fields": {
+            "start_image": "",
+            "end_image": "",
+            "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "width": "640",
+            "height": "640",
+            "length": "81"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "video",
+              "name": "14B双专家首尾帧_00006_.mp4",
+              "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00006_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_pair_start",
+          "from": "n_pair",
+          "to": "n_14b",
+          "from_field": "",
+          "to_field": ""
+        }
+      ],
+      "created_at": "2026-12-28 14:03:01",
+      "updated_at": "2026-12-28 17:15:59"
+    },
+    {
+      "id": "cv_face_ref",
+      "name": "脸部参考出图 · 真人 / 夜明动漫",
+      "desc": "左边导入一张人脸参考图，右边两个节点都参考这张脸来生成：①「夜明动漫 · 脸部参考出图」用夜明 Yoake（SDXL）+ IPAdapter Plus Face 生成参考脸长相的二次元人物；②「真人写实 · 脸部参考出图」用麦橘写实 v2（SD1.5）+ IPAdapter Plus Face 生成参考脸长相的写实人像。左侧素材节点连到两个节点的「参考图」输入口，可整张画布一起跑（会各出一张），也",
+      "nodes": [
+        {
+          "id": "n_face",
+          "recipe_id": "__asset__",
+          "x": 0,
+          "y": 176,
+          "title": "① 人脸参考图（导入/选择）",
+          "fields": {
+            "kind": "image",
+            "value": ""
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_anime",
+          "recipe_id": "face_ref_anime",
+          "x": 282,
+          "y": 0,
+          "title": "夜明动漫 · 脸部参考出图",
+          "fields": {
+            "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
+            "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
+            "seed": "-1",
+            "steps": "28",
+            "cfg": "6",
+            "width": "1024",
+            "height": "1024",
+            "ip_weight": "0.85",
+            "ref_image": "ComfyUI_00152_.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "夜明脸参考_00005_.png",
+              "url": "/api/view?filename=%E5%A4%9C%E6%98%8E%E8%84%B8%E5%8F%82%E8%80%83_00005_.png&subfolder=%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83&type=output"
+            }
+          ]
+        },
+        {
+          "id": "n_real",
+          "recipe_id": "face_ref_real",
+          "x": 692,
+          "y": 0,
+          "title": "真人写实 · 脸部参考出图",
+          "fields": {
+            "prompt": "masterpiece, best quality, photorealistic, raw photo, 1girl, solo, portrait, looking at viewer, gentle smile, soft natural lighting, detailed skin texture, 85mm lens",
+            "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, multiple girls, deformed face",
+            "seed": "-1",
+            "steps": "25",
+            "cfg": "6.5",
+            "width": "512",
+            "height": "768",
+            "ip_weight": "0.9",
+            "ref_image": "ComfyUI_00055_.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "真人脸参考_00003_.png",
+              "url": "/api/view?filename=%E7%9C%9F%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83_00003_.png&subfolder=%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [],
+      "created_at": "2026-12-28 16:40:48",
+      "updated_at": "2026-12-28 17:14:46"
+    },
+    {
+      "id": "cv_real2anime",
+      "name": "真人转动漫 · 夜明 SDXL",
+      "desc": "左边导入真人照片，右侧「真人转动漫 · 夜明 SDXL」用夜明 Yoake（SDXL Illustrious）图生图把真人转成 2D 动漫角色：默认 denoise 0.72 + 强二次元标签（2d anime illustration / cel shading / clean lineart），保留人物发型、服装、姿势与五官特征并换成动漫画风。想更贴近原照片质感可把 denoise 降到 0.",
+      "nodes": [
+        {
+          "id": "n_src",
+          "recipe_id": "__asset__",
+          "x": 33,
+          "y": 57,
+          "title": "① 真人照片（导入/选择）",
+          "fields": {
+            "kind": "image",
+            "value": "1.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_i2i",
+          "recipe_id": "real2anime_sdxl",
+          "x": 408,
+          "y": 51,
+          "title": "② 真人转动漫 · 夜明 SDXL",
+          "fields": {
+            "prompt": "masterpiece, best quality, newest, absurdres, very aesthetic, anime style, 2d anime illustration, cel shading, clean lineart, detailed anime eyes, 1girl, solo, looking at viewer, detailed face, soft shading, clean composition",
+            "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, photorealistic, realistic, 3d render, photo, deformed face",
+            "seed": "-1",
+            "steps": "28",
+            "cfg": "6",
+            "denoise": "0.72",
+            "width": "832",
+            "height": "1216",
+            "image": ""
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "动漫化_00005_.png",
+              "url": "/api/view?filename=%E5%8A%A8%E6%BC%AB%E5%8C%96_00005_.png&subfolder=%E7%9C%9F%E4%BA%BA%E8%BD%AC%E5%8A%A8%E6%BC%AB&type=output"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_src_i2i",
+          "from": "n_src",
+          "to": "n_i2i",
+          "from_field": "",
+          "to_field": ""
+        }
+      ],
+      "created_at": "2026-12-28 16:40:48",
+      "updated_at": "2026-12-28 17:10:55"
+    },
+    {
+      "id": "cv_video_faceswap",
+      "name": "视频换脸 · 人脸图 + 视频（ReActor）",
+      "desc": "左边导入「人脸参考图」（要换成的脸）和「要换脸的视频」，右侧 ReActor 逐帧换脸节点把视频里每一帧的脸都换成参考脸，并保留原视频的音频。需要远端 ComfyUI 已安装 comfyui-reactor 自定义节点（远端 ComfyUI 的 Manager → Custom Nodes Manager → 搜 ReActor → 安装 → 重启）；首次运行会自动下载 inswapper 换脸模",
+      "nodes": [
+        {
+          "id": "n_facepic",
+          "recipe_id": "__asset__",
+          "x": 40,
+          "y": 30,
+          "title": "① 人脸参考图（换成这张脸）",
+          "fields": {
+            "kind": "image",
+            "value": "ComfyUI_00152_.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_vidsrc",
+          "recipe_id": "__asset__",
+          "x": 40,
+          "y": 420,
+          "title": "② 要换脸的视频（导入/选择）",
+          "fields": {
+            "kind": "video",
+            "value": "视频/14B双专家首尾帧_00006_.mp4 [output]"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_swap",
+          "recipe_id": "video_faceswap",
+          "x": 460,
+          "y": 170,
+          "title": "③ 视频换脸 · ReActor 逐帧",
+          "fields": {
+            "video": "",
+            "image": ""
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_face_swap",
+          "from": "n_facepic",
+          "to": "n_swap",
+          "from_field": "",
+          "to_field": ""
+        }
+      ],
+      "created_at": "2026-12-28 16:40:48",
+      "updated_at": "2026-12-28 16:51:35"
+    },
+    {
+      "id": "cv_img2flf_video",
+      "name": "图生首尾帧 → 5秒视频（以图片为原型）",
+      "desc": "入参一张原型图（真人照片或夜明动漫角色）→「图生首尾帧双图」以原型图为底图重绘出起势首帧、再以首帧为底图重绘出收势尾帧（夜明动漫 / 麦橘写实两套分支并排，按原型图风格选一套单跑）→ 首帧/尾帧自动连到视频工作流「首帧图/尾帧图」生成 5 秒视频（Wan2.2 14B 双专家，81 帧 @16fps ≈ 5.06s，4 步蒸馏）。操作：① 点左侧素材节点选原型图 → ② 点要用的 图生首尾帧 节点",
+      "nodes": [
+        {
+          "id": "n_proto",
+          "recipe_id": "__asset__",
+          "x": 20,
+          "y": 300,
+          "title": "① 原型图（导入/选择：真人或动漫角色）",
+          "fields": {
+            "kind": "image",
+            "value": "st_lib_female_lead_front_2d97ec.png"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_pair_anime",
+          "recipe_id": "img_flf_pair",
+          "x": 380,
+          "y": 20,
+          "title": "② 图生首尾帧 · 夜明动漫（原型图 + 一句话动作）",
+          "fields": {
+            "image": "",
+            "prompt": "女生从凳子上缓缓站起来",
+            "start_pose": "",
+            "end_pose": "",
+            "identity": "",
+            "negative": "",
+            "seed": "123456789",
+            "steps": "28",
+            "cfg": "6",
+            "denoise_start": "0.55",
+            "denoise_end": "0.75",
+            "width": "1024",
+            "height": "1024"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": [
+            {
+              "kind": "image",
+              "name": "首帧_00010_.png",
+              "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00010_.png&subfolder=%E5%9B%BE%E7%94%9F%E9%A6%96%E5%B0%BE%E5%B8%A7&type=output",
+              "slot": "start"
+            },
+            {
+              "kind": "image",
+              "name": "尾帧_00010_.png",
+              "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00010_.png&subfolder=%E5%9B%BE%E7%94%9F%E9%A6%96%E5%B0%BE%E5%B8%A7&type=output",
+              "slot": "end"
+            }
+          ]
+        },
+        {
+          "id": "n_pair_real",
+          "recipe_id": "img_flf_pair_real",
+          "x": 53,
+          "y": 528,
+          "title": "② 图生首尾帧 · 麦橘写实（真人原型用）",
+          "fields": {
+            "image": "",
+            "prompt": "女生从凳子上缓缓站起来",
+            "start_pose": "",
+            "end_pose": "",
+            "identity": "",
+            "negative": "",
+            "seed": "123456789",
+            "steps": "25",
+            "cfg": "6.5",
+            "denoise_start": "0.5",
+            "denoise_end": "0.62",
+            "width": "512",
+            "height": "768"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_vid_anime",
+          "recipe_id": "wf_14b_flf",
+          "x": 840,
+          "y": 20,
+          "title": "③ 5秒视频 · 首尾帧（动漫版）",
+          "fields": {
+            "start_image": "",
+            "end_image": "",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "width": "640",
+            "height": "640",
+            "length": "81",
+            "prompt": "人物自然地完成起身动作，动作连贯流畅，镜头固定，保持角色面部五官、发型与服装一致，二次元动漫风格，电影级光影"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        },
+        {
+          "id": "n_vid_real",
+          "recipe_id": "wf_14b_flf",
+          "x": 840,
+          "y": 600,
+          "title": "③ 5秒视频 · 首尾帧（真人版）",
+          "fields": {
+            "start_image": "",
+            "end_image": "",
+            "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
+            "seed": "20261228",
+            "steps": "4",
+            "cfg": "1",
+            "width": "640",
+            "height": "640",
+            "length": "81",
+            "prompt": "人物自然地完成起身动作，动作连贯流畅，镜头固定，保持角色面部五官、发型与服装一致，电影级光影"
+          },
+          "disabled": [],
+          "extra": [],
+          "overrides": {},
+          "last_outputs": []
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_proto_anime",
+          "from": "n_proto",
+          "to": "n_pair_anime",
+          "from_field": "",
+          "to_field": ""
+        },
+        {
+          "id": "e_proto_real",
+          "from": "n_proto",
+          "to": "n_pair_real",
+          "from_field": "",
+          "to_field": ""
+        },
+        {
+          "id": "e_anime_start",
+          "from": "n_pair_anime",
+          "to": "n_vid_anime",
+          "from_field": "",
+          "to_field": ""
+        },
+        {
+          "id": "e_real_start",
+          "from": "n_pair_real",
+          "to": "n_vid_real",
+          "from_field": "",
+          "to_field": ""
+        }
+      ],
+      "created_at": "2026-12-28 17:25:19",
+      "updated_at": "2026-12-29 16:13:41"
     }
-   ],
-   "edges": [],
-   "created_at": "2026-12-27 10:58:31",
-   "updated_at": "2026-12-28 13:43:35"
-  },
-  {
-   "id": "cv_e2a1d133",
-   "name": "画布 3",
-   "desc": "",
-   "nodes": [],
-   "edges": [],
-   "created_at": "2026-12-27 10:54:09",
-   "updated_at": "2026-12-27 10:54:09"
-  },
-  {
-   "id": "cv_cf7e27f1",
-   "name": "z-image",
-   "desc": "",
-   "nodes": [
-    {
-     "id": "nmy2pz5unn0c",
-     "recipe_id": "wf_a29fa898",
-     "x": 0,
-     "y": 0,
-     "title": "z-image",
-     "fields": {
-      "seed": "-1",
-      "steps": "8",
-      "cfg": "1",
-      "denoise": "1",
-      "prompt": "金发、猫耳、蝴蝶结的迷人动漫角色，散发着俏皮天真的气息。人物的蓝色大眼睛富有表情，脸颊上有精致的腮红痕迹，增强了整体的青春活力感。该角色穿着剪裁考究、以音乐为主题的服装，将一个小物体靠近脸部，暗示着好奇或沉思的时刻。艺术作品中柔和的色调和对细节的细致关注营造出和谐而可爱的视觉体验。",
-      "width": "1280",
-      "height": "720"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "Z-Image-Turbo_00009_.png",
-       "url": "/api/view?filename=Z-Image-Turbo_00009_.png&subfolder=&type=output"
-      }
-     ]
-    },
-    {
-     "id": "nmy3vwnyqen0",
-     "recipe_id": "i2v_wan22_anime",
-     "x": 347,
-     "y": 0,
-     "title": "Wan2.2-5B 动漫图生视频",
-     "fields": {
-      "prompt": "动漫风格，二次元，2D动画，赛璐璐上色，动漫电影质感，高质量，大师之作。开心的跳起，捧腹大笑",
-      "negative": "realistic, photorealistic, live action, 3D render, CG, 真人，写实，static pose, deformed, bad anatomy, extra limbs, ugly, blurry, lowres",
-      "seed": "898471028164125",
-      "steps": "20",
-      "cfg": "5",
-      "width": "512",
-      "height": "512",
-      "length": "49",
-      "image": "example.png",
-      "lora": "0.8"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [
-    {
-     "id": "emy3vxmjq9qc",
-     "from": "nmy2pz5unn0c",
-     "to": "nmy3vwnyqen0"
-    }
-   ],
-   "created_at": "2026-12-25 16:14:16",
-   "updated_at": "2026-12-28 10:05:16"
-  },
-  {
-   "id": "cv_b829a9d9",
-   "name": "画布 1",
-   "desc": "",
-   "nodes": [
-    {
-     "id": "nmy2phxifh6a",
-     "recipe_id": "yoake_anime",
-     "x": 40,
-     "y": 40,
-     "title": "夜明 Yoake 动漫画质",
-     "fields": {
-      "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
-      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-      "seed": "-1",
-      "steps": "20",
-      "cfg": "8",
-      "width": "1024",
-      "height": "576",
-      "lora": "1"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "ComfyUI_00094_.png",
-       "url": "/api/view?filename=ComfyUI_00094_.png&subfolder=&type=output"
-      }
-     ]
-    },
-    {
-     "id": "nmy2pjd2e2uo",
-     "recipe_id": "fix_eyes",
-     "x": 333,
-     "y": 37,
-     "title": "眼睛 / 面部优化 · 眼神 / 瞳孔修复",
-     "fields": {
-      "image": "1.png",
-      "prompt": "detailed beautiful eyes, symmetrical eyes, clear pupils, detailed iris, long eyelashes, sharp focus on eyes, beautiful face, best quality",
-      "negative": "(asymmetrical eyes, cross-eyed, bad eyes:1.3), deformed pupils, blurry eyes, closed eyes, extra eyes, bad face, blurry, low quality, worst quality",
-      "seed": "123456",
-      "steps": "20",
-      "cfg": "5",
-      "denoise": "0.35"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {
-      "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
-     },
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "眼睛面部修复_00008_.png",
-       "url": "/api/view?filename=%E7%9C%BC%E7%9D%9B%E9%9D%A2%E9%83%A8%E4%BF%AE%E5%A4%8D_00008_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
-      }
-     ]
-    },
-    {
-     "id": "nmy2pkjfqot1",
-     "recipe_id": "fix_hands",
-     "x": 622,
-     "y": 35,
-     "title": "手部优化 · 手型 / 手指修复",
-     "fields": {
-      "image": "1.png",
-      "prompt": "beautiful detailed hands, five fingers, correct hand anatomy, natural fingers, detailed skin, realistic hand pose, sharp focus, best quality",
-      "negative": "(bad hands, extra fingers, missing fingers, fused fingers, too many fingers:1.3), deformed hands, mutated hands, bad anatomy, blurry, low quality, worst quality",
-      "seed": "123456",
-      "steps": "20",
-      "cfg": "5",
-      "denoise": "0.45"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {
-      "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
-     },
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "手部修复_00012_.png",
-       "url": "/api/view?filename=%E6%89%8B%E9%83%A8%E4%BF%AE%E5%A4%8D_00012_.png&subfolder=%E4%BC%98%E5%8C%96&type=output"
-      }
-     ]
-    }
-   ],
-   "edges": [
-    {
-     "id": "emy2pkqh9idk",
-     "from": "nmy2pjd2e2uo",
-     "to": "nmy2pkjfqot1"
-    },
-    {
-     "id": "emy6n14rxd8t",
-     "from": "nmy2phxifh6a",
-     "to": "nmy2pjd2e2uo"
-    }
-   ],
-   "created_at": "2026-12-25 16:06:02",
-   "updated_at": "2026-12-28 10:10:09"
-  },
-  {
-   "id": "cv_long_video_action",
-   "name": "长视频 · 分段动作（10秒/15秒）",
-   "desc": "分段续接长视频：duration 填 10（8段）或 15（12段），pace 推荐紧凑，action 选 下蹲拔剑 / 通用动作，segments 可用 | 自定义。每段末帧先 2× 真超分再接续，1024×1024 / 约25.7fps；起帧务必用中近景（脸≥1/4画面）以锁住身份，全身远景会漂移糊脸。实测10秒约6分45秒。",
-   "nodes": [
-    {
-     "id": "n_long_action",
-     "recipe_id": "long_video_action",
-     "x": 40,
-     "y": 40,
-     "title": "长视频 · 10/15秒分镜动作（下蹲拔剑）",
-     "fields": {
-      "duration": "10",
-      "action": "下蹲拔剑",
-      "segments": "",
-      "seed": "-1",
-      "steps": "8",
-      "cfg": "2",
-      "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，下蹲，拔剑，逆光勾勒发丝，电影级光影，超高细节",
-      "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁",
-      "image": "start_closeup.png",
-      "pace": "紧凑"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "video",
-       "name": "长视频动作_00004_.mp4",
-       "url": "/file/output/%E8%A7%86%E9%A2%91/%E9%95%BF%E8%A7%86%E9%A2%91%E5%8A%A8%E4%BD%9C_00004_.mp4"
-      }
-     ]
-    }
-   ],
-   "edges": [],
-   "created_at": "2026-12-27 13:18:00",
-   "updated_at": "2026-12-28 10:11:52"
-  },
-  {
-   "id": "cv_face_detailer",
-   "name": "人脸修复 · 逐帧精修（FaceDetailer）",
-   "desc": "社区标准保脸后处理：把任意视频（含全身糊脸版）逐帧检测人脸并用麦橘写实 SD1.5 低去噪重绘贴回，实测第12/24帧变形五官全部拉回一致。可接上游画布视频输出；49帧约 4–7 分钟。",
-   "nodes": [
-    {
-     "id": "n_fd",
-     "recipe_id": "wf_facedetailer",
-     "x": 40,
-     "y": 40,
-     "title": "逐帧 FaceDetailer 人脸修复",
-     "fields": {
-      "video": "cv_in.mp4",
-      "denoise": "0.4",
-      "steps": "8",
-      "guide_size": "512",
-      "positive": "detailed beautiful face, sharp eyes, natural skin texture, consistent identity, cinematic lighting",
-      "negative": "blurry, deformed, plastic skin, extra eyes, watermark, low quality"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "video",
-       "name": "社区方案-FaceDetailer逐帧_00001_.mp4",
-       "url": "/api/view?filename=%E7%A4%BE%E5%8C%BA%E6%96%B9%E6%A1%88-FaceDetailer%E9%80%90%E5%B8%A7_00001_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
-      }
-     ]
-    }
-   ],
-   "edges": [],
-   "created_at": "2026-12-28 10:35:00",
-   "updated_at": "2026-12-28 10:32:34"
-  },
-  {
-   "id": "cv_flf_face_lock",
-   "name": "首尾帧锁脸 · 14B 硬锚",
-   "desc": "社区公认锁脸方案（ModelScope 15秒实测）：首帧与尾帧双硬锚，五官全程稳定不漂移。同图首尾≈微动作；要下蹲拔剑等大动作，给首尾分别上传同一角色的起势图与收势图。4步 cfg1，实测 192 秒。",
-   "nodes": [
-    {
-     "id": "n_flf",
-     "recipe_id": "wf_flf_lock",
-     "x": 317,
-     "y": 0,
-     "title": "首尾帧硬锚 · 14B 锁脸",
-     "fields": {
-      "start_image": "start_closeup.png",
-      "end_image": "start_closeup.png",
-      "seed": "20261228",
-      "steps": "4",
-      "cfg": "1",
-      "prompt": "镜头缓慢推进，人物微微抬眸，发丝与衣袂随清风轻动，电影级运镜，保持面部五官完全一致",
-      "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "video",
-       "name": "首尾帧锁脸_00002_.mp4",
-       "url": "/api/view?filename=%E9%A6%96%E5%B0%BE%E5%B8%A7%E9%94%81%E8%84%B8_00002_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
-      }
-     ]
-    },
-    {
-     "id": "amy6uqldlis8",
-     "recipe_id": "__asset__",
-     "x": 0,
-     "y": 5,
-     "title": "导入图片",
-     "fields": {
-      "kind": "image",
-      "value": "test_input_real.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "amy6ur45pexl",
-     "recipe_id": "__asset__",
-     "x": 0,
-     "y": 153,
-     "title": "导入图片",
-     "fields": {
-      "kind": "image",
-      "value": "start_square.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [
-    {
-     "id": "emy6uqxaff7l",
-     "from": "amy6uqldlis8",
-     "to": "n_flf",
-     "to_field": ""
-    }
-   ],
-   "created_at": "2026-12-28 10:35:00",
-   "updated_at": "2026-12-28 13:46:42"
-  },
-  {
-   "id": "cv_14b_flf",
-   "name": "14B双专家 · 首尾帧锁脸",
-   "desc": "Wan2.2 14B I2V 双专家（高噪大动作+低噪五官精修）+ 首尾帧硬锚。8G显存+32G内存可跑，模型靠内存卸载较慢。首帧起势/尾帧收势给同一角色两张图可做大动作。",
-   "nodes": [
-    {
-     "id": "n_14b",
-     "recipe_id": "wf_14b_flf",
-     "x": 168,
-     "y": 88,
-     "title": "14B双专家 · 首尾帧硬锚",
-     "fields": {
-      "start_image": "test_input_real.png",
-      "end_image": "start_square.png",
-      "prompt": "人物缓缓下蹲，右手握住剑柄用力拔剑出鞘，剑身寒光闪烁，衣袂与发丝随风扬起，镜头缓慢推进，电影级光影，保持面部五官完全一致",
-      "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
-      "seed": "20261228",
-      "steps": "4",
-      "cfg": "1",
-      "width": "640",
-      "height": "640",
-      "length": "81"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [],
-   "created_at": "2026-12-28 11:06:05",
-   "updated_at": "2026-12-28 14:00:04"
-  },
-  {
-   "id": "cv_long_video_14b",
-   "name": "长视频14B · 下蹲拔剑（10s/15s）",
-   "desc": "Wan2.2 14B 双专家分段生成：10s=2段、15s=3段（每段640² 81帧≈5秒），末帧自动续接，最终2×超分+RIFE 4×。8G显存+32G内存靠内存卸载，较慢但保脸能力远超5B。",
-   "nodes": [
-    {
-     "id": "n_14bv",
-     "recipe_id": "long_video_14b_action",
-     "x": 40,
-     "y": 40,
-     "title": "14B双专家 · 10s/15s 下蹲拔剑",
-     "fields": {
-      "duration": "10",
-      "action": "下蹲拔剑",
-      "segments": "",
-      "seed": "-1",
-      "steps": "4",
-      "cfg": "1",
-      "prompt": "古风仙侠写实风格，清冷绝美的东方女子，白色薄纱长裙，云雾缭绕，逆光勾勒发丝，电影级光影，超高细节",
-      "negative": "过曝，色调艳丽，静态，模糊，低质量，畸形，多余的手指，字幕，水印，人物变形，闪烁，换脸",
-      "image": "start_closeup.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [],
-   "created_at": "2026-12-28 11:07:15",
-   "updated_at": "2026-12-28 12:46:05"
-  },
-  {
-   "id": "cv_flf_pair",
-   "name": "首尾帧图片生成 · 一句话出双图",
-   "desc": "输入一段话（如「一个女生 从凳子上坐起来」），自动生成主体一致的首帧图与尾帧图：尾帧以首帧为参考低 denoise 图生图，只改姿态不换人。可「重新生成两张」「重生成首帧（以尾帧为参考）」「重生成尾帧（以首帧为参考）」。右侧「输出首帧图/输出尾帧图」已连到 14B 双专家视频工作流的「首帧图/尾帧图」，生成后直接点视频节点单跑即可出视频。",
-   "nodes": [
-    {
-     "id": "n_pair",
-     "recipe_id": "flf_pair",
-     "x": 153,
-     "y": 7,
-     "title": "首尾帧双图生成 · 一句话出首尾帧（主体一致）",
-     "fields": {
-      "prompt": "A girl sat up from the stool，",
-      "start_pose": "",
-      "end_pose": "",
-      "identity": "1girl, cat ears, long brown hair, light blue dress with intricate lace detailing, floating donuts, pencils and cups of coffee, fluffy kittens, vibrant flowers, detailed anime illustration, rich shading, glossy coloring, cinematic lighting",
-      "negative": "Face replacement, inconsistent characters, clothing changes, deformities, extra fingers, blur, low quality, watermarks, subtitles",
-      "seed": "-1",
-      "steps": "8",
-      "cfg": "1",
-      "denoise": "0.55",
-      "width": "1024",
-      "height": "1024"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {
-      "main": "checkpoints/夜明Yoake-Illustrious_V4.safetensors"
-     },
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "首帧_00019_.png",
-       "url": "/api/view?filename=%E9%A6%96%E5%B8%A7_00019_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output",
-       "slot": "start"
-      },
-      {
-       "kind": "image",
-       "name": "尾帧_00016_.png",
-       "url": "/api/view?filename=%E5%B0%BE%E5%B8%A7_00016_.png&subfolder=%E9%A6%96%E5%B0%BE%E5%B8%A7%E5%AF%B9&type=output",
-       "slot": "end"
-      }
-     ]
-    },
-    {
-     "id": "n_14b",
-     "recipe_id": "wf_14b_flf",
-     "x": 600,
-     "y": 120,
-     "title": "14B双专家 · 首尾帧生成视频",
-     "fields": {
-      "start_image": "",
-      "end_image": "",
-      "prompt": "女生从凳子上缓缓坐起来并站直，动作连贯自然，镜头固定，保持面部五官与服装完全一致，电影级光影",
-      "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
-      "seed": "20261228",
-      "steps": "4",
-      "cfg": "1",
-      "width": "640",
-      "height": "640",
-      "length": "81"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "video",
-       "name": "14B双专家首尾帧_00006_.mp4",
-       "url": "/api/view?filename=14B%E5%8F%8C%E4%B8%93%E5%AE%B6%E9%A6%96%E5%B0%BE%E5%B8%A7_00006_.mp4&subfolder=%E8%A7%86%E9%A2%91&type=output"
-      }
-     ]
-    }
-   ],
-   "edges": [
-    {
-     "id": "e_pair_start",
-     "from": "n_pair",
-     "to": "n_14b",
-     "from_field": "",
-     "to_field": ""
-    }
-   ],
-   "created_at": "2026-12-28 14:03:01",
-   "updated_at": "2026-12-28 17:15:59"
-  },
-  {
-   "id": "cv_face_ref",
-   "name": "脸部参考出图 · 真人 / 夜明动漫",
-   "desc": "左边导入一张人脸参考图，右边两个节点都参考这张脸来生成：①「夜明动漫 · 脸部参考出图」用夜明 Yoake（SDXL）+ IPAdapter Plus Face 生成参考脸长相的二次元人物；②「真人写实 · 脸部参考出图」用麦橘写实 v2（SD1.5）+ IPAdapter Plus Face 生成参考脸长相的写实人像。左侧素材节点连到两个节点的「参考图」输入口，可整张画布一起跑（会各出一张），也",
-   "nodes": [
-    {
-     "id": "n_face",
-     "recipe_id": "__asset__",
-     "x": 0,
-     "y": 176,
-     "title": "① 人脸参考图（导入/选择）",
-     "fields": {
-      "kind": "image",
-      "value": ""
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_anime",
-     "recipe_id": "face_ref_anime",
-     "x": 282,
-     "y": 0,
-     "title": "夜明动漫 · 脸部参考出图",
-     "fields": {
-      "prompt": "A whimsical and charming illustration depicting a young girl wearing cat ears that exudes playful charm. Her outfit was a sophisticated ensemble in pastel tones, including a light blue dress with intricate lace detailing and matching accessories. The scene is dotted with various floating objects such as donuts, pencils, and cups of coffee, creating a dreamy atmosphere. She is surrounded by fluffy kittens and vibrant flowers, adding to the overall sense of warmth and joy. Enhances the magical quality of the composition. The word \"cute\" is subtly incorporated into the design, suggesting that the artwork may have been created upon request. The entire image is bathed in soft, pastel colors, evoking a sense of tranquility and joy.",
-      "negative": "ng_deepnegative_v1_75t,(badhandv4:1.2),EasyNegative,(worst quality:2),",
-      "seed": "-1",
-      "steps": "28",
-      "cfg": "6",
-      "width": "1024",
-      "height": "1024",
-      "ip_weight": "0.85",
-      "ref_image": "ComfyUI_00152_.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "夜明脸参考_00005_.png",
-       "url": "/api/view?filename=%E5%A4%9C%E6%98%8E%E8%84%B8%E5%8F%82%E8%80%83_00005_.png&subfolder=%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83&type=output"
-      }
-     ]
-    },
-    {
-     "id": "n_real",
-     "recipe_id": "face_ref_real",
-     "x": 692,
-     "y": 0,
-     "title": "真人写实 · 脸部参考出图",
-     "fields": {
-      "prompt": "masterpiece, best quality, photorealistic, raw photo, 1girl, solo, portrait, looking at viewer, gentle smile, soft natural lighting, detailed skin texture, 85mm lens",
-      "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, multiple girls, deformed face",
-      "seed": "-1",
-      "steps": "25",
-      "cfg": "6.5",
-      "width": "512",
-      "height": "768",
-      "ip_weight": "0.9",
-      "ref_image": "ComfyUI_00055_.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "真人脸参考_00003_.png",
-       "url": "/api/view?filename=%E7%9C%9F%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83_00003_.png&subfolder=%E4%BA%BA%E8%84%B8%E5%8F%82%E8%80%83&type=output"
-      }
-     ]
-    }
-   ],
-   "edges": [],
-   "created_at": "2026-12-28 16:40:48",
-   "updated_at": "2026-12-28 17:14:46"
-  },
-  {
-   "id": "cv_real2anime",
-   "name": "真人转动漫 · 夜明 SDXL",
-   "desc": "左边导入真人照片，右侧「真人转动漫 · 夜明 SDXL」用夜明 Yoake（SDXL Illustrious）图生图把真人转成 2D 动漫角色：默认 denoise 0.72 + 强二次元标签（2d anime illustration / cel shading / clean lineart），保留人物发型、服装、姿势与五官特征并换成动漫画风。想更贴近原照片质感可把 denoise 降到 0.",
-   "nodes": [
-    {
-     "id": "n_src",
-     "recipe_id": "__asset__",
-     "x": 33,
-     "y": 57,
-     "title": "① 真人照片（导入/选择）",
-     "fields": {
-      "kind": "image",
-      "value": "1.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_i2i",
-     "recipe_id": "real2anime_sdxl",
-     "x": 408,
-     "y": 51,
-     "title": "② 真人转动漫 · 夜明 SDXL",
-     "fields": {
-      "prompt": "masterpiece, best quality, newest, absurdres, very aesthetic, anime style, 2d anime illustration, cel shading, clean lineart, detailed anime eyes, 1girl, solo, looking at viewer, detailed face, soft shading, clean composition",
-      "negative": "lowres, bad anatomy, bad hands, extra fingers, worst quality, low quality, jpeg artifacts, watermark, blurry, photorealistic, realistic, 3d render, photo, deformed face",
-      "seed": "-1",
-      "steps": "28",
-      "cfg": "6",
-      "denoise": "0.72",
-      "width": "832",
-      "height": "1216",
-      "image": ""
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": [
-      {
-       "kind": "image",
-       "name": "动漫化_00005_.png",
-       "url": "/api/view?filename=%E5%8A%A8%E6%BC%AB%E5%8C%96_00005_.png&subfolder=%E7%9C%9F%E4%BA%BA%E8%BD%AC%E5%8A%A8%E6%BC%AB&type=output"
-      }
-     ]
-    }
-   ],
-   "edges": [
-    {
-     "id": "e_src_i2i",
-     "from": "n_src",
-     "to": "n_i2i",
-     "from_field": "",
-     "to_field": ""
-    }
-   ],
-   "created_at": "2026-12-28 16:40:48",
-   "updated_at": "2026-12-28 17:10:55"
-  },
-  {
-   "id": "cv_video_faceswap",
-   "name": "视频换脸 · 人脸图 + 视频（ReActor）",
-   "desc": "左边导入「人脸参考图」（要换成的脸）和「要换脸的视频」，右侧 ReActor 逐帧换脸节点把视频里每一帧的脸都换成参考脸，并保留原视频的音频。需要远端 ComfyUI 已安装 comfyui-reactor 自定义节点（远端 ComfyUI 的 Manager → Custom Nodes Manager → 搜 ReActor → 安装 → 重启）；首次运行会自动下载 inswapper 换脸模",
-   "nodes": [
-    {
-     "id": "n_facepic",
-     "recipe_id": "__asset__",
-     "x": 40,
-     "y": 30,
-     "title": "① 人脸参考图（换成这张脸）",
-     "fields": {
-      "kind": "image",
-      "value": "ComfyUI_00152_.png"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_vidsrc",
-     "recipe_id": "__asset__",
-     "x": 40,
-     "y": 420,
-     "title": "② 要换脸的视频（导入/选择）",
-     "fields": {
-      "kind": "video",
-      "value": "视频/14B双专家首尾帧_00006_.mp4 [output]"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_swap",
-     "recipe_id": "video_faceswap",
-     "x": 460,
-     "y": 170,
-     "title": "③ 视频换脸 · ReActor 逐帧",
-     "fields": {
-      "video": "",
-      "image": ""
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [
-    {
-     "id": "e_face_swap",
-     "from": "n_facepic",
-     "to": "n_swap",
-     "from_field": "",
-     "to_field": ""
-    }
-   ],
-   "created_at": "2026-12-28 16:40:48",
-   "updated_at": "2026-12-28 16:51:35"
-  },
-  {
-   "id": "cv_img2flf_video",
-   "name": "图生首尾帧 → 5秒视频（以图片为原型）",
-   "desc": "入参一张原型图（真人照片或夜明动漫角色）→「图生首尾帧双图」以原型图为底图重绘出起势首帧、再以首帧为底图重绘出收势尾帧（夜明动漫 / 麦橘写实两套分支并排，按原型图风格选一套单跑）→ 首帧/尾帧自动连到视频工作流「首帧图/尾帧图」生成 5 秒视频（Wan2.2 14B 双专家，81 帧 @16fps ≈ 5.06s，4 步蒸馏）。操作：① 点左侧素材节点选原型图 → ② 点要用的 图生首尾帧 节点「▶ 单跑」→ ③ 点对应 5 秒视频节点「▶ 单跑」。整画布一次运行会跑完两套分支（2×图片 + 2×视频），很慢，建议只单跑需要的分支。",
-   "nodes": [
-    {
-     "id": "n_proto",
-     "recipe_id": "__asset__",
-     "x": 20,
-     "y": 300,
-     "title": "① 原型图（导入/选择：真人或动漫角色）",
-     "fields": {
-      "kind": "image",
-      "value": ""
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_pair_anime",
-     "recipe_id": "img_flf_pair",
-     "x": 380,
-     "y": 20,
-     "title": "② 图生首尾帧 · 夜明动漫（原型图 + 一句话动作）",
-     "fields": {
-      "image": "",
-      "prompt": "女生从凳子上缓缓站起来",
-      "start_pose": "",
-      "end_pose": "",
-      "identity": "",
-      "negative": "",
-      "seed": "123456789",
-      "steps": "28",
-      "cfg": "6",
-      "denoise_start": "0.55",
-      "denoise_end": "0.75",
-      "width": "1024",
-      "height": "1024"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_pair_real",
-     "recipe_id": "img_flf_pair_real",
-     "x": 380,
-     "y": 600,
-     "title": "② 图生首尾帧 · 麦橘写实（真人原型用）",
-     "fields": {
-      "image": "",
-      "prompt": "女生从凳子上缓缓站起来",
-      "start_pose": "",
-      "end_pose": "",
-      "identity": "",
-      "negative": "",
-      "seed": "123456789",
-      "steps": "25",
-      "cfg": "6.5",
-      "denoise_start": "0.5",
-      "denoise_end": "0.62",
-      "width": "512",
-      "height": "768"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_vid_anime",
-     "recipe_id": "wf_14b_flf",
-     "x": 840,
-     "y": 20,
-     "title": "③ 5秒视频 · 首尾帧（动漫版）",
-     "fields": {
-      "start_image": "",
-      "end_image": "",
-      "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
-      "seed": "20261228",
-      "steps": "4",
-      "cfg": "1",
-      "width": "640",
-      "height": "640",
-      "length": "81",
-      "prompt": "人物自然地完成起身动作，动作连贯流畅，镜头固定，保持角色面部五官、发型与服装一致，二次元动漫风格，电影级光影"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    },
-    {
-     "id": "n_vid_real",
-     "recipe_id": "wf_14b_flf",
-     "x": 840,
-     "y": 600,
-     "title": "③ 5秒视频 · 首尾帧（真人版）",
-     "fields": {
-      "start_image": "",
-      "end_image": "",
-      "negative": "色调艳丽，过曝，静态，细节模糊，字幕，最差质量，低质量，畸形，换脸，多余的手指",
-      "seed": "20261228",
-      "steps": "4",
-      "cfg": "1",
-      "width": "640",
-      "height": "640",
-      "length": "81",
-      "prompt": "人物自然地完成起身动作，动作连贯流畅，镜头固定，保持角色面部五官、发型与服装一致，电影级光影"
-     },
-     "disabled": [],
-     "extra": [],
-     "overrides": {},
-     "last_outputs": []
-    }
-   ],
-   "edges": [
-    {
-     "id": "e_proto_anime",
-     "from": "n_proto",
-     "to": "n_pair_anime",
-     "from_field": "",
-     "to_field": "image"
-    },
-    {
-     "id": "e_proto_real",
-     "from": "n_proto",
-     "to": "n_pair_real",
-     "from_field": "",
-     "to_field": "image"
-    },
-    {
-     "id": "e_anime_start",
-     "from": "n_pair_anime",
-     "to": "n_vid_anime",
-     "from_field": "start",
-     "to_field": "start_image"
-    },
-    {
-     "id": "e_anime_end",
-     "from": "n_pair_anime",
-     "to": "n_vid_anime",
-     "from_field": "end",
-     "to_field": "end_image"
-    },
-    {
-     "id": "e_real_start",
-     "from": "n_pair_real",
-     "to": "n_vid_real",
-     "from_field": "start",
-     "to_field": "start_image"
-    },
-    {
-     "id": "e_real_end",
-     "from": "n_pair_real",
-     "to": "n_vid_real",
-     "from_field": "end",
-     "to_field": "end_image"
-    }
-   ],
-   "created_at": "2026-12-28 17:25:19",
-   "updated_at": "2026-12-28 17:25:19"
-  }
- ]
+  ]
 }
