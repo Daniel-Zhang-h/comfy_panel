@@ -8954,6 +8954,7 @@ def _st_norm_char_slot(s, i=0):
         "seed": _st_int(s.get("seed"), 123456789),
         "voice": _st_str(s.get("voice"), 60),
         "model": s.get("model") if s.get("model") in ("anime", "real") else "anime",
+        "ref_mode": s.get("ref_mode") if s.get("ref_mode") in ("ip", "text") else "ip",
         "custom": bool(s.get("custom")),
         "three_view": {k: _st_str(tv.get(k), 300) for k in ("sheet", "front", "side", "back")},
         "front_try": _st_try_list(s.get("front_try")),
@@ -9987,31 +9988,33 @@ ST_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".mkv", ".m4v", ".avi")
 
 _ST_TV_STYLE_PROMPT = {
     "anime": {
-        "recipe": "yoake_anime", "ref_recipe": "face_ref_anime", "steps": 30, "cfg": 6.0, "lora": 0.35,
-        "front_size": (896, 1344), "sheet_size": (1344, 896), "view_size": (896, 1344),
-        "ref_steps": 30, "ref_cfg": 6.0, "ref_weight": 0.78,
+        # 画质基准对齐 _imgflf_anime2_start.png：夜明 V4 + 28步 + cfg6 + euler_ancestral/normal + 1024 + 无 LoRA。
+        # 之前加细节控 LoRA(1.0→0.35)、堆砌 pastel/vivid/official art、IPAdapter 高权重都是画风跑偏/丑化的根源。
+        "recipe": "yoake_anime", "ref_recipe": "face_ref_anime", "steps": 28, "cfg": 6.0, "lora": 0.0,
+        "front_size": (1024, 1024), "sheet_size": (1344, 896), "view_size": (1024, 1024),
+        "ref_steps": 28, "ref_cfg": 6.0, "ref_weight": 0.35,
         "front": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
                   "1 character, solo, full body, standing, front view, facing viewer, straight posture, arms at sides, "
-                  "looking at viewer, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
-                  "{desc}, soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
-        "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
-                      "watermark, text, signature, cropped, out of frame, close-up, complex background, multiple people, deformed, leaning forward, tilted head, "
+                  "looking at viewer, clean white background, {desc}, same color palette, detailed eyes"),
+        "front_neg": ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, extra limbs, worst quality, low quality, normal quality, "
+                      "jpeg artifacts, watermark, text, signature, username, blurry, cropped, out of frame, close-up, complex background, "
+                      "multiple people, deformed, deformed face, leaning forward, tilted head, "
                       "split image, inset, panel, multiple views, duplicate, extra person"),
-        "neg": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
-                "watermark, text, signature, cropped, complex background, deformed, multiple views of different characters"),
-        "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, extra limbs, worst quality, low quality, jpeg artifacts, "
-                       "watermark, text, signature, cropped, out of frame, complex background, deformed, "
+        "neg": ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, extra limbs, worst quality, low quality, normal quality, "
+                "jpeg artifacts, watermark, text, signature, username, blurry, cropped, complex background, deformed, deformed face"),
+        "neg_single": ("lowres, bad anatomy, bad hands, extra fingers, fewer digits, extra limbs, worst quality, low quality, normal quality, "
+                       "jpeg artifacts, watermark, text, signature, username, blurry, cropped, out of frame, complex background, deformed, deformed face, "
                        "multiple people, two characters, duplicate, extra person, second figure, split image, panel, inset, multiple views"),
         "sheet": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
                   "character reference sheet, character turnaround, three views, front view, side view, back view, full body, standing, "
-                  "clean white background, soft studio lighting, same character as reference, same outfit, {desc}, "
-                  "soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
+                  "clean white background, same character as reference, same outfit, {desc}, same color palette"),
         "side": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
-                 "1 character, solo, full body, standing, side view, profile, facing left, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
-                 "same character as reference, same outfit, {desc}, soft shading, detailed eyes, delicate face, refined illustration, fabric details, vivid colors, pastel color palette, official art"),
+                 "1 character, solo, full body, standing, side view, profile, facing left, clean white background, "
+                 "same character as reference, same outfit, {desc}, same color palette"),
         "back": ("masterpiece, best quality, newest, absurdres, very aesthetic, anime, detailed illustration, "
-                 "1 character, solo, full body, standing, back view, from behind, facing away from viewer, back of head, back of hair, outfit seen from behind, arms at sides, symmetrical, clean white background, soft gradient lighting, soft studio lighting, full body fills the frame, "
-                 "same character as reference, same outfit, {desc}, soft shading, refined illustration, fabric details, pastel color palette, official art"),
+                 "1 character, solo, full body, standing, back view, from behind, facing away from viewer, back of head, back of hair, "
+                 "outfit seen from behind, arms at sides, symmetrical, clean white background, "
+                 "same character as reference, same outfit, {desc}, same color palette"),
     },
     "real": {
         "recipe": "sd15_quick", "ref_recipe": "face_ref_real", "steps": 25, "cfg": 7.0,
@@ -10457,8 +10460,10 @@ def _st_char_ctx(scope, slot, project_id=""):
         seed = 123456789
     model = (cast or {}).get("model") or lib.get("model") or "anime"
     model = "real" if model == "real" else "anime"
+    ref_mode = (cast or {}).get("ref_mode") or lib.get("ref_mode") or "ip"
+    ref_mode = "text" if ref_mode == "text" else "ip"
     return {"slot": slot, "desc_cn": desc_cn, "desc_en": desc_en, "seed": seed, "label": label,
-            "model": model, "cast": cast or {}, "lib": lib}
+            "model": model, "ref_mode": ref_mode, "cast": cast or {}, "lib": lib}
 
 
 def _st_char_store_tv(scope, slot, key, ref, project_id=""):
@@ -10605,17 +10610,29 @@ def _st_q_do_char_img(task):
         return {"ref": ref, "field": "front", "slot": slot, "scope": scope, "model": style, "seed": seed,
                 "url": "/api/story/asset?name=" + urllib.parse.quote(ref.split(":", 1)[1])}
 
-    # 三视图 / 侧面 / 背面：必须以已确认的正面全身照为参考
-    front_ref = _st_char_front_ref(scope, slot, pid)
-    if not front_ref:
-        raise RuntimeError("角色「%s」还没有确认的正面全身照：请先抽卡正面全身照并点「✔ 确认」" % name)
-    task["message"] = "上传已确认的正面全身照…"
-    up = _st_upload_ref(front_ref, "st_%s_%s_front" % (pid or "lib", slot))
-    fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
-    fields["ref_image"] = up
-    r = generate_workflow(sp["ref_recipe"], fields)
-    if r.get("error"):
-        raise RuntimeError("构造角色参考图工作流失败：" + str(r["error"])[:200])
+    # 三视图 / 侧面 / 背面：默认以已确认的正面全身照为参考（IPAdapter）；
+    # ref_mode=text 时改走纯文生图（无 IPAdapter）：参考图若是近景/高调亮图，IPAdapter 会把色彩和画风带偏（过曝彩边），
+    # 此时用同模型纯文生图反而干净、风格稳定。
+    if ctx.get("ref_mode") == "text":
+        task["message"] = "文生图生成 %s…" % ("三视图" if field == "sheet" else field)
+        fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
+        fields.pop("ip_weight", None)
+        if sp.get("lora") is not None:
+            fields["lora"] = sp["lora"]
+        r = generate_workflow(sp["recipe"], fields)
+        if r.get("error"):
+            raise RuntimeError("构造角色出图工作流失败：" + str(r["error"])[:200])
+    else:
+        front_ref = _st_char_front_ref(scope, slot, pid)
+        if not front_ref:
+            raise RuntimeError("角色「%s」还没有确认的正面全身照：请先抽卡正面全身照并点「✔ 确认」" % name)
+        task["message"] = "上传已确认的正面全身照…"
+        up = _st_upload_ref(front_ref, "st_%s_%s_front" % (pid or "lib", slot))
+        fields = _st_char_prompt_fields(style, field, desc_en, gender, seed)
+        fields["ref_image"] = up
+        r = generate_workflow(sp["ref_recipe"], fields)
+        if r.get("error"):
+            raise RuntimeError("构造角色参考图工作流失败：" + str(r["error"])[:200])
     _st_force_anime_sampler(r.get("api"), style, sp)
     outs = _st_submit_and_wait(r["api"], task, timeout=900, phase=("三视图 " if field == "sheet" else (field + " ")))
     data, ext = _st_output_bytes(outs[0])

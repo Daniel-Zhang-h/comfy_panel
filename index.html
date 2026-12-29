@@ -7908,7 +7908,7 @@ function stCharsLibHtml(){
 function stEditLibSlot(id, isNew){
   if(isNew){
     ST_EDIT = {type:'libslot', id:'', isNew:true, draft:{id:'', label:'', kind:'extra', gender:'', desc_cn:'', desc_en:'',
-      seed: 123456789 + Math.floor(Math.random() * 9000), voice:'', model:'anime', custom:true, three_view:{sheet:'',front:'',side:'',back:''}, front_try:[]}};
+      seed: 123456789 + Math.floor(Math.random() * 9000), voice:'', model:'anime', ref_mode:'ip', custom:true, three_view:{sheet:'',front:'',side:'',back:''}, front_try:[]}};
   } else {
     const s = stLibSlot(id); if(!s) return;
     ST_EDIT = {type:'libslot', id, isNew:false, draft: JSON.parse(JSON.stringify(s))};
@@ -7928,13 +7928,16 @@ function stRenderLibModal(){
       <div class="fld" style="width:100px;flex:none"><label>性别</label><select id="stf_gender"><option value="">不限</option><option value="m">男</option><option value="f">女</option></select></div>
       <div class="fld" style="width:130px;flex:none"><label>固定种子</label><input id="stf_lseed" type="number" value="${esc(String(d.seed || 123456789))}"></div>
       <div class="fld" style="width:200px;flex:none"><label>绑定模型（生成用）</label><select id="stf_lmodel"><option value="anime">夜明动漫（Yoake SDXL）</option><option value="real">麦橘写实（SD1.5 真人）</option></select></div>
+      <div class="fld" style="width:190px;flex:none"><label>三视图/侧面/背面画风</label><select id="stf_lrefmode"><option value="ip">IPAdapter 锁脸（默认）</option><option value="text">纯文生图（风格最稳）</option></select></div>
     </div>
+    <div class="combo-tip" style="margin:-2px 0 8px">参考图是近景 / 高调亮图时，IPAdapter 会把色彩和画风带偏（过曝、发灰），这时选「纯文生图」风格更稳；想严格锁同一张脸则选「IPAdapter 锁脸」。</div>
     <div class="fld" style="margin-top:10px"><label>默认外观描述（中文：发型 / 服装 / 配饰 / 年龄身份）</label><textarea id="stf_ldesc" rows="3">${esc(d.desc_cn || '')}</textarea></div>
     <div class="fld" style="margin-top:10px"><label>默认外观描述（英文 tags，可选；留空生成时自动翻译）</label><textarea id="stf_len" rows="2">${esc(d.desc_en || '')}</textarea></div>
     <div class="fld" style="margin-top:10px"><label>音色（可选，配音用）</label><input id="stf_lvoice" type="text" value="${esc(d.voice || '')}"></div>
     <div class="combo-tip">这是默认描述：项目里没有单独改写的角色都会用它；项目里映射的名字不会影响这里。</div>`;
   const gs = document.getElementById('stf_gender'); if(gs) gs.value = d.gender || '';
   const ms = document.getElementById('stf_lmodel'); if(ms) ms.value = d.model || 'anime';
+  const rs = document.getElementById('stf_lrefmode'); if(rs) rs.value = d.ref_mode || 'ip';
 }
 
 /* ---------- 项目视图 ---------- */
@@ -8357,6 +8360,7 @@ function stModalSave(){
     d.seed = parseInt(g('stf_lseed'), 10) || 123456789;
     d.voice = g('stf_lvoice').trim();
     d.model = g('stf_lmodel') || 'anime';
+    d.ref_mode = g('stf_lrefmode') || 'ip';
     if(ST_EDIT.isNew){
       let id = 'cus_' + Date.now().toString(36);
       while(stLibSlot(id)) id += 'x';
