@@ -718,8 +718,15 @@ input[type=file]{display:none}
    .st-upbox img,.st-sheet img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
    .st-upbox .cap,.st-sheet .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(15,20,32,.55);color:#fff;font-size:10px;text-align:center;padding:1px 0}
    .st-sheet{border:1px dashed #b9c6e6;border-radius:8px;background:var(--card);height:124px;display:flex;align-items:center;justify-content:center;font-size:11.5px;color:var(--tx3);cursor:pointer;overflow:hidden;position:relative}
+   .st-upbox.hasimg,.st-sheet.hasimg{cursor:default;border-style:solid}
+   .st-upbox.hasimg img,.st-sheet.hasimg img{cursor:zoom-in}
    .st-rm{position:absolute;right:4px;top:4px;z-index:3;border:0;border-radius:50%;width:19px;height:19px;line-height:19px;text-align:center;padding:0;font-size:10px;background:rgba(15,20,32,.62);color:#fff;cursor:pointer}
    .st-rm:hover{background:var(--err)}
+   .st-zoom,.st-pickbtn{position:absolute;top:4px;z-index:3;border:0;border-radius:50%;width:19px;height:19px;line-height:19px;text-align:center;padding:0;font-size:11px;background:rgba(15,20,32,.62);color:#fff;cursor:pointer}
+   .st-zoom{left:4px}
+   .st-pickbtn{right:26px}
+   .st-zoom:hover{background:var(--pri)}
+   .st-pickbtn:hover{background:#2b7a57}
    .st-slot-ft{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto;font-size:11px;color:var(--tx3)}
    .st-chapbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
    .st-chap{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 11px;font-size:12.5px;color:var(--tx2);cursor:pointer}
@@ -7857,6 +7864,19 @@ function stClearImg(scope, slot, key){
     toast('已移除本项目单独的图（恢复跟随角色库）');
   }
 }
+/* 角色图片框：有图时点图 / ⤢ 放大查看，⬆ 导入替换，✕ 移除；无图时点框导入 */
+function stImgCell(scope, slot, key, label, u, cls, emptyHtml, rmTitle){
+  const sc = escJs(scope), sid = escJs(slot), k = escJs(key), cap = esc(label);
+  const pick = `stPickImg('${sc}','${sid}','${k}')`;
+  if(!u) return `<div class="${cls}" onclick="${pick}" title="点击导入${cap}">${emptyHtml}<span class="cap">${cap}</span></div>`;
+  const url = esc(u), jsUrl = escJs(u);
+  return `<div class="${cls} hasimg" title="${cap}：点图放大，⬆ 导入替换，✕ 移除">
+    <img src="${url}" alt="${cap}" title="点击放大查看" onclick="stZoomImg('${jsUrl}')">
+    <button type="button" class="st-zoom" onclick="event.stopPropagation();stZoomImg('${jsUrl}')" title="放大查看${cap}">⤢</button>
+    <button type="button" class="st-pickbtn" onclick="event.stopPropagation();${pick}" title="导入 / 替换${cap}">⬆</button>
+    <button type="button" class="st-rm" onclick="event.stopPropagation();stClearImg('${sc}','${sid}','${k}')" title="${esc(rmTitle || '移除这张图')}">✕</button>
+    <span class="cap">${cap}</span></div>`;
+}
 
 /* ---------- 角色配置（默认角色库） ---------- */
 function stCharsLibHtml(){
@@ -7870,15 +7890,13 @@ function stCharsLibHtml(){
       <button type="button" class="ghost" onclick="stEditLibSlot('', true)">＋ 新槽位</button>
       <button type="button" class="ghost" onclick="stLibReset('')" title="12 个默认槽位的描述恢复默认（图片保留）">⟲ 恢复默认描述</button>
     </div>
-    <div class="combo-tip">① 点「🎲 抽卡正面全身照」→ 入队一张张生成，候选出现在候选条里 → 点「✔ 用这张」确认为正式「正面」；② 有确认的正面后，才能点「生成三视图 / 侧面 / 背面」（以正面为参考保持同一角色）；③ 哪张不满意就点「重抽」单独重生；也可以直接点方框导入图片；点 ✎ 改描述 / <b>模型绑定</b>。</div>
+    <div class="combo-tip">① 点「🎲 抽卡正面全身照」→ 入队一张张生成，候选出现在候选条里 → 点「✔ 用这张」确认为正式「正面」；② 有确认的正面后，才能点「生成三视图 / 侧面 / 背面」（以正面为参考保持同一角色）；③ 哪张不满意就点「重抽」单独重生；已生成的图片<b>点图或点 ⤢ 放大查看</b>，点 ⬆ 导入 / 替换图片，点 ✕ 移除；点 ✎ 改描述 / <b>模型绑定</b>。</div>
   </div>
   <div class="st-slots">` + lib.map(s => {
     const tv = s.three_view || {};
     const sid = escJs(s.id);
-    const box = (key, label) => {
-      const u = stImgUrl(tv[key]);
-      return `<div class="st-upbox" onclick="stPickImg('lib','${sid}','${key}')" title="点击导入${label}图">${u ? `<img src="${esc(u)}" alt="${esc(s.label + ' ' + label)}"><button type="button" class="st-rm" onclick="event.stopPropagation();stClearImg('lib','${sid}','${key}')" title="移除这张图">✕</button>` : `<b style="font-size:12.5px;font-weight:600">＋ ${label}</b><span>点击导入</span>`}<span class="cap">${label}</span></div>`;
-    };
+    const box = (key, label) => stImgCell('lib', s.id, key, label, stImgUrl(tv[key]), 'st-upbox',
+      `<b style="font-size:12.5px;font-weight:600">＋ ${label}</b><span>点击导入</span>`, '移除这张图');
     const sh = stImgUrl(tv.sheet);
     const hasFront = !!tv.front;
     const ft = '先抽卡并确认「正面全身照」，再生成';
@@ -7889,7 +7907,7 @@ function stCharsLibHtml(){
       </div>
       <div class="st-slot-desc">${s.desc_cn ? esc(s.desc_cn) : '<span style="color:var(--tx3)">（还没写默认描述）</span>'}</div>
       <div class="st-slot-en">${s.desc_en ? 'EN: ' + esc(s.desc_en) : 'EN:（空，生成时自动翻译）'}</div>
-      <div class="st-sheet" onclick="stPickImg('lib','${sid}','sheet')" title="点击导入三视图设定图（整张）">${sh ? `<img src="${esc(sh)}" alt="${esc(s.label)} 设定图"><button type="button" class="st-rm" onclick="event.stopPropagation();stClearImg('lib','${sid}','sheet')" title="移除设定图">✕</button>` : `<span>＋ 导入三视图设定图（整张）</span>`}<span class="cap">三视图</span></div>
+      ${stImgCell('lib', s.id, 'sheet', '三视图', sh, 'st-sheet', '<span>＋ 导入三视图设定图（整张）</span>', '移除设定图')}
       <div class="st-3v">${box('front', '正面')}${box('side', '侧面')}${box('back', '背面')}</div>
       ${stTryStrip('lib', s.id, s)}
       <div class="st-slot-ft"><span>种子 ${esc(String(s.seed || ''))}</span><span style="flex:1"></span>
@@ -8120,9 +8138,10 @@ function stCastHtml(){
     const label = lib.label || c.slot;
     const cid = escJs(c.slot);
     const box = (key, cap) => {
-      const u = stImgUrl(stCastTV(c.slot, key));
       const ownKey = c.three_view && c.three_view[key];
-      return `<div class="st-upbox" onclick="stPickImg('cast','${cid}','${key}')" title="点击导入${cap}图（只影响本项目）">${u ? `<img src="${esc(u)}" alt="${esc(label + ' ' + cap)}"><button type="button" class="st-rm" onclick="event.stopPropagation();stClearImg('cast','${cid}','${key}')" title="${ownKey ? '移除本项目单独的图（恢复跟随角色库）' : '移除角色库里的这张图'}">✕</button>` : `<b style="font-size:12.5px;font-weight:600">＋ ${cap}</b><span>点击导入</span>`}<span class="cap">${cap}</span></div>`;
+      return stImgCell('cast', c.slot, key, cap, stImgUrl(stCastTV(c.slot, key)), 'st-upbox',
+        `<b style="font-size:12.5px;font-weight:600">＋ ${cap}</b><span>点击导入</span>`,
+        ownKey ? '移除本项目单独的图（恢复跟随角色库）' : '移除角色库里的这张图');
     };
     const sh = stImgUrl(stCastTV(c.slot, 'sheet'));
     const hasFront = !!stCastTV(c.slot, 'front');
@@ -8138,7 +8157,7 @@ function stCastHtml(){
       <div class="fld"><label>映射名字（剧本 / 台词里用它）</label><input type="text" value="${esc(c.name || '')}" placeholder="未填则显示为「${esc(label)}」" oninput="stSetCastName('${cid}', this.value)"></div>
       <div class="st-slot-desc">${dc ? esc(dc) : '<span style="color:var(--tx3)">（角色库里这个槽位还没写描述）</span>'}</div>
       <div class="st-slot-en">${de ? 'EN: ' + esc(de) : ''}</div>
-      <div class="st-sheet" onclick="stPickImg('cast','${cid}','sheet')" title="点击导入三视图设定图（只影响本项目）">${sh ? `<img src="${esc(sh)}" alt="${esc(label)} 设定图"><button type="button" class="st-rm" onclick="event.stopPropagation();stClearImg('cast','${cid}','sheet')">✕</button>` : `<span>＋ 导入三视图设定图</span>`}<span class="cap">三视图</span></div>
+      ${stImgCell('cast', c.slot, 'sheet', '三视图', sh, 'st-sheet', '<span>＋ 导入三视图设定图</span>', (c.three_view && c.three_view.sheet) ? '移除本项目单独的三视图（恢复跟随角色库）' : '移除角色库里的三视图')}
       <div class="st-3v">${box('front', '正面')}${box('side', '侧面')}${box('back', '背面')}</div>
       ${ownTry ? stTryStrip('cast', c.slot, c) : stTryStrip('lib', c.slot, lib)}
       <div class="st-slot-ft"><span>种子 ${esc(String(stCastSeed(c.slot)))}</span><span style="flex:1"></span>
